@@ -1,23 +1,46 @@
-// The test projects in test-projects/ and their working copies in
-// temp-test-projects/ (gitignored), which are the ones to open in the dev app
+// The test projects in test-projects/, and copies of them to open in the dev app
 // and change freely.
 //
-//   bun run test-projects reset              # replace every copy with a fresh one
+//   bun run test-projects reset              # replace every copy in temp-test-projects/
 //   bun run test-projects reset dummy demo   # replace only these
 //   bun run test-projects missing            # copy only projects without a copy
+//   bun run test-projects external demo      # an external copy, as a git repo
+//   bun run test-projects external dummy --no-git
 //
-// Each copy leaves out node_modules and .git-history.sh, then gets `bun install`
-// and `astro sync`, so it opens in AE and runs like a real site. A copy whose
-// project has gone from test-projects/ is left alone.
-import { cp, readdir, rm, stat } from 'node:fs/promises'
+// Copies in temp-test-projects/ (gitignored) are the everyday ones. External
+// copies go in temp-external-test-projects-for-astro-editor/ next to this
+// checkout (worktrees sit next to it too, so they share it), outside it, so the Git tab sees their own repo (or, with --no-git, none) rather
+// than astro-editor's. Each is a git repo with a bare remote in `remotes/`, and
+// history from the project's .git-history.sh (see scripts/git-history.sh).
+//
+// Every copy leaves out node_modules and .git-history.sh, then gets
+// `bun install` and `astro sync`, so it opens in AE and runs like a real site.
+// Re-running replaces a copy; copies whose project has gone are left alone.
+import { cp, mkdir, readdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 const root = path.join(import.meta.dir, '..')
 const PROJECTS_DIR = path.join(root, 'test-projects')
 const COPIES_DIR = path.join(root, 'temp-test-projects')
+const EXTERNAL_DIR = path.join(
+  root,
+  '..',
+  'temp-external-test-projects-for-astro-editor'
+)
+const HISTORY_FILE = '.git-history.sh'
 
-// Not copied: installed afresh, or only for building external git copies
-const LEFT_OUT = new Set(['node_modules', '.git-history.sh', '.DS_Store'])
+// Inherited, these would point git at another repository, such as this checkout
+const REPO_POINTERS = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+]
+
+// Not copied: installed afresh, or only for building the git history
+const LEFT_OUT = new Set(['node_modules', HISTORY_FILE, '.DS_Store'])
 
 const exists = (p: string) =>
   stat(p).then(
@@ -25,10 +48,11 @@ const exists = (p: string) =>
     () => false
   )
 
-function run(cmd: string[], cwd: string) {
-  console.log(`$ ${cmd.join(' ')}  (in ${path.relative(root, cwd)})`)
+function run(cmd: string[], cwd: string, env?: Record<string, string>) {
+  console.log(`$ ${cmd.join(' ')}  (in ${cwd})`)
   const result = Bun.spawnSync(cmd, {
     cwd,
+    env,
     stdout: 'inherit',
     stderr: 'inherit',
   })
@@ -44,12 +68,10 @@ async function projectNames(): Promise<string[]> {
     .sort()
 }
 
-/** Replaces the project's copy in temp-test-projects/ with a fresh, installed one */
-async function resetCopy(name: string) {
-  const from = path.join(PROJECTS_DIR, name)
-  const to = path.join(COPIES_DIR, name)
+/** Replaces `to` with a fresh, installed and synced copy of the project */
+async function copyProject(name: string, to: string) {
   await rm(to, { recursive: true, force: true })
-  await cp(from, to, {
+  await cp(path.join(PROJECTS_DIR, name), to, {
     recursive: true,
     filter: source => !LEFT_OUT.has(path.basename(source)),
   })
@@ -60,30 +82,67 @@ async function resetCopy(name: string) {
 /** Copies each project that has no copy yet, leaving existing copies as they are */
 export async function copyMissing() {
   for (const name of await projectNames()) {
-    if (!(await exists(path.join(COPIES_DIR, name)))) await resetCopy(name)
+    const to = path.join(COPIES_DIR, name)
+    if (!(await exists(to))) await copyProject(name, to)
   }
 }
 
+/** Replaces the project's external copy and its remote, then makes its git history */
+async function copyExternal(name: string, git: boolean) {
+  const to = path.join(EXTERNAL_DIR, name)
+  const remotes = path.join(EXTERNAL_DIR, 'remotes')
+  await rm(path.join(remotes, `${name}.git`), { recursive: true, force: true })
+  await mkdir(remotes, { recursive: true })
+  await copyProject(name, to)
+  if (!git) return
+
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      (entry): entry is [string, string] =>
+        entry[1] !== undefined && !REPO_POINTERS.includes(entry[0])
+    )
+  )
+  run(['bash', path.join(import.meta.dir, 'git-history.sh')], to, {
+    ...env,
+    NAME: name,
+    REMOTES: remotes,
+    HISTORY: path.join(PROJECTS_DIR, name, HISTORY_FILE),
+    // No git command may climb out of the copy into a parent repo
+    GIT_CEILING_DIRECTORIES: EXTERNAL_DIR,
+    // Setup commits are never signed and never run the user's hooks
+    GIT_CONFIG_PARAMETERS:
+      "'commit.gpgsign=false' 'core.hooksPath=/dev/null' 'init.defaultBranch=main' 'protocol.file.allow=always'",
+  })
+}
+
+const USAGE = `Usage:
+  bun run test-projects reset [project...]        replace copies in temp-test-projects/ (all by default)
+  bun run test-projects missing                   copy projects without a copy in temp-test-projects/
+  bun run test-projects external <project> [--no-git]
+                                                  replace the copy in ${EXTERNAL_DIR}`
+
 if (import.meta.main) {
-  const [command, ...names] = process.argv.slice(2)
+  const args = process.argv.slice(2)
+  const [command, ...names] = args.filter(arg => !arg.startsWith('--'))
   const all = await projectNames()
+  const unknown = names.filter(name => !all.includes(name))
+  if (unknown.length > 0) {
+    console.error(
+      `No such test project: ${unknown.join(', ')}. There are: ${all.join(', ')}`
+    )
+    process.exit(1)
+  }
 
   if (command === 'reset') {
-    const unknown = names.filter(name => !all.includes(name))
-    if (unknown.length > 0) {
-      console.error(
-        `No such test project: ${unknown.join(', ')}. There are: ${all.join(', ')}`
-      )
-      process.exit(1)
+    for (const name of names.length > 0 ? names : all) {
+      await copyProject(name, path.join(COPIES_DIR, name))
     }
-    for (const name of names.length > 0 ? names : all) await resetCopy(name)
   } else if (command === 'missing') {
     await copyMissing()
+  } else if (command === 'external' && names.length === 1) {
+    await copyExternal(names[0], !args.includes('--no-git'))
   } else {
-    console.error(
-      'Usage: bun run test-projects reset [project...]  replace copies (all by default)\n' +
-        '       bun run test-projects missing             copy projects without a copy'
-    )
+    console.error(USAGE)
     process.exit(command === undefined || command === 'help' ? 0 : 1)
   }
 }

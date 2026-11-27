@@ -1,7 +1,9 @@
 // `bun run setup`: gets this checkout ready to work in. Safe to rerun.
 //
-// Everywhere: installs dependencies, creates docs/tasks-todo/temporary and the
-// test vault if they're missing.
+// Everywhere: installs dependencies (the website's too, then syncs its content
+// types), creates docs/tasks-todo/temporary and the test vault if they're
+// missing, and copies any test project without a copy into temp-test-projects/
+// (scripts/test-projects.ts), never replacing one.
 // In a git worktree it also:
 //   - claims a dev slot (scripts/dev-slot.ts) and empties that slot's app data,
 //     so the dev app doesn't start with the last user's preferences or recovery files
@@ -23,6 +25,7 @@ import {
   SLOT_FILE,
   slotIdentity,
 } from './dev-slot'
+import { copyMissing } from './test-projects'
 
 // Gitignored folders cloned from the main checkout when a worktree doesn't have them
 const CLONED = ['src-tauri/target', '.serena']
@@ -113,10 +116,14 @@ const current = checkout()
 const { root } = current
 
 run(['bun', 'install'], root)
+const website = path.join(root, 'website')
+run(['bun', 'install'], website)
+run(['bun', 'run', 'astro', 'sync'], website)
 await mkdir(path.join(root, 'docs/tasks-todo/temporary'), { recursive: true })
 if (!(await exists(path.join(root, 'temp-dummy-astro-project')))) {
   run(['bun', 'run', 'reset:testdata'], root)
 }
+await copyMissing()
 
 if (!current.isMain) {
   if ((await readSlotFile(root)) === null) await claimSlot(current)
