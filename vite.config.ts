@@ -72,6 +72,8 @@ export default defineConfig(async () => ({
       ignored: [
         '**/src-tauri/**',
         '**/test/**',
+        '**/test-data/**',
+        '**/test-projects/**',
         '**/temp-dummy-astro-project/**',
         '**/temp-test-projects/**',
         '**/website/**',

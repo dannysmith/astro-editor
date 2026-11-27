@@ -4,9 +4,9 @@ Real and handwritten Markdown and MDX for testing how the editor reads frontmatt
 
 The tests are `frontmatter_corpus_tests` in `src-tauri/src/frontmatter/corpus_tests.rs`. They run over every `.md` and `.mdx` file in `files/`, so adding a file is enough to add a case. They check that:
 
-- saving a file whose frontmatter hasn't been edited writes it back byte for byte (with LF line endings). This also runs over `test/mdx-imports/files/`, except files with an import block, whose blank lines `mdx_corpus_tests` checks.
+- saving a file whose frontmatter hasn't been edited writes it back byte for byte (with LF line endings). This also runs over `test-data/mdx-imports/files/`, except files with an import block, whose blank lines `mdx_corpus_tests` checks.
 - each file reads as the values in `values.txt`. After adding a file or changing how frontmatter is read, regenerate it with `UPDATE_SNAPSHOTS=1 cargo test frontmatter_corpus` (in `src-tauri`) and review the diff.
-- editing each top-level key in turn, deleting each one, and adding one, writes frontmatter that reads back as the new values and keeps every line of the other keys. This also runs over `test/mdx-imports/files/`.
+- editing each top-level key in turn, deleting each one, and adding one, writes frontmatter that reads back as the new values and keeps every line of the other keys. This also runs over `test-data/mdx-imports/files/`.
 
 ## `files/`
 
@@ -16,7 +16,7 @@ Real files, with only their frontmatter copied:
 - `taskdn/`: pages from the [taskdn](https://github.com/dannysmith/taskdn) docs (`website/src/content/docs/`) at commit `7a69c7f`. Starlight's `sidebar` and `tableOfContents`. Content licensed CC BY 4.0 by Danny Smith.
 - `astro-editor-docs/`: pages from this repo's `website/`.
 
-The Astro and Starlight docs pages in `test/mdx-imports/files/` cover Starlight's `hero`, `head` and `banner`.
+The Astro and Starlight docs pages in `test-data/mdx-imports/files/` cover Starlight's `hero`, `head` and `banner`.
 
 Handwritten, in `handwritten/`. Some are modelled on shapes from astro.build and maggieappleton.com, which have no licence, so nothing in them is copied.
 
@@ -60,8 +60,8 @@ Handwritten, in `handwritten/`. Some are modelled on shapes from astro.build and
 `astro-values.mjs` prints what Astro reads from each file in `files/`, in the format of `values.txt`, using the parser of any Astro project with its dependencies installed:
 
 ```bash
-bun test/frontmatter/astro-values.mjs ~/path/to/an/astro-site > $TMPDIR/astro.txt
-tail -n +3 test/frontmatter/values.txt | diff - $TMPDIR/astro.txt
+bun test-data/frontmatter/astro-values.mjs ~/path/to/an/astro-site > $TMPDIR/astro.txt
+tail -n +3 test-data/frontmatter/values.txt | diff - $TMPDIR/astro.txt
 ```
 
 Some differences are expected, because the editor keeps frontmatter as it's written rather than as JavaScript sees it:

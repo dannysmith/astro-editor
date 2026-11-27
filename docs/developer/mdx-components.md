@@ -41,7 +41,7 @@ With the experimental project setting `addComponentImports` on, the builder also
 
 The editor's own drop handler and `FileUploadButton` both use `isDropWithinElement`, which ignores drops on something covering the target (`document.elementFromPoint`), so a drop on the builder's picker doesn't also insert a markdown image into the editor behind the dialog.
 
-`test/mdx-imports/sites/` has a small site for each way sites write imports, with cases in `cases.toml` that `cases_in_test_sites` runs. Add a case there for anything found in the wild. The corpus snapshot (`test/mdx-imports/files/blocks.txt`) records each real file's hidden block and the imports further down that count as already imported. To check that added imports work, insert components in `temp-dummy-astro-project` or a copy of `test/starlight-minimal`, then run `bun install` and `bun run build` there. The dummy project renders every entry (`src/pages/[collection]/[...id].astro`), so a missing or wrong import fails the build.
+`test-data/mdx-imports/sites/` has a small site for each way sites write imports, with cases in `cases.toml` that `cases_in_test_sites` runs. Add a case there for anything found in the wild. The corpus snapshot (`test-data/mdx-imports/files/blocks.txt`) records each real file's hidden block and the imports further down that count as already imported. To check that added imports work, insert components in `temp-dummy-astro-project` or a copy of `test/starlight-minimal`, then run `bun install` and `bun run build` there. The dummy project renders every entry (`src/pages/[collection]/[...id].astro`), so a missing or wrong import fails the build.
 
 ## Starlight's components
 
@@ -55,5 +55,5 @@ To update for a new Starlight release, run `bun scripts/starlight-components/gen
 
 ## Testing against real components
 
-- `test/dummy-astro-project/src/components/mdx/` has a component for each prop kind and framework pattern. `src/pages/components.astro` renders the Astro ones so the project's build checks them, and a Rust test asserts what's read from them. The project has the MDX, React, Vue and Svelte integrations, so the framework components build when an MDX file imports them.
-- `test/mdx-components/` holds real components from open source sites (see its README). `cargo test --lib dump_all_fixtures -- --ignored --nocapture` in `src-tauri` prints what each reads as; use it when changing the parser.
+- `test-data/mdx-components/handwritten/` has a component for each prop kind and framework pattern, and `reads_handwritten_components` asserts what's read from them. `test/dummy-astro-project/src/components/mdx/` has the same set in a real project: `src/pages/components.astro` renders the Astro ones so the project's build checks them, and the project has the MDX, React, Vue and Svelte integrations, so the framework components build when an MDX file imports them.
+- `test-data/mdx-components/` also holds real components from open source sites (see its README). `cargo test --lib dump_all_fixtures -- --ignored --nocapture` in `src-tauri` prints what each reads as; use it when changing the parser.

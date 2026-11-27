@@ -1,5 +1,5 @@
-//! Tests over the content files in `test/`: the MDX corpus in
-//! `test/mdx-imports/` and the frontmatter corpus in `test/frontmatter/`
+//! Tests over the content files in `test-data/`: the MDX corpus in
+//! `test-data/mdx-imports/` and the frontmatter corpus in `test-data/frontmatter/`
 
 use super::*;
 use std::path::{Path, PathBuf};
@@ -10,7 +10,7 @@ fn save_unchanged(parsed: &MarkdownContent) -> String {
 }
 
 fn test_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../test")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data")
 }
 
 /// The files under `dir` with one of `extensions`, sorted
@@ -28,7 +28,7 @@ fn files(dir: &Path, extensions: &[&str]) -> Vec<PathBuf> {
     paths
 }
 
-/// A file's path from `test/`
+/// A file's path from `test-data/`
 fn name(path: &Path) -> String {
     path.strip_prefix(test_dir())
         .unwrap()
@@ -57,7 +57,7 @@ fn check_snapshot(path: &Path, actual: String) {
     );
 }
 
-/// Runs the MDX files in `test/mdx-imports` through reading and saving
+/// Runs the MDX files in `test-data/mdx-imports` through reading and saving
 mod mdx_corpus_tests {
     use super::*;
 
@@ -116,7 +116,7 @@ mod mdx_corpus_tests {
     }
 }
 
-/// Tests over the frontmatter corpus in `test/frontmatter/` (see its README)
+/// Tests over the frontmatter corpus in `test-data/frontmatter/` (see its README)
 mod frontmatter_corpus_tests {
     use super::*;
 

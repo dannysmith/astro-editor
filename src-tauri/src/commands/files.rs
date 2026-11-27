@@ -1364,7 +1364,7 @@ mod tests {
         let project_dir = tempfile::TempDir::new().unwrap();
         let source = source_dir.path().join("IMG_1234.HEIC");
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/images/photo.heic"),
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/images/photo.heic"),
             &source,
         )
         .unwrap();
@@ -1423,7 +1423,7 @@ mod tests {
         let project_dir = tempfile::TempDir::new().unwrap();
         use base64::Engine;
         let heic =
-            fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/images/photo.heic"))
+            fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/images/photo.heic"))
                 .unwrap();
         let saved = save_image_to_assets(
             base64::engine::general_purpose::STANDARD.encode(heic),

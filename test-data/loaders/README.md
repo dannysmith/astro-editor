@@ -2,7 +2,9 @@
 
 The personal site's collections plus the loader shapes AE can't read from the content config: custom loaders, third-party ones, inline ones, and collections imported or spread into the config. It's for comparing what AE infers about each collection with what Astro writes to its data store. `bun run reset:testprojects` copies it to `temp-test-projects/loaders`, which is gitignored. Open that copy, not this one.
 
-`.astro/data-store.json` is committed with the other generated files, so the copy has a data store without anyone running Astro. After changing the content config or the content, run `bun run dev` here briefly to regenerate it, and commit what changes.
+Rust tests read this project and its data store (`finds_unreadable_loaders_files_in_the_data_store` in `collections.rs`, `reads_a_store_astro_wrote` in `data_store.rs`), so changing it can fail them.
+
+`.astro/data-store.json` is committed with the other generated files, so the copy and the tests have a data store without anyone running Astro. After changing the content config or the content, run `bun run dev` here briefly to regenerate it, and commit what changes.
 
 Run `bun install`, then `bun run dev` or `bun run build`. Nothing needs the network or secrets. The home page lists every collection's entries with their files and resolved references, and each Markdown or MDX entry has a page at `/<collection>/<id>/`, so a loader that's set up wrong shows up as a missing collection or a failed build. `astro dev` writes the data store to `.astro/data-store.json`; `astro sync` and `astro build` write it to `node_modules/.astro/data-store.json`.
 

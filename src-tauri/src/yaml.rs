@@ -5,7 +5,7 @@
 //!
 //! Astro 7 reads frontmatter with the `yaml` package: YAML 1.2's core schema,
 //! plus timestamps and merge keys. The options below match it, which the
-//! corpus in `test/frontmatter/` checks (its README says how to compare with
+//! corpus in `test-data/frontmatter/` checks (its README says how to compare with
 //! Astro itself). Unquoted dates and datetimes come through as the strings
 //! they're written as; the schema says which fields are dates.
 //!

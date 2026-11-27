@@ -12,6 +12,9 @@ export default defineConfig({
       exclude: [
         'test/dummy-astro-project/**',
         'temp-dummy-astro-project/**',
+        'test-data/**',
+        'test-projects/**',
+        'temp-test-projects/**',
         'node_modules/**',
         'dist/**',
         'src-tauri/**',

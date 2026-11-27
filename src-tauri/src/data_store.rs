@@ -223,7 +223,8 @@ mod tests {
     #[test]
     fn reads_a_store_astro_wrote() {
         let json = std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/loaders/.astro/data-store.json"),
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../test-data/loaders/.astro/data-store.json"),
         )
         .unwrap();
         let parsed = parse(&json).unwrap();

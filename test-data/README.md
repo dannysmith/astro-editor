@@ -1,0 +1,11 @@
+# Test data
+
+Everything the automated tests read, Rust and TypeScript alike. Changing anything here can fail them, so each folder's README says which tests use it and how to regenerate snapshots.
+
+- `frontmatter/`: real and handwritten frontmatter, for reading frontmatter as Astro does and writing it back unchanged
+- `mdx-imports/`: real and handwritten MDX import blocks, and tiny sites for each way sites write imports
+- `mdx-components/`: real MDX components from open source sites, and a handwritten set covering each prop kind, for the component builder's prop reading
+- `images/`: `photo.heic`, for the HEIC conversion tests. They're `#[ignore]`d, since sandboxes block macOS's HEVC decoder: run them on a Mac with `cargo test heic -- --ignored` in `src-tauri`
+- `loaders/`: an Astro site with every loader shape AE can't read from the content config, and its committed data store, for how AE finds those collections' files
+
+The Astro sites for using the app by hand are in `test-projects/`. No automated test reads those.

@@ -655,7 +655,7 @@ mod tests {
     #[test]
     fn finds_unreadable_loaders_files_in_the_data_store() {
         let project =
-            dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/loaders"))
+            dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/loaders"))
                 .unwrap();
         let scan = scan_project(
             &project,

@@ -942,10 +942,10 @@ mod tests {
         );
     }
 
-    /// Runs every case in `test/mdx-imports/sites/*/cases.toml`
+    /// Runs every case in `test-data/mdx-imports/sites/*/cases.toml`
     #[test]
     fn cases_in_test_sites() {
-        let sites = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/mdx-imports/sites");
+        let sites = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/mdx-imports/sites");
         let mut site_dirs: Vec<_> = fs::read_dir(&sites)
             .unwrap()
             .map(|entry| dunce::canonicalize(entry.unwrap().path()).unwrap())

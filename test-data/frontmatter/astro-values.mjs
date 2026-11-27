@@ -2,13 +2,13 @@
 // format of values.txt, using the frontmatter parser of an installed Astro
 // project. See the README.
 //
-// Usage: bun test/frontmatter/astro-values.mjs <path to an Astro project>
+// Usage: bun test-data/frontmatter/astro-values.mjs <path to an Astro project>
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const project = process.argv[2]
 if (!project) {
-  console.error('Usage: bun test/frontmatter/astro-values.mjs <path to an Astro project>')
+  console.error('Usage: bun test-data/frontmatter/astro-values.mjs <path to an Astro project>')
   process.exit(1)
 }
 const { parseFrontmatter } = await import(

@@ -12,6 +12,9 @@
   },
   "ignorePatterns": [
     "test/**",
+    "test-data/**",
+    "test-projects/**",
+    "temp-test-projects/**",
     "temp-dummy-astro-project/**",
     "src-tauri/src/test_fixtures/**",
     "*.config.{js,ts}",

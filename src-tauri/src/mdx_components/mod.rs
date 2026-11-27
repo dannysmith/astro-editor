@@ -1502,14 +1502,14 @@ const props = defineProps<{
     }
 }
 
-/// Runs the scanner over the real-world components in `test/mdx-components`
+/// Runs the scanner over the real-world components in `test-data/mdx-components`
 #[cfg(test)]
 mod fixture_tests {
     use super::*;
     use std::path::PathBuf;
 
     fn fixtures() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/mdx-components")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/mdx-components")
     }
 
     fn scan_fixture(root: &str, dir: &str) -> Vec<MdxComponent> {
@@ -1528,11 +1528,10 @@ mod fixture_tests {
             .unwrap_or_else(|| panic!("no prop {component}.{prop}"))
     }
 
-    /// The test project's components, which cover each prop kind and framework pattern
+    /// The handwritten components, which cover each prop kind and framework pattern
     #[test]
-    fn reads_test_project_components() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/dummy-astro-project");
-        let components = scan(&root, "src/components/mdx");
+    fn reads_handwritten_components() {
+        let components = scan_fixture("handwritten", ".");
         dump(&components);
 
         assert_eq!(
