@@ -375,7 +375,7 @@ Mechanical, and done before any content work so later diffs stay readable. `test
 - [x] Update every path to the fixtures: the Rust tests and comments (`../test/…`, including the `data_store.rs` and `collections.rs` tests that read `loaders`), the `Cargo.toml` comment, the fixtures' own READMEs and `astro-values.mjs` usage, and the dev docs that name them
 - [x] `test-data/README.md`: what's in it, and that automated tests use it (so changes can fail them)
 - [x] Create `test-projects/` with a short README listing the projects and the rules (every project runs; `temp-test-projects/` is where you work; no automated test uses them)
-- [ ] Stop gitignoring test projects' lockfiles; ignore `temp-test-projects/`'s contents as now
+- [x] Commit `test-data/loaders/bun.lock`. The `test/*/bun.lock` ignore rule stays until `test/` is deleted; the new projects commit theirs as they're built (phase 3), and the `mdx-imports/sites` never install, so need none
 - [x] Make tsconfig, Vitest, Vite's watcher, Oxlint, Oxfmt, jscpd and knip ignore `test-projects/`, `temp-test-projects/` and `test-data/` the way they ignore `test/` today. Leave the old paths in for now. (tsconfig and knip only look at `src/` and `scripts/`, so they need nothing.)
 - [ ] Temp copies: one command copies every project in `test-projects/` (or one named project) to `temp-test-projects/`, without `node_modules` or `.git-history.sh`, then runs `bun install` and `astro sync` in each. Clear out the old `temp-test-projects/` first, since it holds copies from `test/`
 - [ ] `setup`: create any missing temp copies through that command, never replacing existing ones; `bun install` and `astro sync` in `website/`
