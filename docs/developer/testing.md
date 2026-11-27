@@ -46,7 +46,7 @@ Mock `commands` from `@/lib/bindings` when testing code that calls them. Command
 - **`unusual-structure`** lays its collections out in ways that have to be read from the loaders: content outside `src/content`, a URL base, patterns with exclusions, a folder per entry, and a custom loader. Its README lists what each collection checks.
 - **`personal-site`** is a realistic site for trying project and collection settings: fields AE can't detect, content AE can't find, two MDX components folders and a folder per page. Its README lists what each collection checks.
 - **`test-data/loaders`** has a collection for each loader shape AE can't read from the content config: custom, third-party, inline, imported and spread, with and without files. It builds and runs, and commits its `.astro/data-store.json`, for comparing what AE infers with what Astro loaded. Rust tests read it. Its README lists what each collection checks.
-- **`bun run reset:testprojects`** copies `personal-site`, `unusual-structure`, `starlight-minimal` and `loaders` to `temp-test-projects/` (gitignored, without `node_modules`), for trying settings that rename or add files.
+- **`bun run test-projects reset [name…]`** (`scripts/test-projects.ts`) replaces the gitignored copies in `temp-test-projects/` with fresh ones from `test-projects/`, installed and synced; `missing` copies only projects without a copy. The `test/` sites above are being moved there.
 - **Their generated `.astro/collections/*.schema.json` files are committed,** so the app can read the schemas without anyone installing the projects. After changing a project's content config, run `bun install` and `bun run astro sync` in it and commit the regenerated files.
 
 ## Rust tests
