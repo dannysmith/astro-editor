@@ -198,7 +198,13 @@ Start from the reworked `dummy`, with most of its CSS and layout removed. It mus
 - **The rule:** nothing in `test-projects/` is used by automated tests; everything tests use lives in `test-data/`.
 - `loaders` moves to `test-data/loaders` unchanged, since the Rust tests read it (`finds_unreadable_loaders_files_in_the_data_store` scans the whole project: config, files and data store). It can still be opened in AE from there when needed. Whether it gets renamed, or expanded into the one site for testing how AE reads a project's config, data store and `.astro/` output, is for the automated tests review (Area 2). The plain-file corpora (frontmatter, MDX components) stay separate from it: they come from many sites with different schemas and imports we don't install, so they couldn't build inside one site.
 - So the odd loaders can still be tried in the UI, one or two of them go into `unusual-structure`, and a simple custom loader into `kitchen-sink`.
-- `unusual-structure` keeps its name, with `personal-site`'s settings cases folded in: fields AE can't detect (title as `name` and so on), content outside `src/content`, two MDX components folders, a folder per page, file name patterns and exclusions, an ICO favicon. Possibly made more unusual. Settings live in AE's app data, so trying them is still done by hand.
+- `unusual-structure` keeps its name, with `personal-site`'s settings cases folded in. Settings live in AE's app data, so trying them is still done by hand. Its collections:
+  - kept: `posts` (outside `src/content`, undetected draft field `unpublished`, `_idea.md` left out; now also dated file names and an `author` reference), `field-notes` (quoted key, `new URL()` base, array pattern with exclusions), `guides` (pattern prefix on a shared base, MDX only; now also uses a second components folder, `src/components/docs`), `projects` (folder per entry; now also an image next to `index.md`), `feed` (unreadable loader whose files are where AE guesses)
+  - from `personal-site`: `journal` (no field AE can guess: `name`, `summary`, `created`, `hidden`; title-only file names; a top-level-only pattern leaving `archive/` out), `bookmarks` (API loader, no files), `authors` (`file()` JSON, referenced from `posts`) and `links` (glob of YAML)
+  - from `loaders`: `talks` (a custom loader in `src/loaders` on a folder outside `src`, found through the data store)
+  - new: `scrapbook`, a custom loader that reads its files itself and stores entries without file paths, so AE can't find them from the config or the store and its folder has to be chosen by hand
+  - `personal-site`'s `docs` is dropped: `guides` and `projects` now cover it
+  - an ICO favicon, and a home page listing every collection with a page per entry, so `astro build` checks the whole site
 
 #### `version-*`
 
@@ -253,7 +259,7 @@ Everything but `demo-project` gets `bun install`. The Rust tests (`git::test_rep
 
 #### Favicons
 
-Every test project gets the same frame (e.g. a rounded square in one bold colour no real site would use) with a glyph saying what it is: a version number for `version-*`, a sink for `kitchen-sink`, and so on. `demo` gets a real-looking icon. Keep PNG (`dummy`), ICO (`unusual-structure`) and SVG (the rest). To test "no favicon", agents delete it from a temp copy.
+Every test project gets the same style: a rounded indigo tile (`#3d4a8a`, `rx="7"` on a 32×32 view box) with a white line glyph saying what it is, like `loaders`' plug. Glyphs: a crash-test dummy marker for `dummy`, a tap for `kitchen-sink`, a star for `starlight`, a branching path for `unusual-structure`, the version number for `version-*` (a star and the number for the Starlight one). Previews in `docs/tasks-todo/temporary/favicon-options.html` (option A). `demo` gets a real-looking icon. Keep PNG (`dummy`), ICO (`unusual-structure`) and SVG (the rest). To test "no favicon", agents delete it from a temp copy.
 
 ### Setup and the temp folder
 
@@ -388,7 +394,7 @@ Where these commands live (scripts, `bun run app`, a new CLI) is phase 5's quest
 
 Each project is done when it has: a short README saying what it's for; a favicon in the shared test-project style (except `demo`); a committed `bun.lock`; committed `.astro/` output from `astro sync`; a clean `astro build`; and it opens and works in the dev app from its temp copy.
 
-- [ ] **Favicon style:** design the shared frame and colour once, before the first project
+- [x] **Favicon style:** design the shared frame and colour once, before the first project (option A, indigo tile)
 - [ ] **`unusual-structure`:** copy from `test/`, fold in `personal-site`'s settings cases and one or two of `loaders`' odd loaders, perhaps make it more unusual
 - [ ] **`dummy`:** design the content with Danny, then build it (layout and CSS, routing, MDX components, realistic files for focus mode, code, Copyedit and Markdown). `.git-history.sh`: two authors, a rename, an uncommitted edit, and a commit by Sam on the remote that the copy doesn't have
 - [ ] **`demo`:** fork from `dummy`, change the subject, bring over today's demo content and every file `app-shots.ts` uses, a showcase for each feature, a real favicon. `.git-history.sh`: today's `demo-project` history. Point `app-shots.ts` at the new external copy, and retake the shots to check nothing changed
