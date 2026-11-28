@@ -229,6 +229,12 @@ For showing AE off: the website's screenshots, but also live demos, screen share
   - the pasta note leaves the required `metadata.category` empty, so the frontmatter panel shows a missing required field
   - notes has two drafts, `metadata.deadline` (a nested date, which shows in the sort menu) and two titles matching "rec"; articles and notes both have titles matching a short content-linker query
   - for the screenshots step, not the project: the project list needs several projects, one missing (and none of Danny's real ones); the VS Code shots will show the new components; pick Markdown or MDX as the new-file type for every shot; remove stray text like "This is some typing" and the personal photo in image-preview-demo
+- **After Danny's first look:**
+  - a showcase file for the main screenshots: a new root MDX article at the top of the list, Alex's winter reading list, still a draft. A cover dragged in (the frontmatter panel shows the preview) whose required `alt` is an empty string (Astro accepts `""`, so the build passes, but AE shows it as missing); the rest of the frontmatter filled in, with `slug` and `updatedDate` left empty as optional ones; several imports and a `getEntry`, so VS Code shows the clutter above the text; a few spelling and grammar mistakes in the first paragraphs, enough prose for focus and typewriter modes, and a `BookCard` lower down. It serves the main demo image, distraction-free, VS Code, focus, typewriter and Copyedit shots
+  - a short draft note near the top of notes with spelling, grammar and style mistakes in its first lines, for Copyedit (`walking-to-work.md` stays for the existing shots)
+  - the newest published note opens with two paragraphs using bold, italic and inline code, for showing Markdown formatting
+  - an optional `emoji` field on notes (the note's icon), filled in on most, for the emoji picker
+- **Screenshots out of scope:** the project picker (and its missing project), the unusual Git states, the OG image, the release-note shots (historical), and the VS Code shot, which Danny takes by hand of the same showcase file
 - **Order:** build the site and content first. Repointing `app-shots.ts` comes after, together with expanding the shots (perhaps every shot in light and dark) and reviewing the website's images with Danny.
 
 #### `starlight`

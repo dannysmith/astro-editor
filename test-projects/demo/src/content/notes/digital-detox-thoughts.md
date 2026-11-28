@@ -2,6 +2,7 @@
 title: Thoughts on Digital Detox
 draft: true
 pubDate: 2024-11-02
+emoji: 📵
 tags: [phones, slow-living]
 ---
 

@@ -12,7 +12,7 @@ const notes = await getNotes()
     {
       notes.map(note => (
         <li>
-          <a href={`/notes/${note.id}/`}>{note.data.title}</a>
+          <a href={`/notes/${note.id}/`}>{note.data.emoji} {note.data.title}</a>
           {note.data.draft && <span class="tag">draft</span>}
           <p class="meta">{formatDate(note.data.pubDate)}</p>
         </li>

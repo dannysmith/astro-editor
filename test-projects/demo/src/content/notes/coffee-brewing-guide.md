@@ -3,6 +3,7 @@ title: Coffee Brewing Guide I Need to Try
 draft: false
 description: A very thorough guide to pour-over, and what happened when I followed it
 pubDate: 2024-10-05
+emoji: ☕
 sourceURL: https://example.com/coffee/perfect-pour-over
 tags: [coffee, mornings]
 metadata:

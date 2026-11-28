@@ -65,7 +65,7 @@ const books = (await getBooks()).slice(0, 4)
     {
       notes.map(note => (
         <li>
-          <a href={`/notes/${note.id}/`}>{note.data.title}</a>
+          <a href={`/notes/${note.id}/`}>{note.data.emoji} {note.data.title}</a>
         </li>
       ))
     }

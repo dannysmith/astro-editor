@@ -41,6 +41,7 @@ const notes = defineCollection({
       draft: z.boolean().default(false),
       description: z.string().max(200).optional(),
       pubDate: z.coerce.date(),
+      emoji: z.string().optional().describe('Shown next to the title'),
       sourceURL: z.url().optional().describe('The page, episode or video this note is about'),
       tags: z.array(z.string()).optional(),
       metadata: z

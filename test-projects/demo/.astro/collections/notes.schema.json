@@ -23,6 +23,10 @@
       "type": "string",
       "format": "date-time"
     },
+    "emoji": {
+      "description": "Shown next to the title",
+      "type": "string"
+    },
     "sourceURL": {
       "description": "The page, episode or video this note is about",
       "type": "string",

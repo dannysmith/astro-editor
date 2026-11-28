@@ -1,0 +1,65 @@
+---
+title: My Winter Reading List
+draft: true
+description: Five books for the dark months, from a novel about trees to a short book about how little time we have.
+pubDate: 2026-11-25
+cover:
+  image: ../../assets/articles/2026-11-25-winter-reading.jpg
+  alt: ""
+tags: [books, reading, winter]
+author: alex-morgan
+relatedArticles: [2026-10-14-a-year-of-reading, lifestyle/reading-list-organization]
+---
+
+import BookCard from '../../components/mdx/BookCard.astro'
+import { Callout, PullQuote } from '@/components/mdx'
+import { getEntry } from 'astro:content'
+import sweetgrass from '../../assets/books/braiding-sweetgrass.jpg'
+
+export const sweetgrassReview = await getEntry('books', 'braiding-sweetgrass')
+
+# My Winter Reading List
+
+Every year when the clocks go back I make a list of books for the dark months, and every year I definately read about half of it. This year I've kept it short on purpose: five books, one for each week between now and the end of December, with *a little* slack for the holidays.
+
+There is something about a long evening that makes me want a **big, slow book**. Not a thriller I'll race through in a night, but the kind of book you live inside for a week. Their is a blanket on the sofa with my name on it, and a lamp that makes the whole room look like a painting.
+
+## The Overstory, by Richard Powers
+
+Jordan has been telling me to read this for two years. It's a novel about nine people whose lives are changed by trees, and at over five hundred pages it's the longest thing on the list. I've been saving it for exactly this time of year, when the trees outside the window are bare and I can look at the shape of them properly.
+
+I know almost nothing else about it, which is how I like it. All Jordan would tell me was "don't read the back cover".
+
+## Station Eleven, by Emily St. John Mandel
+
+A novel about a traveling theater company, years after a flu pandemic has ended the world as we knew it. That sounds bleak for December, but everyone who's read it says it's the most hopeful book they know, and nobody will tell me why. That's enough for me.
+
+## Four Thousand Weeks, by Oliver Burkeman
+
+My sister gave me this one with a note that said "for when you're making plans". The title is roughly how long a long life lasts, and the book is about what to do with that, given that you can't do everything. I suspect it's going to tell me to make less lists. I'll read it anyway.
+
+<Callout type="tip" title="How I keep up">
+I read for thirty minutes before bed with my phone in another room. It's the only reading habit that has ever stuck, and it gets through a surprising number of books.
+</Callout>
+
+## The Salt Path, by Raynor Winn
+
+A true story about a couple who lose their home and walk the 630-mile South West Coast Path with almost nothing. I want to read it before spring, partly because I'd like to walk a stretch of that path myself next year, and partly because a book about wind and sea and cold sounds right for December.
+
+## A reread: Braiding Sweetgrass
+
+I always finish the year with something I've read before. This year it's Robin Wall Kimmerer's essays, which I read one at a time with my morning coffee, the same way I did the first time.
+
+<BookCard title="Braiding Sweetgrass" author="Robin Wall Kimmerer" cover={sweetgrass} rating={5} favourite review={sweetgrassReview}>
+Essays on plants, gratitude and paying attention, by a botanist and member of the Citizen Potawatomi Nation.
+</BookCard>
+
+<PullQuote author="Robin Wall Kimmerer" source="Braiding Sweetgrass">
+All flourishing is mutual.
+</PullQuote>
+
+## What I'm leaving off
+
+*Kitchen Confidential* has been on my want-to-read shelf since May, and it's staying there until the evenings are light again. Some books are for summer.
+
+If you've read any of these, don't tell me how they end. Tell me which one to start with.

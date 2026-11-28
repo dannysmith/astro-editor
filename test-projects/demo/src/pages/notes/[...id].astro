@@ -16,7 +16,7 @@ const { Content } = await render(note)
 
 <Base title={data.title} description={data.description}>
   <article>
-    <h1>{data.title}</h1>
+    <h1>{data.emoji} {data.title}</h1>
     <p class="meta">
       {formatDate(data.pubDate)}
       {

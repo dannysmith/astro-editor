@@ -5,7 +5,7 @@ import type { Loader } from 'astro/loaders'
 
 const shelf = [
   { id: 'the-overstory', title: 'The Overstory', author: 'Richard Powers', addedAt: '2026-09-02', recommendedBy: 'Jordan' },
-  { id: 'piranesi', title: 'Piranesi', author: 'Susanna Clarke', addedAt: '2026-08-14' },
+  { id: 'station-eleven', title: 'Station Eleven', author: 'Emily St. John Mandel', addedAt: '2026-08-14' },
   { id: 'four-thousand-weeks', title: 'Four Thousand Weeks', author: 'Oliver Burkeman', addedAt: '2026-07-21', recommendedBy: 'My sister' },
   { id: 'the-salt-path', title: 'The Salt Path', author: 'Raynor Winn', addedAt: '2026-06-30' },
   { id: 'kitchen-confidential', title: 'Kitchen Confidential', author: 'Anthony Bourdain', addedAt: '2026-05-11' },

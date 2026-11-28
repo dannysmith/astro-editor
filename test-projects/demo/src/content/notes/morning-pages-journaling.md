@@ -2,6 +2,7 @@
 title: "Quick Tip: Morning Pages Journaling"
 draft: false
 pubDate: 2024-10-15
+emoji: 📓
 sourceURL: https://juliacameronlive.com/basic-tools/morning-pages/
 tags: [journaling, mornings]
 ---

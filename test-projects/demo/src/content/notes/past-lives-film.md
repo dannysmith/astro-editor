@@ -3,6 +3,7 @@ title: "Film Recommendation: Past Lives"
 draft: false
 description: A quiet, devastating film about connection, timing and the roads not taken
 pubDate: 2024-08-18
+emoji: 🎬
 sourceURL: https://a24films.com/films/past-lives
 tags: [film, romance, korean-cinema]
 metadata:

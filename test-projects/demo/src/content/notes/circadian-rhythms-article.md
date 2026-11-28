@@ -3,6 +3,7 @@ title: Interesting Article on Circadian Rhythms
 draft: false
 description: A long read on how the body's internal clock affects everything from sleep to digestion
 pubDate: 2024-09-12
+emoji: 🌙
 sourceURL: https://example.com/science/circadian-rhythms-guide
 tags: [science, sleep, health]
 ---
