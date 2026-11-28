@@ -4,7 +4,12 @@
   "properties": {
     "title": {
       "type": "string",
-      "maxLength": 80
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "The title of the note"
+    },
+    "slug": {
+      "type": "string"
     },
     "draft": {
       "default": false,
@@ -12,33 +17,55 @@
     },
     "description": {
       "type": "string",
-      "maxLength": 160
+      "maxLength": 200
     },
     "pubDate": {
       "type": "string",
       "format": "date-time"
     },
-    "emoji": {
-      "description": "Shown as the note's icon",
-      "type": "string",
-      "maxLength": 4
-    },
     "sourceURL": {
-      "description": "The page this note is about",
+      "description": "The page, episode or video this note is about",
       "type": "string",
       "format": "uri"
     },
-    "rating": {
-      "description": "How strongly I recommend the thing a link post is about, out of 5",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 5
-    },
     "tags": {
-      "maxItems": 5,
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "Category for organizing notes"
+        },
+        "priority": {
+          "description": "Priority level from 1-5",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "deadline": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "category"
+      ]
+    },
+    "coverImage": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string",
+          "maxLength": 200
+        }
       }
     },
     "$schema": {
@@ -46,6 +73,7 @@
     }
   },
   "required": [
-    "title"
+    "title",
+    "pubDate"
   ]
 }

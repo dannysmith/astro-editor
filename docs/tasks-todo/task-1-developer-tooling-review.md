@@ -206,6 +206,31 @@ For showing AE off: the website's screenshots, but also live demos, screen share
 - a realistic, good-looking favicon, not the test-project style
 - a temp copy like every other project, plus the git repo built by script (see Git below), which is what screenshots and most demos use
 
+**Agreed with Danny** (copied from `dummy` as a starting point; these replace dummy's content):
+
+- **Subject:** Alex Morgan's personal blog about slow living, reading, travel and food, in American English (the screenshots set Copyedit to American). `authors.json` has `alex-morgan` and one guest author.
+- **Collections**, taken from today's `demo-project` and tidied:
+  - `articles` in topic subfolders (`lifestyle/`, `travel/`, `personal-growth/`), the old articles rewritten to be less thin. Title, slug, draft, description, dates, a nested `cover { image, alt }`, tags, an `author` reference and `relatedArticles`
+  - `notes`, keeping the nested `metadata { category, priority, deadline }` and `coverImage { image, alt }` (two screenshots crop to them), `sourceURL`, tags
+  - `books` (replaces `projects`): real covers, rating, ISBN, publication year, date read, a `format` enum, tags, a `reviewer` reference. A `/books` page with covers and stars
+  - `authors` (JSON), and a custom loader with no files (something reading-related, or `reading` as in dummy), so Project Settings shows Other Collections
+  - Dropped from dummy: `series`, `projects`, and the test-style files (Markdown demonstration, long public-domain prose, scratchpad and playground, "Every component", the `_` file)
+- **Files the screenshots open** keep their paths and roughly their content, so the shots stay close to today's: `articles/travel/weekend-in-lisbon.md`, `articles/lifestyle/favorite-cookbooks-2024.mdx`, `books/atomic-habits.mdx`, `notes/habit-formation-podcast.md`, `notes/one-pot-pasta-recipe.mdx`, `notes/atomic-habits-quote.md`. The git script adds the Copyedit draft (`walking-to-work.md`) and the Lisbon images.
+- **Features beyond the screenshots:** a long article (the Highlands one, expanded, with h2–h4) for focus and typewriter modes and heading navigation; images dragged in the way AE does it (dated names under `src/assets/<collection>/`), at least two or three in one collection and a couple in another, so the file tree shows them going to different places; internal links using the URL pattern; drafts in every collection and a mix of dates for filtering and sorting.
+- **MDX components:** a short list that suits the subject, mostly Astro (`Callout`, `Figure`, `BookmarkCard`, `YouTube`, `PullQuote`), one each in React, Svelte and Vue, and `BookCard` as it is (three builder screenshots fill it in). Plus one component with as many prop kinds as possible, including an image, a reference to a JSON collection entry and a reference to a content entry, for builder and auto-import screenshots; start big and pare back after looking at it. Keep the old `@/components/mdx` barrel and alias, which the docs on which import AE adds rely on. No developer-flavoured components (`ColorPalette`, `ProgressBar`).
+- **Images:** real ones. Royalty-free photos (Unsplash licence) for Lisbon, the Highlands, food and coffee; real book covers for every book.
+- **Site:** dummy's layout and CSS with a different accent and fonts. Home, articles, notes, books, and a page per entry.
+- **Settings** (recorded in the README): `addComponentImports` on, `{YYYY-MM-DD}-{slug}` for articles, and at least one frontmatter field mapping (a date, title or description field with a non-default name), so Project Settings shows a value set by the user.
+- **Git:** port today's `demo-project` history to `.git-history.sh`: Alex Morgan's identity with no signing or hooks, four commits over 60 days with one unpushed, Lisbon mid-edit with two images it uses and one it no longer does, a notes edit, and the Copyedit draft. `scripts/git-history.sh` needs a way to set a project's own identity.
+- **From an audit of the website's screenshots** (including the hand-taken ones):
+  - the articles schema keeps `.min()`/`.max()` and `.describe()` on title, slug and description (og-image shows the counters and help text)
+  - the screenshot articles and the Atomic Habits review start with an H1, as today; the site's pages always show the title and hide a body H1 that starts the content
+  - the cookbooks article keeps an H1, a `##`, a bold list, a `Callout`, a `BookmarkCard` and an inline image from `src/assets/articles/` (hover preview); a plain article ("Why I finally deleted social media") keeps an H1, a `##`, a list, bold and italic
+  - the pasta note leaves the required `metadata.category` empty, so the frontmatter panel shows a missing required field
+  - notes has two drafts, `metadata.deadline` (a nested date, which shows in the sort menu) and two titles matching "rec"; articles and notes both have titles matching a short content-linker query
+  - for the screenshots step, not the project: the project list needs several projects, one missing (and none of Danny's real ones); the VS Code shots will show the new components; pick Markdown or MDX as the new-file type for every shot; remove stray text like "This is some typing" and the personal photo in image-preview-demo
+- **Order:** build the site and content first. Repointing `app-shots.ts` comes after, together with expanding the shots (perhaps every shot in light and dark) and reviewing the website's images with Danny.
+
 #### `starlight`
 
 Start from the official Starlight template again and add content, perhaps taking a few things from our own starlight site in `website/`? ...
@@ -433,7 +458,9 @@ Each project is done when it has: a short README saying what it's for; a favicon
 - [x] **Favicon style:** design the shared frame and colour once, before the first project (option A, indigo tile)
 - [x] **`unusual-structure`:** copy from `test/`, fold in `personal-site`'s settings cases and one or two of `loaders`' odd loaders, perhaps make it more unusual
 - [x] **`dummy`:** design the content with Danny, then build it (layout and CSS, routing, MDX components, realistic files for focus mode, code, Copyedit and Markdown). `.git-history.sh`: two authors, a rename, an uncommitted edit, and a commit by Sam on the remote that the copy doesn't have
-- [ ] **`demo`:** fork from `dummy`, change the subject, bring over today's demo content and every file `app-shots.ts` uses, a showcase for each feature, a real favicon. `.git-history.sh`: today's `demo-project` history. Point `app-shots.ts` at the new external copy, and retake the shots to check nothing changed
+- [x] **`demo`:** copy from `dummy` with its own name, site title and favicon
+- [ ] **`demo`:** build the site and content agreed above, a showcase for each feature. `.git-history.sh`: today's `demo-project` history
+- [ ] **`demo` screenshots:** point `app-shots.ts` at the new external copy, decide with Danny which shots to add (and whether each comes in light and dark), retake them, and review the website's images
 - [ ] **`kitchen-sink`:** design the collections with Danny, starting from `dummy` with most CSS removed. `AGENTS.md`, files named for what they test. `.git-history.sh`: the two hooks and someone's unrelated staged and unstaged work
 - [ ] **`starlight`:** fresh from the official template, then the content in the plan above
 - [ ] **`version-*`:** build the shared small site on the current Astro as `version-astro-7`, then copy it to `version-astro-5` and `version-astro-6` and downgrade each with exact versions; `version-starlight-astro-5` from the Starlight template of that era. READMEs say which never get upgraded

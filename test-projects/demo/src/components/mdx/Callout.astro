@@ -1,12 +1,12 @@
 ---
 // A highlighted box for an aside, a tip or a warning
 interface Props {
-  type?: 'note' | 'tip' | 'warning'
+  type?: 'info' | 'tip' | 'success' | 'warning'
   title?: string
 }
 
-const { type = 'note', title } = Astro.props
-const icons = { note: 'ℹ️', tip: '💡', warning: '⚠️' }
+const { type = 'info', title } = Astro.props
+const icons = { info: 'ℹ️', tip: '💡', success: '✅', warning: '⚠️' }
 ---
 
 <aside class:list={['callout', type]}>
@@ -22,7 +22,8 @@ const icons = { note: 'ℹ️', tip: '💡', warning: '⚠️' }
     background: var(--surface);
     border-radius: 0 6px 6px 0;
   }
-  .tip {
+  .tip,
+  .success {
     border-color: #2f8f5b;
   }
   .warning {

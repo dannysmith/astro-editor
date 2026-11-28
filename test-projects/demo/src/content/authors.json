@@ -1,13 +1,15 @@
 [
   {
-    "id": "danny-smith",
-    "name": "Danny Smith",
-    "bio": "Makes software, writes about making software, and helps remote teams work well.",
-    "website": "https://danny.is"
+    "id": "alex-morgan",
+    "name": "Alex Morgan",
+    "email": "alex@example.com",
+    "bio": "Writes about slow mornings, good books, long walks and what to cook on a Tuesday.",
+    "website": "https://example.com"
   },
   {
-    "id": "sam-okoro",
-    "name": "Sam Okoro",
-    "bio": "Maintains a handful of small open source libraries and writes about the people side of keeping them alive."
+    "id": "jordan-lee",
+    "name": "Jordan Lee",
+    "email": "jordan@example.com",
+    "bio": "Alex's friend and occasional travel companion, who reads faster than anyone should."
   }
 ]

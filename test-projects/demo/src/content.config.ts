@@ -1,93 +1,92 @@
 import { defineCollection, reference } from 'astro:content'
 import { file, glob } from 'astro/loaders'
 import { z } from 'astro/zod'
-import { bookshelf } from './loaders/bookshelf'
+import { wishlist } from './loaders/wishlist'
 
-// Long-form writing
+// Longer pieces, in a folder for each topic
 const articles = defineCollection({
   loader: glob({ pattern: '**/[^_]*.{md,mdx}', base: './src/content/articles' }),
   schema: ({ image }) =>
     z.object({
-      title: z.string().max(90),
-      slug: z.string().optional().describe('Custom URL slug (defaults to the file name)'),
+      title: z.string().min(3).max(100).describe('The headline, as it appears in lists'),
+      slug: z.string().min(3).max(50).optional().describe('Custom URL (defaults to the file name)'),
       draft: z.boolean().default(false),
-      description: z.string().max(160).optional().describe('For listings and search results'),
+      description: z
+        .string()
+        .max(200)
+        .optional()
+        .describe('A sentence or two for lists and search results'),
       pubDate: z.coerce.date(),
       updatedDate: z.coerce.date().optional(),
       cover: z
         .object({
           image: image(),
-          alt: z.string().max(200).describe('Describes the image for people who can’t see it'),
+          alt: z.string().max(200).describe('Describes the photo for people who can’t see it'),
         })
         .optional(),
-      tags: z.array(z.string()).max(5).optional(),
+      tags: z.array(z.string()).max(6).optional(),
       featured: z.boolean().default(false).describe('Show on the home page'),
-      toc: z.boolean().default(false).describe('Show a table of contents'),
-      author: reference('authors').optional().describe('Defaults to Danny'),
-      series: reference('series').optional(),
+      author: reference('authors').optional().describe('Defaults to Alex'),
       relatedArticles: z.array(reference('articles')).max(3).optional(),
-      platform: z
-        .enum(['medium', 'external'])
-        .optional()
-        .describe('For articles published elsewhere'),
-      redirectURL: z.url().optional().describe('Where an article published elsewhere lives'),
     }),
 })
 
-// Short notes, often about someone else's work
+// Shorter things: links, recipes, quotes and passing thoughts
 const notes = defineCollection({
   loader: glob({ pattern: '**/[^_]*.{md,mdx}', base: './src/content/notes' }),
-  schema: z.object({
-    title: z.string().max(80),
-    draft: z.boolean().default(false),
-    description: z.string().max(160).optional(),
-    pubDate: z.coerce.date().optional(),
-    emoji: z.string().max(4).optional().describe("Shown as the note's icon"),
-    sourceURL: z.url().optional().describe('The page this note is about'),
-    rating: z
-      .number()
-      .int()
-      .min(1)
-      .max(5)
-      .optional()
-      .describe('How strongly I recommend the thing a link post is about, out of 5'),
-    tags: z.array(z.string()).max(5).optional(),
-  }),
-})
-
-// Things I've made and am making
-const projects = defineCollection({
-  loader: glob({ pattern: '**/[^_]*.{md,mdx}', base: './src/content/projects' }),
   schema: ({ image }) =>
     z.object({
-      title: z.string().max(40),
+      title: z.string().min(1).max(100).describe('The title of the note'),
+      slug: z.string().optional(),
       draft: z.boolean().default(false),
-      byline: z.string().max(80).describe('One sentence on what it is'),
-      stage: z
-        .enum(['active-development', 'actively-maintained', 'finished', 'paused', 'archived'])
-        .describe('Am I still working on it?'),
-      audience: z
-        .enum(['public', 'public-with-dragons', 'personal-only'])
-        .describe("Who's it for, and can others use it?"),
-      kind: z.enum(['proper', 'toy', 'experiment']).optional().describe('How seriously to take it'),
-      icon: image().optional().describe('Square icon'),
-      image: image().optional().describe('Main screenshot'),
-      website: z.url().optional(),
-      github: z.url().optional(),
-      featured: z.boolean().default(false),
-      startDate: z.coerce.date().optional(),
+      description: z.string().max(200).optional(),
+      pubDate: z.coerce.date(),
+      sourceURL: z.url().optional().describe('The page, episode or video this note is about'),
+      tags: z.array(z.string()).optional(),
+      metadata: z
+        .object({
+          category: z.string().describe('Category for organizing notes'),
+          priority: z.number().min(1).max(5).optional().describe('Priority level from 1-5'),
+          deadline: z.coerce.date().optional(),
+        })
+        .optional(),
+      coverImage: z
+        .object({
+          image: image().optional(),
+          alt: z.string().max(200).optional(),
+        })
+        .optional(),
     }),
 })
 
-// Books from a reading tracker's API, so there are no files to edit
-const reading = defineCollection({
-  loader: bookshelf(),
+// Book reviews. The draft and date fields have their own names, so the
+// project's settings map them
+const books = defineCollection({
+  loader: glob({ pattern: '**/[^_]*.{md,mdx}', base: './src/content/books' }),
+  schema: ({ image }) =>
+    z.object({
+      title: z.string().min(1).max(200).describe('Title of the book'),
+      author: z.string().describe('Book author name'),
+      isbn: z.string().optional().describe('ISBN-13 number'),
+      cover: image().optional().describe('Book cover image'),
+      format: z.enum(['hardcover', 'paperback', 'ebook', 'audiobook']).default('paperback'),
+      publicationYear: z.number().min(1800).max(2030).optional(),
+      rating: z.number().min(1).max(5).describe('Rating out of 5 stars'),
+      dateRead: z.coerce.date().optional().describe('Date finished reading'),
+      tags: z.array(z.string()).optional().describe('Genres or themes'),
+      draftBookReview: z.boolean().default(false).describe('Hide the review until it’s finished'),
+      reviewer: reference('authors').optional(),
+    }),
+})
+
+// Books I'd like to read, from my reading app's API, so there are no files to edit
+const wantToRead = defineCollection({
+  loader: wishlist(),
   schema: z.object({
     title: z.string(),
     author: z.string(),
-    status: z.enum(['reading', 'finished', 'want-to-read']),
-    rating: z.number().int().min(1).max(5).optional(),
-    finishedAt: z.coerce.date().optional(),
+    addedAt: z.coerce.date(),
+    recommendedBy: z.string().optional(),
   }),
 })
 
@@ -96,19 +95,10 @@ const authors = defineCollection({
   schema: z.object({
     id: z.string(),
     name: z.string(),
+    email: z.email(),
     bio: z.string().optional(),
     website: z.url().optional(),
   }),
 })
 
-// Article series, for the "part of a series" box
-const series = defineCollection({
-  loader: file('./src/content/series.json'),
-  schema: z.object({
-    id: z.string(),
-    name: z.string(),
-    intro: z.string().optional(),
-  }),
-})
-
-export const collections = { articles, notes, projects, reading, authors, series }
+export const collections = { articles, notes, books, wantToRead, authors }

@@ -7,7 +7,9 @@
 # A .git-history.sh is a bash script run in the copy with these helpers:
 #
 #   commit_as <me|sam> <days ago> <message>   commit what's staged; "me" is the
-#                                             global git identity
+#                                             copy's git identity: the global one,
+#                                             unless the history sets its own with
+#                                             `git config user.name` first
 #   push                                      push main, creating the bare remote
 #                                             and setting the upstream the first time
 #   remote_commit <me|sam> <days ago> <message> <shell command>

@@ -153,6 +153,15 @@ declare module 'astro:content' {
   filePath?: string;
   digest?: string | number;
 }>;
+"books": Record<string, {
+  id: string;
+  body?: string;
+  collection: "books";
+  data: InferEntrySchema<"books">;
+  rendered?: RenderedContent;
+  filePath?: string;
+  digest?: string | number;
+}>;
 "notes": Record<string, {
   id: string;
   body?: string;
@@ -162,29 +171,11 @@ declare module 'astro:content' {
   filePath?: string;
   digest?: string | number;
 }>;
-"projects": Record<string, {
+"wantToRead": Record<string, {
   id: string;
   body?: string;
-  collection: "projects";
-  data: InferEntrySchema<"projects">;
-  rendered?: RenderedContent;
-  filePath?: string;
-  digest?: string | number;
-}>;
-"reading": Record<string, {
-  id: string;
-  body?: string;
-  collection: "reading";
-  data: InferEntrySchema<"reading">;
-  rendered?: RenderedContent;
-  filePath?: string;
-  digest?: string | number;
-}>;
-"series": Record<string, {
-  id: string;
-  body?: string;
-  collection: "series";
-  data: InferEntrySchema<"series">;
+  collection: "wantToRead";
+  data: InferEntrySchema<"wantToRead">;
   rendered?: RenderedContent;
   filePath?: string;
   digest?: string | number;

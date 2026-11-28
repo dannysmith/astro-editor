@@ -1,12 +1,12 @@
 :root {
   color-scheme: light dark;
-  --text: light-dark(#1f2328, #e6e6e6);
-  --muted: light-dark(#5f6670, #9aa0a8);
-  --bg: light-dark(#fdfcfa, #17181b);
-  --surface: light-dark(#f3f1ec, #222428);
-  --border: light-dark(#e2dfd8, #33363c);
-  --accent: light-dark(#c2410c, #fb923c);
-  --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, serif;
+  --text: light-dark(#22261f, #e4e6e1);
+  --muted: light-dark(#646a5f, #9ca397);
+  --bg: light-dark(#fbfaf6, #161916);
+  --surface: light-dark(#f1efe7, #20241f);
+  --border: light-dark(#e1ded3, #343a32);
+  --accent: light-dark(#2f6b4f, #82c6a2);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --sans: system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
@@ -23,7 +23,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 1.125rem/1.65 var(--serif);
+  font: 1.0625rem/1.7 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -48,6 +48,8 @@ header.site-header {
 }
 
 .site-name {
+  font-family: var(--serif);
+  font-size: 1.125rem;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -89,16 +91,17 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: var(--sans);
+  font-family: var(--serif);
+  font-weight: 600;
   line-height: 1.25;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
   margin: 2.5rem 0 1rem;
 }
 
 h1 {
   font-size: 2.5rem;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   margin: 0 0 0.75rem;
 }
 
@@ -268,7 +271,8 @@ th {
 }
 
 .post-list a {
-  font-family: var(--sans);
+  font-family: var(--serif);
+  font-size: 1.1875rem;
   font-weight: 600;
   color: var(--text);
   text-decoration: none;
@@ -292,36 +296,6 @@ th {
   color: var(--muted);
 }
 
-.toc {
-  margin: 2rem 0;
-  padding: 1rem 1.25rem;
-  border-radius: 8px;
-  background: var(--surface);
-  font: 0.9375rem/1.5 var(--sans);
-}
-
-.toc p {
-  margin: 0 0 0.5rem;
-}
-
-.toc ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.toc li {
-  padding: 0.15rem 0;
-}
-
-.toc a {
-  color: var(--text);
-  text-decoration: none;
-}
-
-.toc a:hover {
-  color: var(--accent);
-}
 
 .update-note {
   display: block;
@@ -330,4 +304,102 @@ th {
   border: 1px dashed var(--accent);
   border-radius: 6px;
   font-size: 0.9375rem;
+}
+
+.cover {
+  margin: 1rem 0 2rem;
+}
+
+/* Some entries start with an H1 repeating their title, which the page already shows */
+.prose > h1:first-child {
+  display: none;
+}
+
+/* BookCard has no styles of its own */
+.book-card {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  grid-auto-flow: dense;
+  column-gap: 1.25rem;
+  margin: 2rem 0;
+}
+
+.book-card img {
+  grid-row: span 4;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+
+.book-card h3 {
+  margin: 0;
+}
+
+.book-card > p:first-of-type {
+  margin: 0.25rem 0 0.5rem;
+  font: 0.875rem var(--sans);
+  color: var(--muted);
+}
+
+.book-card.favourite h3::after {
+  content: ' ♥';
+  color: var(--accent);
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 1.5rem 1.25rem;
+  list-style: none;
+  padding: 0;
+}
+
+.shelf a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.shelf img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  margin-bottom: 0.5rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+}
+
+.shelf strong {
+  font: 600 1rem/1.3 var(--serif);
+}
+
+.shelf .meta {
+  margin: 0.25rem 0 0;
+}
+
+.book-header {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  gap: 1.5rem;
+  align-items: end;
+  margin-bottom: 2rem;
+}
+
+.book-header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.book-header img {
+  width: 100%;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+}
+
+.byline {
+  margin: 0;
+  font: italic 1.25rem var(--serif);
+}
+
+.stars {
+  margin: 0.25rem 0;
+  color: var(--accent);
+  letter-spacing: 0.1em;
 }

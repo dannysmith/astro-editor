@@ -13,7 +13,6 @@ const articles = await getArticles()
         <li>
           <a href={`/articles/${article.id}/`}>{article.data.title}</a>
           {article.data.draft && <span class="tag">draft</span>}
-          {article.data.platform && <span class="tag">on {article.data.platform}</span>}
           <p class="meta">{formatDate(article.data.pubDate)}</p>
           {article.data.description && <p>{article.data.description}</p>}
         </li>
