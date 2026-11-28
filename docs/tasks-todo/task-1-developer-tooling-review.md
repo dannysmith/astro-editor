@@ -395,7 +395,7 @@ Where these commands live (scripts, `bun run app`, a new CLI) is phase 5's quest
 Each project is done when it has: a short README saying what it's for; a favicon in the shared test-project style (except `demo`); a committed `bun.lock`; committed `.astro/` output from `astro sync`; a clean `astro build`; and it opens and works in the dev app from its temp copy.
 
 - [x] **Favicon style:** design the shared frame and colour once, before the first project (option A, indigo tile)
-- [ ] **`unusual-structure`:** copy from `test/`, fold in `personal-site`'s settings cases and one or two of `loaders`' odd loaders, perhaps make it more unusual
+- [x] **`unusual-structure`:** copy from `test/`, fold in `personal-site`'s settings cases and one or two of `loaders`' odd loaders, perhaps make it more unusual
 - [ ] **`dummy`:** design the content with Danny, then build it (layout and CSS, routing, MDX components, realistic files for focus mode, code, Copyedit and Markdown). `.git-history.sh`: two authors, a rename, an uncommitted edit, and a commit by Sam on the remote that the copy doesn't have
 - [ ] **`demo`:** fork from `dummy`, change the subject, bring over today's demo content and every file `app-shots.ts` uses, a showcase for each feature, a real favicon. `.git-history.sh`: today's `demo-project` history. Point `app-shots.ts` at the new external copy, and retake the shots to check nothing changed
 - [ ] **`kitchen-sink`:** design the collections with Danny, starting from `dummy` with most CSS removed. `AGENTS.md`, files named for what they test. `.git-history.sh`: the two hooks and someone's unrelated staged and unstaged work
