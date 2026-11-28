@@ -150,14 +150,50 @@ The idea that ties it together: **today's `dummy-astro-project` splits in two.**
 
 A small, believable blog-plus site you can run through in a few minutes to check AE feels right. Realistic writing throughout.
 
-- `articles`: dated MDX and Markdown, cover images in `src/assets`, tags, drafts, an `author` reference, `relatedArticles`, `featured` boolean, a couple in subfolders.
-- `notes`: short notes, some undated, a `sourceURL`, an emoji
-- `ideas` or similar: no dates, so it sorts by title
-- `authors`: a `file()` JSON collection, referenced from articles
-- MDX components: a handful in each framework (Astro, React, Svelte, Vue) that a real site would have (Callout, Figure, YouTube…). Between these components they should try to demonstrate most of the prop types That we deal with specially, so that will be any kind of constraints, but also like an image field, like an enum, you know, a date field, maybe a reference, maybe another content item. I don't really know. We don't need to go overboard here because they need to be realistic. But let's see if we can think of a few of these.
-- Specific files that are still realistic: one long article with plenty of headings (focus mode, typewriter, jumping to headings), one with code blocks, one rough draft with mistakes for the Copyedit panel, one with images and links, And perhaps one which is still realistic but demonstrates a range of like different markdown features all while being somewhat realistic. 
-- Simple layout and CSS so it renders decently like a real site. This also means that the astro site will need a little bit of design work on the MDX components and we'll obviously need to set up you know proper routing so that you can load an individual note or article maybe the ideas is always just a list page I don't really really know here right we'll keep this fairly minimal obviously, And it doesn't need to look beautiful if we wanted to we could of course try to keep this similar in like the layout and visual design to `demo` below?
-- PNG favicon (keeps one PNG among the test projects)
+**Subject:** Danny's personal site (his name, `danny-smith` in `authors`), writing about making software, tools and the web. Structure borrowed from danny.is, content written fresh. `demo` keeps today's lifestyle, books and travel subjects, so it's obvious which is open. Sam (the git history's second author) is a guest author.
+
+| Collection | Loader                                       | What it exercises                                                                                                                                                                                                         |
+| ---------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `articles` | glob, md and mdx, `YYYY-MM-DD-slug` names     | danny.is's schema: dates, `draft`, `toc`, `cover: image()`, tags, `platform` enum, `redirectURL`, plus an `author` reference, `relatedArticles` (array of references), `featured` and a `series` reference. A series in its own subfolder, a `_`-prefixed file the pattern leaves out, a `slug` on one |
+| `notes`    | glob                                         | Link posts with `sourceURL`, a quote (the Babbage one), an emoji, some undated                                                                                                                                             |
+| `projects` | glob                                         | danny.is's: enums with `.describe()` (`stage`, `audience`, `kind`), `icon` and `image` images, URLs, `featured`. No publish date, so it sorts by title. Danny's real projects, with their icons and images from danny.is |
+| `reading`  | a custom loader with entries in code (like danny.is's atproto books) | A collection with no files: listed under Other Collections, rendered on a `/reading` page                                                                                                     |
+| `authors`  | `file()` JSON                                | Referenced from articles                                                                                                                                                                                                  |
+| `series`   | `file()` JSON                                | Referenced from articles                                                                                                                                                                                                  |
+
+**Files with a job, all realistic:** a long article with deep headings (focus, typewriter, heading navigation); a code-heavy one; one full of images and links (an image beside the file, `/src/assets/…`, remote, HTML `<img>`, bare URLs, inline images, as today's `image-preview-test`); one covering most Markdown syntax (tables, footnotes, task lists, nested lists, quotes) that also uses components; a rough draft with mistakes for Copyedit (`draft: true`); a two-part series; Sam's guest post (`platform: external`); an MDX note using components.
+
+**MDX components** (each one a real blog would have; together they cover every prop kind AE reads):
+
+| Component            | Props                                                          | Covers                         |
+| -------------------- | -------------------------------------------------------------- | ------------------------------ |
+| `Callout.astro`      | `type?: 'note' \| 'tip' \| 'warning'` = `note`, `title?`, slot | Literal unions, defaults, slot |
+| `Figure.astro`       | `image: ImageMetadata`, `alt`, `caption?`, `wide?: boolean`    | Image picker, booleans         |
+| `RelatedPost.astro`  | `post: CollectionEntry<'articles'>`                            | Entry picker                   |
+| `AuthorCard.astro`   | `author: CollectionEntry<'authors'>`                           | Entry picker, JSON collection  |
+| `YouTube.astro`      | `id`, `start?: number` with JSDoc                              | Numbers, JSDoc                 |
+| `UpdateNote.tsx`     | `date: Date`, children                                         | Dates, React slot              |
+| `ColorPalette.tsx`   | `colors: string[]`, `size?: 'small' \| 'large'`                | Arrays                         |
+| `Poll.svelte`        | `question`, `options: string[]`                                | Svelte `$props()`              |
+| `ProgressBar.svelte` | `value: number`, `max = 100`, `label?`                         | Svelte defaults                |
+| `BookmarkCard.vue`   | `url`, `title?`, `description?`                                | Typed `defineProps`            |
+| `Spoiler.vue`        | runtime `defineProps` with a default, slot                     | Vue's runtime style            |
+
+Today's dummy components and test-specific files go to `kitchen-sink`.
+
+**Images:** real ones, not generated: Danny's project icons and images and a few article images from danny.is, `styleguide-image.jpg`, and screenshots from `website/src/assets`, resized so the repo stays small.
+
+**Site:** simple layout and CSS (built once here, carried into `demo` with a different accent and fonts). Home page with the latest articles and notes; `/articles`, `/notes` and a page per entry; `/projects` and `/reading` as list pages. PNG favicon (the crash-test marker).
+
+**Changes after Danny's first look** (these override the above where they differ):
+
+- **Schemas:** `title`, `slug`, `draft`, `description` first in articles; `title`, `draft`, `description` first in notes; `draft` near the top of projects. Article covers become a nested `cover: { image, alt }`. Length limits where they make sense (titles, descriptions, `byline`, tags, `emoji` max 4 with a description saying it's the note's icon). Notes get a `rating` number (1–5, for link posts).
+- **Structure:** articles flat (no subfolders); notes in subfolders (`links/`, `quotes/`, plus the root). More MDX files that don't use components, and more drafts in both, including old ones, for the draft filter.
+- **Content:** more inline formatting and links (to Wikipedia, and to other articles, notes and projects by their site URLs); images dragged in as AE would (`src/assets/<collection>/YYYY-MM-DD-name.ext`, relative paths) in a few articles and notes; one or two very short notes; two projects with several paragraphs of inline-formatted text and links.
+- **New articles:** a long public-domain prose piece with headings at every level (Copyedit, heading navigation, scrolling and selecting); a shorter prose article with footnotes; a "Markdown demonstration" for links and images (remote ones like `https://danny.is/avatar.jpg`, beside the file, `/src/assets/…`, HTML, inline); and a "Scratchpad" article and "Playground" note with recent dates, for quick typing tests; and "Every component on this site", which uses each MDX component (and each one's variants) so the rendered site can be checked at a glance.
+- **Components:** favour Astro. `BookmarkCard`, `ColorPalette` and `ProgressBar` become Astro, plus a new slot-only `Center` and a `PullQuote`. One each of React (`UpdateNote`), Svelte (`Poll`) and Vue (`Spoiler`).
+- **`src/components/ui/`:** a site header and footer used by the layout, so it's clear MDX components are a different kind of thing from the site's own.
+- Danny sets project settings himself once the content is settled; they're recorded in the README, since they live in AE's app data. After that, spend a little time making the site look nicer, without much code, since other projects build on it.
 
 #### `demo`
 

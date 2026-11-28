@@ -25,8 +25,8 @@ commit_as() { # commit_as <me|sam> <days ago> <message>
   local date
   date="$(date -v-"$2"d '+%Y-%m-%dT%H:%M:%S')"
   if [ "$1" = sam ]; then
-    GIT_AUTHOR_NAME="Sam Collaborator" GIT_AUTHOR_EMAIL="sam@example.com" \
-      GIT_COMMITTER_NAME="Sam Collaborator" GIT_COMMITTER_EMAIL="sam@example.com" \
+    GIT_AUTHOR_NAME="Sam Okoro" GIT_AUTHOR_EMAIL="sam@example.com" \
+      GIT_COMMITTER_NAME="Sam Okoro" GIT_COMMITTER_EMAIL="sam@example.com" \
       GIT_AUTHOR_DATE="$date" GIT_COMMITTER_DATE="$date" git commit -qm "$3"
   else
     GIT_AUTHOR_DATE="$date" GIT_COMMITTER_DATE="$date" git commit -qm "$3"

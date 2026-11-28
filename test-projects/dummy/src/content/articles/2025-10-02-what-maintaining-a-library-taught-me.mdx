@@ -1,0 +1,29 @@
+---
+title: What maintaining a small library taught me about saying no
+description: A guest post on the quiet work of keeping an open source project small.
+pubDate: 2025-10-02
+author: sam-okoro
+platform: external
+tags: [open-source, guest-post]
+---
+
+import AuthorCard from '../../components/mdx/AuthorCard.astro'
+import { getEntry } from 'astro:content'
+
+export const sam = await getEntry('authors', 'sam-okoro')
+
+*This is a guest post by Sam, who maintains a couple of small open source libraries. It first appeared on Sam's own site.*
+
+The library I maintain does one thing: it formats dates [relative to now](https://en.wikipedia.org/wiki/Relative_time) ("3 days ago", "in 2 hours"). It's about 400 lines long. Every month someone opens an issue asking it to do something else.
+
+Most of those requests are reasonable. Some are excellent ideas. Nearly all of them get a polite no, and learning to write that no well has been the most valuable part of maintaining it.
+
+## Small is a feature
+
+People choose a small library *because* it's small. Every feature I add makes it a little bigger for everyone, to help a few people a lot. That trade is rarely worth it.
+
+## How I say no
+
+I thank the person, explain the scope in a sentence, and, where I can, point them at a way to do it outside the library. Most people are fine with that. A few fork it, which is fine too: that's what [open source](https://en.wikipedia.org/wiki/Open_source) is *for*.
+
+<AuthorCard author={sam} />

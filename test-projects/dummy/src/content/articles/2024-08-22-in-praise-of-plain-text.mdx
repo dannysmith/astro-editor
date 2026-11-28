@@ -1,0 +1,40 @@
+---
+title: In praise of plain text
+description: Why most of what I write, plan and remember lives in plain text files, and what that costs me.
+pubDate: 2024-08-22
+tags: [writing, files, tools]
+---
+
+I have a folder on my laptop called `notes`. It has about four thousand files in it, and every one of them is plain text. Some are from 2009. They have survived three laptops, two operating systems, a dozen note-taking apps and one memorable afternoon when I deleted the whole folder and restored it from a backup I wasn't sure existed.[^backup] None of the apps I used along the way are still on my machine. The files are all still there.
+
+That, more or less, is the whole argument. But I've been asked about it enough times that it seems worth writing the rest down.
+
+## Text outlives the tools
+
+Every few years a new note-taking app arrives, and every few years I try it. Some of them are lovely. The trouble is that each one wants my notes in its own format, in its own database, behind its own sync. When the app goes away, and they nearly always do, getting the notes out is somewhere between tedious and impossible.
+
+Plain text doesn't have this problem. A text file from 1975 opens fine today, and a text file from today will open fine in fifty years, on whatever we're using then.[^unicode] I find that oddly calming. I don't have to trust a company to still exist; I only have to trust that computers will still read text, which is about as safe a bet as there is in this industry.
+
+## Text works with everything
+
+The second reason is less philosophical. Because my notes are files, every tool I already have works on them. I can search them with `grep`, keep them in git, sync them with whatever I like, and edit them in any editor that exists. When I want something new, like a list of every note that mentions a particular person, I can write a ten-line script rather than waiting for an app to add a feature.
+
+Markdown fits into this nicely. It's plain text with a few conventions for headings, emphasis and links, so it reads perfectly well as it is, and it turns into a decent web page when I want it to. This site is just a folder of Markdown files with a bit of code around them.[^site]
+
+## What it costs
+
+It isn't free. Plain text is bad at some things that apps are very good at:
+
+Images are awkward. A Markdown file can point to an image, but the image is a separate file, and moving one without the other breaks the link. Tables are fiddly to write by hand. Anything collaborative, where several people edit the same thing at once, is much easier in a proper document tool, and I don't pretend otherwise.
+
+And there's no one to call. If I mess up my folder, there is no support team, just me and my backups. I've decided that's a fair trade, but it is a trade.
+
+## Where I've landed
+
+These days I use apps as *windows onto* my files rather than as homes for them. Obsidian for notes, an editor for this site, a little command-line tool for tasks. Each of them could disappear tomorrow and I'd lose nothing but a bit of convenience.
+
+That's the test I apply to any new tool now: if it went away, would I still have my stuff? If the answer is yes, I'm happy to try it. If the answer is no, I'm much more careful, however good it looks.
+
+[^backup]: It existed. I've checked it every month since.
+[^unicode]: Strictly, plain text has had its own format wars, and a file in an old encoding can come out garbled. UTF-8 has more or less won, though, and it isn't going anywhere.
+[^site]: The code is in [How this blog is made](/articles/2025-04-30-how-this-blog-is-made/), if you're curious.

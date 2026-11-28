@@ -1,0 +1,70 @@
+---
+import { getEntries, getEntry, render } from 'astro:content'
+import { Image } from 'astro:assets'
+import Base from '../../layouts/Base.astro'
+import { formatDate, getArticles } from '../../lib/content'
+
+export async function getStaticPaths() {
+  const articles = await getArticles()
+  return articles.map(article => ({ params: { id: article.id }, props: { article } }))
+}
+
+const { article } = Astro.props
+const { data } = article
+const { Content, headings } = await render(article)
+const author = await getEntry(data.author ?? { collection: 'authors', id: 'danny-smith' })
+const series = data.series ? await getEntry(data.series) : undefined
+const related = data.relatedArticles ? await getEntries(data.relatedArticles) : []
+const toc = headings.filter(heading => heading.depth <= 3)
+---
+
+<Base title={data.title} description={data.description}>
+  <article>
+    <h1>{data.title}</h1>
+    <p class="meta">
+      {formatDate(data.pubDate)}
+      {data.updatedDate && <> · updated {formatDate(data.updatedDate)}</>}
+      {author && <> · by {author.data.name}</>}
+      {data.draft && <span class="tag">draft</span>}
+    </p>
+    {data.tags && <p>{data.tags.map(tag => <span class="tag">{tag}</span>)}</p>}
+    {
+      series && (
+        <aside class="update-note">
+          Part of <strong>{series.data.name}</strong>. {series.data.intro}
+        </aside>
+      )
+    }
+    {data.cover && <Image src={data.cover.image} alt={data.cover.alt} />}
+    {
+      data.toc && toc.length > 0 && (
+        <nav class="toc">
+          <p class="meta">Contents</p>
+          <ul>
+            {toc.map(heading => (
+              <li style={`margin-left: ${(heading.depth - 2) * 1}rem`}>
+                <a href={`#${heading.slug}`}>{heading.text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )
+    }
+    <Content />
+  </article>
+  {
+    related.length > 0 && (
+      <>
+        <hr />
+        <h2>Related</h2>
+        <ul class="post-list">
+          {related.map(entry => (
+            <li>
+              <a href={`/articles/${entry.id}/`}>{entry.data.title}</a>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+</Base>
