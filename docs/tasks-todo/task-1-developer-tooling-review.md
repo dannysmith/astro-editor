@@ -432,7 +432,7 @@ Each project is done when it has: a short README saying what it's for; a favicon
 
 - [x] **Favicon style:** design the shared frame and colour once, before the first project (option A, indigo tile)
 - [x] **`unusual-structure`:** copy from `test/`, fold in `personal-site`'s settings cases and one or two of `loaders`' odd loaders, perhaps make it more unusual
-- [ ] **`dummy`:** design the content with Danny, then build it (layout and CSS, routing, MDX components, realistic files for focus mode, code, Copyedit and Markdown). `.git-history.sh`: two authors, a rename, an uncommitted edit, and a commit by Sam on the remote that the copy doesn't have
+- [x] **`dummy`:** design the content with Danny, then build it (layout and CSS, routing, MDX components, realistic files for focus mode, code, Copyedit and Markdown). `.git-history.sh`: two authors, a rename, an uncommitted edit, and a commit by Sam on the remote that the copy doesn't have
 - [ ] **`demo`:** fork from `dummy`, change the subject, bring over today's demo content and every file `app-shots.ts` uses, a showcase for each feature, a real favicon. `.git-history.sh`: today's `demo-project` history. Point `app-shots.ts` at the new external copy, and retake the shots to check nothing changed
 - [ ] **`kitchen-sink`:** design the collections with Danny, starting from `dummy` with most CSS removed. `AGENTS.md`, files named for what they test. `.git-history.sh`: the two hooks and someone's unrelated staged and unstaged work
 - [ ] **`starlight`:** fresh from the official template, then the content in the plan above
