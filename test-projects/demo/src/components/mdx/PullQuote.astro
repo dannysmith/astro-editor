@@ -1,0 +1,43 @@
+---
+// A quote pulled out of the text and set large
+interface Props {
+  /** Who said it */
+  author?: string
+  /** Where they said it: a book, talk or article */
+  source?: string
+}
+
+const { author, source } = Astro.props
+---
+
+<figure class="pull-quote">
+  <blockquote><slot /></blockquote>
+  {
+    author && (
+      <figcaption>
+        — {author}
+        {source && <cite>, {source}</cite>}
+      </figcaption>
+    )
+  }
+</figure>
+
+<style>
+  .pull-quote {
+    margin: 2.5rem 0;
+    text-align: center;
+  }
+  blockquote {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 1.5rem;
+    line-height: 1.4;
+    color: var(--text);
+  }
+  figcaption {
+    margin-top: 0.75rem;
+    font: 0.875rem var(--sans);
+    color: var(--muted);
+  }
+</style>

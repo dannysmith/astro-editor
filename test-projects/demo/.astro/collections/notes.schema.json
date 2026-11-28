@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "draft": {
+      "default": false,
+      "type": "boolean"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "pubDate": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "emoji": {
+      "description": "Shown as the note's icon",
+      "type": "string",
+      "maxLength": 4
+    },
+    "sourceURL": {
+      "description": "The page this note is about",
+      "type": "string",
+      "format": "uri"
+    },
+    "rating": {
+      "description": "How strongly I recommend the thing a link post is about, out of 5",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "tags": {
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "$schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title"
+  ]
+}

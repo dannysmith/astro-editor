@@ -1,0 +1,77 @@
+---
+import { getCollection } from 'astro:content'
+import { Image } from 'astro:assets'
+import Base from '../layouts/Base.astro'
+import { formatDate, getArticles, getNotes, isPublished } from '../lib/content'
+
+const articles = await getArticles()
+const featured = articles.filter(article => article.data.featured)
+const latest = articles.slice(0, 5)
+const notes = (await getNotes()).slice(0, 5)
+const projects = (await getCollection('projects', isPublished)).filter(p => p.data.featured)
+---
+
+<Base>
+  <h1>Hello, I'm Alex.</h1>
+  <p class="lead">
+    I make software, write about making software, and help remote teams work well. This is where I
+    put long articles, short notes, and the things I'm building.
+  </p>
+
+  {
+    featured.length > 0 && (
+      <>
+        <h2>Start here</h2>
+        <ul class="post-list">
+          {featured.map(article => (
+            <li>
+              <a href={`/articles/${article.id}/`}>{article.data.title}</a>
+              {article.data.description && <p>{article.data.description}</p>}
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  <h2>Latest articles</h2>
+  <ul class="post-list">
+    {
+      latest.map(article => (
+        <li>
+          <a href={`/articles/${article.id}/`}>{article.data.title}</a>
+          <p class="meta">{formatDate(article.data.pubDate)}</p>
+        </li>
+      ))
+    }
+  </ul>
+  <p><a href="/articles/">All articles →</a></p>
+
+  <h2>Recent notes</h2>
+  <ul class="post-list">
+    {
+      notes.map(note => (
+        <li>
+          <a href={`/notes/${note.id}/`}>
+            {note.data.emoji} {note.data.title}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>What I'm making</h2>
+  <ul class="post-list">
+    {
+      projects.map(project => (
+        <li style="display: flex; gap: 0.75rem; align-items: center">
+          {project.data.icon && <Image src={project.data.icon} alt="" width={40} height={40} />}
+          <span>
+            <a href="/projects/">{project.data.title}</a>
+            <p class="meta">{project.data.byline}</p>
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+</Base>

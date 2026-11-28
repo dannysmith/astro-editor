@@ -1,0 +1,46 @@
+---
+// A row of colour swatches with their values
+interface Props {
+  colors: string[]
+  size?: 'small' | 'large'
+}
+
+const { colors, size = 'small' } = Astro.props
+---
+
+<div class:list={['palette', size]}>
+  {
+    colors.map(color => (
+      <figure>
+        <div class="swatch" style={{ background: color }} />
+        <figcaption>{color}</figcaption>
+      </figure>
+    ))
+  }
+</div>
+
+<style>
+  .palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin: 1.5rem 0;
+  }
+  figure {
+    margin: 0;
+    text-align: center;
+  }
+  .swatch {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 6px;
+    border: 1px solid rgb(0 0 0 / 0.1);
+  }
+  .large .swatch {
+    width: 5rem;
+    height: 5rem;
+  }
+  figcaption {
+    font: 0.75rem var(--mono);
+  }
+</style>

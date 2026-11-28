@@ -1,0 +1,33 @@
+---
+import { render } from 'astro:content'
+import Base from '../../layouts/Base.astro'
+import { formatDate, getNotes } from '../../lib/content'
+
+export async function getStaticPaths() {
+  const notes = await getNotes()
+  return notes.map(note => ({ params: { id: note.id }, props: { note } }))
+}
+
+const { note } = Astro.props
+const { data } = note
+const { Content } = await render(note)
+---
+
+<Base title={data.title} description={data.description}>
+  <article>
+    <h1>{data.emoji} {data.title}</h1>
+    <p class="meta">
+      {data.pubDate ? formatDate(data.pubDate) : 'Undated'}
+      {
+        data.sourceURL && (
+          <>
+            {' '}
+            · about <a href={data.sourceURL}>{new URL(data.sourceURL).hostname}</a>
+          </>
+        )
+      }
+      {data.rating && <> · {'★'.repeat(data.rating)}{'☆'.repeat(5 - data.rating)}</>}
+    </p>
+    <Content />
+  </article>
+</Base>

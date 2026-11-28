@@ -1,0 +1,35 @@
+---
+// An embedded YouTube video
+interface Props {
+  /** The video's id, from the end of its URL */
+  id: string
+  /** Where to start playing, in seconds */
+  start?: number
+  title?: string
+}
+
+const { id, start, title = 'YouTube video' } = Astro.props
+const src = `https://www.youtube-nocookie.com/embed/${id}${start ? `?start=${start}` : ''}`
+---
+
+<div class="video">
+  <iframe
+    src={src}
+    title={title}
+    loading="lazy"
+    allow="accelerometer; encrypted-media; picture-in-picture"
+    allowfullscreen></iframe>
+</div>
+
+<style>
+  .video {
+    margin: 2rem 0;
+    aspect-ratio: 16 / 9;
+  }
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 8px;
+  }
+</style>

@@ -1,0 +1,13 @@
+[
+  {
+    "id": "danny-smith",
+    "name": "Danny Smith",
+    "bio": "Makes software, writes about making software, and helps remote teams work well.",
+    "website": "https://danny.is"
+  },
+  {
+    "id": "sam-okoro",
+    "name": "Sam Okoro",
+    "bio": "Maintains a handful of small open source libraries and writes about the people side of keeping them alive."
+  }
+]

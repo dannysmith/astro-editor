@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "draft": {
+      "default": false,
+      "type": "boolean"
+    },
+    "byline": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "One sentence on what it is"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "active-development",
+        "actively-maintained",
+        "finished",
+        "paused",
+        "archived"
+      ],
+      "description": "Am I still working on it?"
+    },
+    "audience": {
+      "type": "string",
+      "enum": [
+        "public",
+        "public-with-dragons",
+        "personal-only"
+      ],
+      "description": "Who's it for, and can others use it?"
+    },
+    "kind": {
+      "description": "How seriously to take it",
+      "type": "string",
+      "enum": [
+        "proper",
+        "toy",
+        "experiment"
+      ]
+    },
+    "icon": {
+      "description": "Square icon",
+      "type": "string"
+    },
+    "image": {
+      "description": "Main screenshot",
+      "type": "string"
+    },
+    "website": {
+      "type": "string",
+      "format": "uri"
+    },
+    "github": {
+      "type": "string",
+      "format": "uri"
+    },
+    "featured": {
+      "default": false,
+      "type": "boolean"
+    },
+    "startDate": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "$schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "byline",
+    "stage",
+    "audience"
+  ]
+}
