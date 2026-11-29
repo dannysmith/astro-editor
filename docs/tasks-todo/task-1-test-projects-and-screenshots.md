@@ -94,25 +94,85 @@ Retake the website's screenshots from `demo`, in light and dark, and make it eas
 - The project needs its settings (from `demo`'s README: Add imports on; articles `{YYYY-MM-DD}-{slug}`; books draft field `draftBookReview` and date field `dateRead`). Better if the script sets them itself, as it already does for `addComponentImports` on some shots, so a fresh copy just works; otherwise Danny or an agent sets them in the external copy once.
 - Every shot in light and dark, named `<name>.screenshot.png` and `<name>.screenshot.dark.png`.
 - **Window size:** one default for most shots, taken from the home page's main image (`main-demo-image`, 1840×1005 today) with its panel widths. Shots of an overlay (the component builder, Project Settings, Preferences, the command palette, any dialog) use a smaller window so the overlay fills most of the frame, rather than cropping around it. Crops are only for zooming in on one part of the window, and are cut from a full-size shot.
+- **Contact sheet:** every run also writes one large image of all the shots it took, scaled down but big enough to read their text, to `docs/tasks-todo/temporary/`, so Danny can check a whole run at a glance. Only if it's easy with what we already have; not worth new tooling.
 - Use the showcase article for the main image, distraction-free, focus mode, typewriter mode and Copyedit. Keep the other shots on the files they use today (listed in `demo`'s README).
 - Retake the hand-taken shots that are of AE (focus mode, typewriter mode, the clean editor, the content linker, the image preview, Copyedit highlights, the editor at light, dark and narrow sizes), by adding them to the script where that's practical. Use one new-file type (Markdown or MDX) across every shot, and leave out stray text like "This is some typing" and the personal photo in today's `image-preview-demo`.
 - An audit of every screenshot the website uses, with what each depends on, is in `docs/tasks-todo/temporary/website-screenshot-audit.md`.
-- Not ours to retake here: the project list (several projects, one missing), unusual Git states, the OG image, the release-note shots (historical), and the VS Code shot, which Danny takes by hand of the same showcase file.
+- Not ours to retake here: the release notes' images and videos (historical). Screenshots the script doesn't take are listed below.
 
-**The website** (`website/`, its own project):
+**The few the script doesn't take** (every other screenshot the site shows comes from it; the docs have no other kind of image):
 
-- The home page keeps using the `<Screenshot>` component directly (`src: …`, `darkSrc: …`).
-- The docs keep Markdown image syntax. A plugin turns an image whose file name ends in `.screenshot.png` or `.screenshot.jpeg` into a `<Screenshot>`: `![Alt text](../../assets/intro-image.screenshot.png 'Caption')` becomes the component with that alt, the title as an optional caption underneath, and `intro-image.screenshot.dark.png` as `darkSrc` when that file exists. Other images stay plain images.
-- To work out: How to do this in the most modern way. This should probably be a Saterri plugin (not remark/rehype?).
-- Then move every screenshot on the website to the new pairs, delete the old files, and review the website's images with Danny (where more images would help, and whether any should change).
+- `main-demo-image-vscode` (home page): Danny retakes it by hand, of the showcase article. Whether VS Code's Update button shows doesn't matter.
+- `ae-intro-vscode-screenshot` (introduction page): stays as it is. It shows deliberate clutter (an Update button, an uncommitted `sourceURL`), so `demo`'s `notes/one-pot-pasta-recipe.mdx` is kept exactly as it shows it, beside `ai-intro-screenshot` of the same file.
+- `mdx-builder-starlight` and a new shot of an icon dropdown: scripted once phase 7's `starlight` project exists. Until then the current image stays.
 
-- [ ] Point the script at `demo`'s external copy, and have it set the project's settings
-- [ ] Light and dark for every shot, the new names, the default window size and panel widths, smaller windows for overlays
-- [ ] Add the hand-taken shots of AE to the script where practical
-- [ ] The website plugin for `.screenshot.` images, with captions and automatic dark variants
+The project list is scripted: demo and a few empty folders, one of them missing, in a smaller window like the command palette's. The script swaps them into the dev app's project registry and puts the real one back.
+
+**Settled after reviewing the shots:**
+
+- The default size stays 1840 wide for everything, and the file manager shots stay as they are.
+- The new-file type is Danny's global preference (MDX); the script doesn't set it, as with the heading colour.
+- In `demo`'s articles schema, `slug` and `updatedDate` come after `cover`, so the cover, its preview and its empty `alt` are above the fold in the main image.
+- **Cursor:** solid in the shots of the writing view (main image and its alternate, distraction-free, focus, typewriter, the full and narrow editor, the clean editor). The agent bridge can turn it solid for any work too.
+- `copyedit-issue-popover` is taken in a small window with no sidebars, so the popover isn't lost.
+- `copyedit-panel` uses the showcase article with the right sidebar open and checks off.
+- `pane-overview` gets better-looking labels.
+- **Crops:** mounted on a rounded mat, not given the window shots' drop shadow, so the two read differently. The mat's colours are partly transparent, different for light and dark, so they keep working if the website's background changes. The website shows them without its own border and shadow.
+
+**Composed images** (`website/scripts/compose-images.mjs`, web pages rendered by the Playwright that `website/` already has):
+
+- `main-demo-image-alternate`: a shot like the main image with all three checks on and conjunctions highlighted, kept as its own shot.
+- The README header (`docs/assets/header.png` and `header-dark.png`): the alternate above the distraction-free shot, then the app icon, the name and "Writer mode for your Astro content", on the website's background colour, with rounded transparent corners.
+- The OG image (`website/public/og-image.png`, 1200×630, no dark version): the name and tagline left-aligned with a window that cuts from light to dark on a slant. It uses its own `og-window` shot, from a smaller window so it reads in a link preview.
+- The icon in both is `website/src/assets/icon.png`.
+
+**The website** (`website/`, its own project; its dev server runs on `localhost:4321`, and pages are checked with headless Playwright, never Danny's Chrome).
+
+*The plugin.* The docs keep Markdown image syntax. One Sätteri MDAST plugin rewrites an image that sits alone on its line, in MDX:
+
+| Markdown                             | Becomes                                                |
+| ------------------------------------ | ------------------------------------------------------ |
+| `![Alt](x.screenshot.png)`           | `<Screenshot>`, with `x.screenshot.dark.png` if it exists |
+| `![Alt](x.screenshot.png 'Caption')` | The same, with the caption underneath                  |
+| `![Alt](x.png)`                      | Unchanged                                              |
+
+- `.screenshot.jpg` and `.screenshot.jpeg` work too. Naming is all it takes for a screenshot taken by hand (like the VS Code one): end the name in `.screenshot.png`, with an optional `.screenshot.dark.png` beside it.
+- Images inside a sentence, linked images, and remote or `public/` images are left alone.
+- A caption on a non-screenshot image isn't handled: nothing needs it. Add it if that changes.
+- How it works (checked with a draft run through Astro's own processor, including inside `<Steps>`): the plugin replaces the paragraph with an MDX element and injects the imports for the component and the image files, so Astro still optimises the images. It can see whether the dark file exists, which a component given only the image couldn't. The draft repeated the component's import for each image: import it once per file.
+
+*`Screenshot`* (used by the plugin, and directly by the home page):
+
+- It keeps the name: light and dark pairs are what this site needs it for.
+- **Theme:** follows the docs' theme picker (`data-theme` on `<html>`), and the system setting on the home page, which has no picker. Today's `<picture>` follows only the system setting.
+- **No CSS frame:** the images bring their own window shadow or mat, so the border, shadow and `bare` prop go.
+- **Size:** at most half the image's pixel width (they're 2x captures), so small crops aren't stretched across the column.
+- **Click to zoom, screenshots only:** clicking the image itself opens it full size in a `<dialog>`, and a click anywhere or Escape closes it. Use modern HTML and CSS to the full: the image sits in an unstyled `<button command="show-modal">`, which looks like the plain image and works from the keyboard. A little JavaScript is fine where it makes this better. This replaces `Lightbox.astro`, and works on docs pages too. (`closedby="any"` isn't in Safari, so don't rely on it; invoker commands need Safari 26.2 or later.)
+- **Captions:** start with `Figure`'s current style (centred, grey, italic), with simpler CSS. Iterate after looking.
+- **`llms.txt`:** leave the dark copies out, so images aren't listed twice.
+- **`Figure` is retired:** it exists for captions, all its uses are screenshots, and they become Markdown images with captions.
+
+*Testing:* a throwaway page with `draft: true` (so it can't ship) showing every case: screenshots with and without a dark file and a caption, a small crop, a plain image, an inline image, images in lists and `<Steps>`. Check it and the home page in both themes. A few unit tests for the plugin.
+
+*Moving the images over:* take the shots into `website/src/assets`, move every page to the new pairs, delete the old files, and review the website's images with Danny (where more would help, and whether any should change). The 1.1.0 and 1.2.0 release notes reuse some current images (such as `git-tab.png`): give them their own copies, named for the release, before deleting anything. `website/public/` also holds old images no page uses (`dark-mode`, `editor-mode`, `focus-mode`, `image-field-in-sidebar`, `image-preview-hover`, `mdx-insert-panel`, `overview`): ask Danny before deleting them, as something outside the site could link to them.
+
+*Ideas for later, not this task:* modelling releases as their own content collection, so each could keep its assets in a subfolder and AE could be set up to edit them. There may have been a reason to stay with Starlight's defaults.
+
+*From Danny's personal site* (`dannyis-astro`), which supports `![Alt](path 'Caption')` with two small Sätteri HAST plugins (the title becomes a `caption` property; images are unwrapped from paragraphs) and an `img → BasicImage` remapping passed to `<Content components>`. Worth borrowing: title as caption, unwrapping, a unit test per plugin. The remapping doesn't carry over, as Starlight renders the pages itself.
+
+- [x] Point the script at `demo`'s external copy, and have it set the project's settings
+- [x] Light and dark for every shot, the new names, the default window size and panel widths, smaller windows for overlays
+- [x] Add the hand-taken shots of AE to the script where practical (all but the project list and the VS Code shot)
+- [x] A contact sheet of every shot from each run
+- [x] Cover above the fold
+- [x] Solid cursor, the Copyedit shots, pane labels and the crops' mat
+- [x] `main-demo-image-alternate`, the README header and the OG image
+- [ ] The test page, the plugin and the new `Screenshot`
+- [ ] Turn `Figure`'s uses into Markdown and remove it
 - [ ] Take the shots, move the website over to them, delete the old images
 - [ ] Review the website's images with Danny
-- [ ] Danny retakes the VS Code shot
+- [x] The project list, and the pasta note as the introduction's VS Code shot has it
+- [ ] Danny retakes the home page's VS Code shot
 
 ## Phase 6: `kitchen-sink`
 
@@ -148,6 +208,7 @@ Fresh from the official Starlight template, then:
 
 - [ ] Agree the content with Danny
 - [ ] Build it
+- [ ] Add the two Starlight shots to the shot script (deferred from phase 5), and move the website to them: the component list (open an MDX file, open the builder, which lists Starlight's own) and the icon dropdown (`Aside` or `Card`, its `icon` open), each in a smaller window. The script takes everything from `demo` today, so it needs a way to open a second project; no git history needed. `test/starlight-minimal` would serve as it is, if the shots are wanted before the rebuild
 
 ## Phase 8: `version-*`
 
@@ -168,3 +229,7 @@ The same small site in each: one collection with a representative schema (string
 ## Phase 10: Review and cleaning up
 
 This phase doesn't need to focus much on the actual content of the demo sites, but instead we should use it to take a step back and maybe have some sub-agents do a review of the code that we have written outside our demo sites in this branch for opportunities to simplify and refactor. We should also look over our docs, developer docs, and anywhere else in here for anything which is now incorrect or misleading or overcomplicated. This is really just a final pass before we call this task complete.
+
+**Follow-up to raise (Danny's idea, so it isn't forgotten):**
+
+- [ ] Once `Screenshot` works well on this website, make the `BasicImage` component on Danny's personal site (`dannyis-astro`) work more like it, above all accepting a dark variant. When to look for one, and the file naming, will differ there. Open a GitHub issue from here, or a pull request in a separate session.
