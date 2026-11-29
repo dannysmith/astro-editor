@@ -28,12 +28,13 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 | `state` | Project, file, dirty flag, panels, modes, theme, editor selection, open dialogs and toasts |
 | `tree` | Outline of the visible UI. Controls get `[n]` refs for `click @n` and `fill @n` |
 | `shot [name]` | Light and dark PNGs. `--theme=light\|dark`, `--size=WxH` |
-| `shots [name...]` | Retake the website's screenshots from `scripts/app-shots.ts`. `--list`, `--out=<dir>`, `--setup <name>` then `--restore` for native UI |
+| `shots [name...]` | Retake the website's screenshots in light and dark from `scripts/app-shots.ts`, with a contact sheet in `docs/tasks-todo/temporary/`. Needs `bun run test-projects external demo`. `--list`, `--out=<dir>`, `--setup <name>` then `--restore` for native UI |
 | `open-project [path]` | Defaults to the test vault |
 | `reset` | Recreates the test vault and reloads the project |
 | `open <file>` | Relative to the project or its `src/content`. The extension is optional |
 | `run <id>` / `run --list` | Command palette commands. The most robust way to do things |
 | `type <text>` / `key <combo>` | Type at the editor cursor; send `mod+b`, `escape`, `mod+shift+p` to the focused element |
+| `cursor solid` / `cursor blink` | Show the editor's cursor in screenshots. It's otherwise hidden while the window is in the background |
 | `click @n \| <selector> \| --text=…` / `fill <target> <value>` | When no command does the job |
 | `resize WxH` | Logical pixels. The window's minimum is 1000x700 |
 | `goto <path>` / `reload` | Load another dev-server page (`goto /` returns to the app); reload the page |

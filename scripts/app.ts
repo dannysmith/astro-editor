@@ -15,15 +15,23 @@ import type { Scene } from '../src/lib/agent-bridge/api'
 import type { Target } from '../src/lib/agent-bridge/page'
 import { diffShots } from './app-diff'
 import {
+  contactSheets,
   DEFAULT_SCENE,
+  DEFAULT_SIZE,
   cropSnapshot,
+  DEMO_COLLECTION_SETTINGS,
   DEMO_PROJECT,
+  frameCrop,
   frameWindow,
   selectShots,
   SHOT_PANEL_LAYOUT,
+  shotFileName,
   SHOTS,
+  THEMES,
+  type ContactSheetRow,
   type Shot,
   type ShotStep,
+  type Theme,
 } from './app-shots'
 import { devIdentity } from './dev-slot'
 import { parseDuration, parseLevel, readCrashes, readLogs } from './app-logs'
@@ -37,10 +45,14 @@ Looking
   tree                    Outline of the visible UI. Controls get [n] refs for click/fill
   shot [name]             PNGs of the window, light then dark, in docs/tasks-todo/temporary
                           --theme=light|dark|both  --size=<W>x<H>  --out=<dir>
-  shots [name...]         Retake the website's screenshots (all by default) from the
-                          shot list in scripts/app-shots.ts, into website/src/assets
+  shots [name...]         Retake the website's screenshots (all by default), light and
+                          dark, from the shot list in scripts/app-shots.ts, into
+                          website/src/assets, and a contact sheet of them all in
+                          docs/tasks-todo/temporary. Uses demo's external copy
+                          (bun run test-projects external demo)
                           --list  --out=<dir>  --setup (set up one shot and stop, to
-                          capture native UI by hand)  --restore (undo --setup)
+                          capture native UI by hand; --theme=dark for its dark one)
+                          --restore (undo --setup)
 
 Doing
   open-project [path]     Open a project folder. Defaults to the test vault, which is
@@ -50,6 +62,8 @@ Doing
                           src/content (the extension is optional)
   run <command-id>        Run a command palette command. --list shows the ids
   type <text>             Type at the editor's cursor
+  cursor <solid|blink>    Keep the editor's cursor visible and still for screenshots,
+                          even while the window is in the background, until reload
   key <combo>             Send a key combo to the focused element, e.g. mod+b, escape
   click <target>          Click @<ref>, a CSS selector, or --text=<label>
   fill <target> <value>   Set an input's value. Target as for click
@@ -108,7 +122,7 @@ const [command, ...params] = args.filter(a => !a.startsWith('--'))
 // The flags each command takes; anything else is rejected rather than ignored
 const COMMAND_FLAGS: Record<string, string[]> = {
   shot: ['theme', 'size', 'out'],
-  shots: ['list', 'out', 'setup', 'restore'],
+  shots: ['list', 'out', 'setup', 'restore', 'theme'],
   styleguide: ['theme', 'size', 'out'],
   diff: ['out'],
   run: ['list'],
@@ -348,7 +362,18 @@ async function runShotStep(step: ShotStep) {
     await callApi('click', { selector: step.clickSelector })
   } else if ('key' in step) await callApi('key', step.key)
   else if ('waitForIssues' in step) await callApi('waitForIssues')
-  else if ('js' in step) {
+  else if ('issue' in step) await callApi('showIssue', step.issue)
+  else if ('hideBars' in step) await callApi('hideBars')
+  else if ('builderImage' in step) {
+    const [prop, specifier] = step.builderImage
+    await callApi('setBuilderImage', prop, {
+      file_name: path.basename(specifier),
+      specifier,
+    })
+  } else if ('builderEntry' in step) {
+    const [prop, collection, id] = step.builderEntry
+    await callApi('setBuilderEntry', prop, { collection, id })
+  } else if ('js' in step) {
     await call('POST', '/eval', { js: step.js })
     await callApi('idle')
   } else if ('scrollTo' in step) {
@@ -364,6 +389,10 @@ async function runShotStep(step: ShotStep) {
     await callApi('idle')
   } else if ('fill' in step) {
     await callApi('fill', { text: step.fill[0] }, step.fill[1])
+  } else if ('cursor' in step) {
+    await callApi('placeCursor', step.cursor)
+  } else if ('hoverImage' in step) {
+    await callApi('hoverImage', step.hoverImage)
   } else if ('replaceText' in step) {
     await call('POST', '/eval', {
       js: `const [from, to] = ${jsLiteral(step.replaceText)}
@@ -397,19 +426,27 @@ async function setPanelLayout(layout: string | null) {
   await navigate({ reload: true })
 }
 
-/** The logical-pixel box around `text`, in the smallest element that has `contains`. */
-async function cropBox({
-  text,
-  contains,
-  margin = 8,
-}: NonNullable<Shot['cropTo']>): Promise<NonNullable<Shot['crop']>> {
-  return call('POST', '/eval', {
-    js: `const text = ${jsLiteral(text)}, contains = ${jsLiteral(contains)}, margin = ${margin}
+/**
+ * The logical-pixel box around the element matching `selector`, or around
+ * `text` in the smallest element that has `contains`.
+ */
+async function cropBox(
+  cropTo: NonNullable<Shot['cropTo']>
+): Promise<NonNullable<Shot['crop']>> {
+  const { margin = 8 } = cropTo
+  const find =
+    'selector' in cropTo
+      ? `const el = document.querySelector(${jsLiteral(cropTo.selector)})
+      if (!el) throw new Error('Nothing matches ' + ${jsLiteral(cropTo.selector)})`
+      : `const text = ${jsLiteral(cropTo.text)}, contains = ${jsLiteral(cropTo.contains)}
       let el = [...document.querySelectorAll('body *')].find(
         e => !e.children.length && e.textContent.trim() === text
       )
       if (!el) throw new Error('Nothing with the text ' + text)
-      while (!el.textContent.includes(contains)) el = el.parentElement
+      while (!el.textContent.includes(contains)) el = el.parentElement`
+  return call('POST', '/eval', {
+    js: `const margin = ${margin}
+      ${find}
       const r = el.getBoundingClientRect()
       const x = Math.max(0, Math.floor(r.left) - margin), y = Math.max(0, Math.floor(r.top) - margin)
       return [x, y,
@@ -418,32 +455,38 @@ async function cropBox({
   })
 }
 
-/** Gets the app into a shot's state, from whatever was showing. */
-async function setUpShot(shot: Shot) {
+/** Gets the app into a shot's state in one theme, from whatever was showing. */
+async function setUpShot(shot: Shot, theme: Theme) {
   if (!(await exists(DEMO_PROJECT))) {
     throw new Error(
-      'the demo repo is missing. Build it with `bash scripts/make-git-test-repos.sh demo`'
+      "demo's external copy is missing. Make it with `bun run test-projects external demo`"
     )
   }
   await callApi('openProject', DEMO_PROJECT)
-  await callApi('setExperiments', {
-    gitPanel: shot.gitPanel ?? false,
-    addComponentImports: shot.addComponentImports ?? false,
+  await callApi('setProjectSettings', {
+    project: {
+      gitPanel: shot.gitPanel ?? false,
+      addComponentImports: shot.addComponentImports ?? true,
+    },
+    collections: DEMO_COLLECTION_SETTINGS,
   })
-  await call('POST', '/window', {
-    width: shot.size[0],
-    height: shot.size[1],
-  })
+  const [width, height] = shot.size ?? DEFAULT_SIZE
+  await call('POST', '/window', { width, height })
   // The scene is set after the file opens, because highlights and checks only
   // run straight away when their settings change on the open document
   await callApi('setScene', DEFAULT_SCENE)
   if (shot.file) {
     await callApi('openFile', path.join(DEMO_PROJECT, 'src/content', shot.file))
+    // A file opened again keeps its scroll position from an earlier shot
+    await call('POST', '/eval', {
+      js: `document.querySelector('.cm-scroller').scrollTop = 0`,
+    })
   }
   await callApi('setScene', { ...DEFAULT_SCENE, ...shot.scene })
+  await callApi('solidCursor', shot.solidCursor ?? false)
   // Before the steps, because a theme change closes editor tooltips
-  await call('POST', '/window', { theme: shot.theme })
-  await callApi('setTheme', shot.theme)
+  await call('POST', '/window', { theme })
+  await callApi('setTheme', theme)
   await callApi('idle')
   for (const step of shot.steps ?? []) await runShotStep(step)
 }
@@ -486,35 +529,61 @@ async function restoreAppState(before: AppSnapshot) {
   if (before.state.project) {
     await callApi('openProject', before.state.project)
   }
+  await callApi('solidCursor', false)
   await callApi('setScene', before.scene)
   if (before.state.file) await callApi('openFile', before.state.file.path)
   if (await savedAppState.exists()) await savedAppState.delete()
 }
 
-/** Takes one shot in its theme and writes it, framed if the shot asks for it. */
-async function takeListedShot(shot: Shot, out: string) {
+/**
+ * Takes one shot in one theme and writes it, framed if the shot asks for it.
+ * Returns the image.
+ */
+async function takeListedShot(shot: Shot, theme: Theme, out: string) {
   await callApi('shotMode', true)
   await callApi('measureEditor')
-  const raw = path.resolve(root, SHOT_DIR, 'raw', `${shot.name}.png`)
+  const raw = path.resolve(
+    root,
+    SHOT_DIR,
+    'raw',
+    shotFileName(shot.name, theme)
+  )
   await mkdir(path.dirname(raw), { recursive: true })
   await call('POST', '/snapshot', { path: raw })
   const crop = shot.cropTo ? await cropBox(shot.cropTo) : shot.crop
   await callApi('shotMode', false)
   for (const step of shot.after ?? []) await runShotStep(step)
-  if (shot.rawOnly) {
-    print(path.relative(root, raw))
-    return
-  }
-  const file = path.resolve(root, out, `${shot.name}.png`)
+  const file = path.resolve(root, out, shotFileName(shot.name, theme))
   await mkdir(path.dirname(file), { recursive: true })
   const snapshot = Buffer.from(await Bun.file(raw).arrayBuffer())
   const image = crop
-    ? cropSnapshot(snapshot, crop)
+    ? frameCrop(cropSnapshot(snapshot, crop), theme)
     : shot.frame
       ? frameWindow(snapshot)
       : snapshot
   await Bun.write(file, image)
   print(path.relative(root, file))
+  return image
+}
+
+/**
+ * Writes the contact sheets for a run to docs/tasks-todo/temporary, replacing
+ * the last run's, and returns their paths.
+ */
+async function writeContactSheets(rows: ContactSheetRow[]) {
+  const dir = path.join(root, SHOT_DIR)
+  for (const old of new Bun.Glob('contact-sheet*.png').scanSync(dir)) {
+    await rm(path.join(dir, old))
+  }
+  const sheets = contactSheets(rows)
+  const files = sheets.map((_, i) =>
+    path.join(
+      dir,
+      sheets.length > 1 ? `contact-sheet-${i + 1}.png` : 'contact-sheet.png'
+    )
+  )
+  await Promise.all(sheets.map((sheet, i) => Bun.write(files[i]!, sheet)))
+  return files
 }
 
 const commands: Record<string, () => Promise<void>> = {
@@ -567,7 +636,7 @@ const commands: Record<string, () => Promise<void>> = {
         await Bun.write(savedAppState, JSON.stringify(await captureAppState()))
       }
       await setPanelLayout(JSON.stringify(SHOT_PANEL_LAYOUT))
-      await setUpShot(selected[0]!)
+      await setUpShot(selected[0]!, flags.theme === 'dark' ? 'dark' : 'light')
       print(
         `${selected[0]!.name} is set up. Take it on the Mac, then run \`bun run app shots --restore\``
       )
@@ -578,14 +647,25 @@ const commands: Record<string, () => Promise<void>> = {
     const before = (await savedAppState.exists())
       ? ((await savedAppState.json()) as AppSnapshot)
       : await captureAppState()
+    const rows: ContactSheetRow[] = []
     try {
       await setPanelLayout(JSON.stringify(SHOT_PANEL_LAYOUT))
       for (const shot of selected) {
-        await setUpShot(shot)
-        await takeListedShot(shot, out)
+        const images: Buffer[] = []
+        for (const theme of THEMES) {
+          await setUpShot(shot, theme)
+          images.push(await takeListedShot(shot, theme, out))
+        }
+        rows.push({ label: shot.name, images })
       }
     } finally {
       await restoreAppState(before)
+      // Also after a failure, to see what went wrong in the shots that ran
+      if (rows.length) {
+        for (const file of await writeContactSheets(rows)) {
+          print(path.relative(root, file))
+        }
+      }
     }
   },
 
@@ -627,6 +707,15 @@ const commands: Record<string, () => Promise<void>> = {
       throw new Error(`no such file. Tried:\n  ${candidates.join('\n  ')}`)
     await callApi('openFile', found)
     print(`opened ${project ? path.relative(project, found) : found}`)
+  },
+
+  async cursor() {
+    const setting = params[0]
+    if (setting !== 'solid' && setting !== 'blink') {
+      throw new Error('cursor needs solid or blink')
+    }
+    await callApi('solidCursor', setting === 'solid')
+    print(`cursor: ${setting}`)
   },
 
   async run() {

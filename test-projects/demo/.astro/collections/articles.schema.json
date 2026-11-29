@@ -8,12 +8,6 @@
       "maxLength": 100,
       "description": "The headline, as it appears in lists"
     },
-    "slug": {
-      "description": "Custom URL (defaults to the file name)",
-      "type": "string",
-      "minLength": 3,
-      "maxLength": 50
-    },
     "draft": {
       "default": false,
       "type": "boolean"
@@ -24,10 +18,6 @@
       "maxLength": 200
     },
     "pubDate": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "updatedDate": {
       "type": "string",
       "format": "date-time"
     },
@@ -47,6 +37,16 @@
         "image",
         "alt"
       ]
+    },
+    "slug": {
+      "description": "Custom URL (defaults to the file name)",
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 50
+    },
+    "updatedDate": {
+      "type": "string",
+      "format": "date-time"
     },
     "tags": {
       "maxItems": 6,

@@ -4,17 +4,26 @@
  * page API (`page.ts`) with app actions. Installed by the `AgentBridge`
  * component; React-side dependencies are passed in so this stays testable.
  */
-import type { EditorView } from '@codemirror/view'
+import { EditorView } from '@codemirror/view'
 import type { QueryClient } from '@tanstack/react-query'
-import type { CopyeditChecks, Dialect, Highlights } from '../bindings'
+import type {
+  CollectionSettings,
+  CopyeditChecks,
+  Dialect,
+  EntryImport,
+  Highlights,
+  ImageImport,
+  ProjectSettings,
+} from '../bindings'
 import { getAllCommands } from '../commands/app-commands'
 import type { CommandContext } from '../commands/types'
 import { getCurrentEditorView } from '../editor/editor-view-ref'
 import { readHighlights } from '../editor/extensions/copyedit-mode'
-import { readCopyedit } from '../editor/extensions/harper'
+import { readCopyedit, selectIssue } from '../editor/extensions/harper'
 import { queryKeys } from '../query-keys'
 import type { RightSidebarTab } from '../right-sidebar'
 import type { Theme } from '../theme-provider'
+import { useComponentBuilderStore } from '@/store/componentBuilderStore'
 import { useEditorStore } from '@/store/editorStore'
 import { useGitPanelStore } from '@/store/gitPanelStore'
 import { useHarperStore } from '@/store/harperStore'
@@ -235,6 +244,17 @@ export function createAgentApi(deps: AgentApiDeps) {
     },
 
     /**
+     * Shows the popover of the first issue about exactly `text`, as picking it
+     * in the Copyedit panel does. Wait for the issues first.
+     */
+    async showIssue(text: string) {
+      const issue = useHarperStore.getState().issues.find(i => i.text === text)
+      if (!issue) throw new Error(`Harper found no issue with "${text}"`)
+      selectIssue(issue.id)
+      await idle()
+    },
+
+    /**
      * Positions the editor's tooltips now. CodeMirror waits for an animation
      * frame, which a hidden window never runs, and its `measure` isn't in its types.
      */
@@ -246,19 +266,107 @@ export function createAgentApi(deps: AgentApiDeps) {
       await idle()
     },
 
-    /** Turns the open project's experimental Git tab and component imports on or off. */
-    async setExperiments(experiments: {
-      gitPanel: boolean
-      addComponentImports: boolean
+    /**
+     * Changes the open project's settings, keeping any it doesn't name: the
+     * project's own, and each named collection's.
+     */
+    async setProjectSettings(changes: {
+      project?: Partial<ProjectSettings>
+      collections?: Record<string, Partial<CollectionSettings>>
     }) {
       const { projectSettings, updateProjectSettings } =
         useProjectStore.getState()
       if (!projectSettings) throw new Error('No project is open')
+      const collections = { ...projectSettings.collections }
+      for (const [name, settings] of Object.entries(
+        changes.collections ?? {}
+      )) {
+        collections[name] = { ...collections[name], ...settings }
+      }
       await updateProjectSettings({
         ...projectSettings,
-        project: { ...projectSettings.project, ...experiments },
+        project: { ...projectSettings.project, ...changes.project },
+        collections,
       })
       await idle()
+    },
+
+    /** Puts the cursor just after the first match of `text` in the open file, scrolled to the middle. */
+    async placeCursor(text: string) {
+      const view = getCurrentEditorView()
+      if (!view) throw new Error('No file is open in the editor')
+      const at = view.state.doc.toString().indexOf(text)
+      if (at === -1) throw new Error(`The open file doesn't contain "${text}"`)
+      view.dispatch({
+        selection: { anchor: at + text.length },
+        effects: EditorView.scrollIntoView(at, { y: 'center' }),
+      })
+      view.focus()
+      await idle()
+    },
+
+    /**
+     * Shows the image preview for the first match of `text` in the open file,
+     * as holding Alt with the mouse over an image path does.
+     */
+    async hoverImage(text: string) {
+      const view = getCurrentEditorView()
+      if (!view) throw new Error('No file is open in the editor')
+      const at = view.state.doc.toString().indexOf(text)
+      if (at === -1) throw new Error(`The open file doesn't contain "${text}"`)
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Alt', altKey: true })
+      )
+      await idle()
+      const coords = view.coordsAtPos(at + Math.floor(text.length / 2))
+      if (!coords) throw new Error(`"${text}" isn't on screen`)
+      view.contentDOM.dispatchEvent(
+        new MouseEvent('mousemove', {
+          bubbles: true,
+          clientX: coords.left,
+          clientY: (coords.top + coords.bottom) / 2,
+        })
+      )
+      const shown = await waitFor(
+        () => document.querySelector('.image-preview-container img') !== null,
+        5000
+      )
+      if (!shown) throw new Error(`No preview appeared for "${text}"`)
+      await idle()
+    },
+
+    /** Hides the toolbar and status bar, as typing in focus mode does. */
+    async hideBars() {
+      useUIStore.setState({ distractionFreeBarsHidden: true })
+      await idle()
+    },
+
+    /** Picks an image for a component builder prop, without the native file dialog. */
+    async setBuilderImage(prop: string, image: Omit<ImageImport, 'prop'>) {
+      await useComponentBuilderStore.getState().setImage(prop, image)
+      await idle()
+    },
+
+    /** Picks a collection entry for a component builder prop. */
+    async setBuilderEntry(prop: string, entry: Omit<EntryImport, 'prop'>) {
+      await useComponentBuilderStore.getState().setEntry(prop, entry)
+      await idle()
+    },
+
+    /**
+     * Keeps the editor's cursor visible and still, until turned off or the page
+     * reloads. CodeMirror blinks it, and hides it while the window isn't
+     * focused, so screenshots would mostly miss it.
+     */
+    solidCursor(on: boolean) {
+      const id = 'agent-bridge-solid-cursor'
+      document.getElementById(id)?.remove()
+      if (!on) return
+      const style = document.createElement('style')
+      style.id = id
+      style.textContent =
+        '.cm-editor .cm-cursorLayer { animation: none !important; } .cm-editor .cm-cursorLayer .cm-cursor { display: block !important; }'
+      document.head.append(style)
     },
 
     /** Records a file as copied in for the open entry, as dropping it in would. */

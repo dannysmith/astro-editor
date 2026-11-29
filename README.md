@@ -1,6 +1,9 @@
 # Astro Editor
 
-![Screenshots of Astro Editor](docs/assets/header.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/header-dark.png">
+  <img alt="Astro Editor with its file list, frontmatter form and spelling checks, above the same entry in distraction-free mode" src="docs/assets/header.png">
+</picture>
 
 A native macOS markdown editor for Astro content collections. Clean writing interface with automatic frontmatter editing based on your collection schemas.
 

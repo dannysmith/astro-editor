@@ -56,13 +56,16 @@ To add an app action, add a method to `createAgentApi` (or `createPageApi` if it
 
 ## Website screenshots
 
-`bun run app shots` retakes the website's screenshots from the list in `scripts/app-shots.ts`, under their existing file names in `website/src/assets`, so pages don't change. Each entry gives the window size, theme, open file, panels and the steps that set it up. Name shots to take only those, and use `--out=<dir>` to look at them before replacing anything. Afterwards the app goes back to the project, file, window, panels and settings it had.
+`bun run app shots` retakes the website's screenshots from the list in `scripts/app-shots.ts`, each in light and dark (`<name>.screenshot.png` and `<name>.screenshot.dark.png`, which the website pairs up), into `website/src/assets`. Each entry gives the window size, open file, panels and the steps that set it up. Name shots to take only those, and use `--out=<dir>` to look at them before replacing anything. Every run also writes contact sheets of what it took to `docs/tasks-todo/temporary/` (`contact-sheet.png`, or several if one would be too tall), for checking a run at a glance. Afterwards the app goes back to the project, file, window, panels and settings it had.
 
-- **Content comes from a throwaway repo,** `demo-project`, built with `bash scripts/make-git-test-repos.sh demo`. It has its own git identity with no signing or hooks, because Project Settings shows them and these images are public. Rebuild it if a shot fails part way through staging.
-- **The window frame is added afterwards.** Snapshots have square corners and no shadow, so `frameWindow` adds both, using values measured from native macOS captures.
+- **Content comes from `demo`'s external copy,** made with `bun run test-projects external demo`. Its git history gives the Git tab something to show, and it has its own identity with no signing or hooks, because Project Settings shows them and these images are public. The script sets the project settings demo is meant to have. Remake the copy if a shot fails part way through staging.
+- **Window sizes:** most shots use the home page's main image's window (`DEFAULT_SIZE`) and panel widths. Shots of an overlay use a smaller window so the overlay fills most of the frame, rather than being cropped. Crops are for zooming in on one part, cut from a full-size shot.
+- **Frames are added afterwards.** Snapshots have no shadow, so `frameWindow` adds a window's corners and shadow, using values measured from native macOS captures. Crops are mounted on `frameCrop`'s translucent mat instead, so they read as part of a window.
+- **The cursor:** CodeMirror blinks it and hides it while the window isn't focused, so shots of the writing view set `solidCursor`. `bun run app cursor solid` does the same for any screenshot.
 - **Native UI can't be captured.** For menus, native dialogs and vibrancy, `bun run app shots --setup <name>` gets the app into a shot's state and stops so you can take it on the Mac. `bun run app shots --restore` then puts the app back.
-- **Steps can't use a native file picker.** A `js` step sets what picking the file would instead, as `PICK_BOOK` does for the component builder, with the file already in the demo project where the picker would have copied it.
-- **The OG image is built on top of a shot:** `bun run app shots og-window`, then `bun scripts/compose-og-image.ts` in `website/`.
+- **Steps can't use a native file picker.** The `builderImage` and `builderEntry` steps set what picking would in the component builder, with the file already in the demo project where the picker would have copied it.
+- **Changing the app's state needs a bridge method, not a `js` step.** After Vite hot-reloads a module, an `import()` from a `js` step gets a second copy of it, so a store changed that way never reaches the UI.
+- **The README header and OG image are composed from shots:** after `bun run app shots main-demo-image-alternate main-demo-image-distractionless og-window`, `node scripts/compose-images.mjs` in `website/` renders them as web pages in Playwright's Chromium. Its header says how to point it at shots taken elsewhere.
 
 ## Styleguide
 

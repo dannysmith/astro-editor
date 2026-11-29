@@ -1,15 +1,38 @@
 // The website's screenshots as data, for `bun run app shots`. Each entry says how
 // to get the app into the right state, so everything can be retaken after a UI
-// change. Shots use the demo repo from `scripts/make-git-test-repos.sh demo`.
+// change. Every shot is taken in light and dark, from the external copy of the
+// `demo` test project (`bun run test-projects external demo`), whose git history
+// gives the Git tab something to show.
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { PNG } from 'pngjs'
 import type { Scene } from '../src/lib/agent-bridge/api'
+import type { CollectionSettings } from '../src/lib/bindings'
 
+/** Where `bun run test-projects external demo` puts demo's copy, next to this checkout */
 export const DEMO_PROJECT = path.join(
-  homedir(),
-  'dev/temp-git-repos-for-ae-testing/demo-project'
+  import.meta.dirname,
+  '..',
+  '..',
+  'temp-external-test-projects-for-astro-editor',
+  'demo'
 )
+
+/** The collection settings demo is meant to be used with (its README lists them) */
+export const DEMO_COLLECTION_SETTINGS: Record<
+  string,
+  Partial<CollectionSettings>
+> = {
+  articles: { fileNamePattern: '{YYYY-MM-DD}-{slug}' },
+  books: { draftField: 'draftBookReview', publishedDateField: 'dateRead' },
+}
+
+export type Theme = 'light' | 'dark'
+export const THEMES: Theme[] = ['light', 'dark']
+
+/** A shot's file name: `<name>.screenshot.png`, with `.dark` before `.png` for dark */
+export const shotFileName = (name: string, theme: Theme) =>
+  `${name}.screenshot${theme === 'dark' ? '.dark' : ''}.png`
 
 export type ShotStep =
   | { run: string }
@@ -21,38 +44,69 @@ export type ShotStep =
   /** A file in the project to record as copied in for the open entry */
   | { added: string }
   | { waitForIssues: true }
+  /** Shows the popover of Harper's issue about this text */
+  | { issue: string }
+  /** Hides the toolbar and status bar, as typing in focus mode does */
+  | { hideBars: true }
+  /** Picks a file in the project for a component builder image prop */
+  | { builderImage: [prop: string, file: string] }
+  /** Picks a collection entry for a component builder prop */
+  | { builderEntry: [prop: string, collection: string, id: string] }
   /** Scrolls the first element with exactly this text to the top of its pane */
   | { scrollTo: string }
+  /** Puts the cursor just after this text in the open file, scrolled to the middle */
+  | { cursor: string }
+  /** Shows the image preview for this image path in the open file */
+  | { hoverImage: string }
   /** Swaps text on the page, for details that shouldn't be in a public image */
   | { replaceText: [from: string, to: string] }
   | { js: string }
 
 export interface Shot {
-  /** The file name in `website/src/assets`, without `.png` */
+  /** Names the files in `website/src/assets` (see `shotFileName`) */
   name: string
-  theme: 'light' | 'dark'
-  /** The window's size in logical pixels */
-  size: [width: number, height: number]
+  /** The window's size in logical pixels, `DEFAULT_SIZE` unless the shot is of an overlay */
+  size?: [width: number, height: number]
   /** Adds the macOS window's rounded corners and shadow */
   frame: boolean
-  /** Keeps only this part of the window, in logical pixels, instead of a frame */
+  /** Shows the editor's cursor, solid, in the shots of the writing view */
+  solidCursor?: boolean
+  /**
+   * Keeps only this part of the window, in logical pixels, mounted on
+   * `frameCrop`'s mat instead of in a window frame
+   */
   crop?: [x: number, y: number, width: number, height: number]
   /**
-   * Crops to the smallest element around `text` that also contains `contains`,
-   * plus `margin` logical pixels around it (8 by default)
+   * Crops to an element, plus `margin` logical pixels around it (8 by default):
+   * the one matching `selector`, or the smallest around `text` that also
+   * contains `contains`
    */
-  cropTo?: { text: string; contains: string; margin?: number }
-  /** Writes only the raw snapshot, for another script to build on */
-  rawOnly?: boolean
+  cropTo?: { margin?: number } & (
+    | { selector: string }
+    | { text: string; contains: string }
+  )
   /** Relative to the project's `src/content` */
   file?: string
   scene?: Partial<Scene>
+  /** The Git tab (off unless a shot needs it) */
   gitPanel?: boolean
+  /** The component builder adding imports (on, as demo is meant to be used) */
   addComponentImports?: boolean
   steps?: ShotStep[]
   /** Undoes anything the steps changed in the demo repo */
   after?: ShotStep[]
 }
+
+/**
+ * The window most shots use, the home page's main image's. Shots of an overlay
+ * use a smaller window, so the overlay fills most of the frame.
+ */
+export const DEFAULT_SIZE: [number, number] = [1840, 1005]
+/** The app's smallest window, for the command palette and content linker */
+const SMALL_SIZE: [number, number] = [1000, 700]
+const PREFERENCES_SIZE: [number, number] = [1100, 720]
+const PROJECT_SETTINGS_SIZE: [number, number] = [1160, 860]
+const BUILDER_WIDTH = 1000
 
 export const DEFAULT_SCENE: Scene = {
   left: true,
@@ -72,28 +126,46 @@ export const DEFAULT_SCENE: Scene = {
   dialect: 'american',
 }
 
+/** The showcase for the main shots: a cover, a missing required field, imports, a few mistakes */
+const SHOWCASE = 'articles/2026-11-25-my-winter-reading-list.mdx'
 const LISBON = 'articles/travel/weekend-in-lisbon.md'
+const COOKBOOKS = 'articles/lifestyle/favorite-cookbooks-2024.mdx'
+const SOCIAL = 'articles/lifestyle/deleted-social-media.md'
+const DRAFT = 'articles/lifestyle/walking-to-work.md'
 const PODCAST = 'notes/habit-formation-podcast.md'
 const PASTA = 'notes/one-pot-pasta-recipe.mdx'
-const HABITS = 'books/atomic-habits.mdx'
-const DRAFT = 'articles/lifestyle/walking-to-work.md'
 const QUOTE = 'notes/atomic-habits-quote.md'
-const COOKBOOKS = 'articles/lifestyle/favorite-cookbooks-2024.mdx'
-const UNUSED_IMAGE = 'src/assets/articles/lisbon-custard-tarts.jpg'
+const HABITS = 'books/atomic-habits.mdx'
+const UNUSED_IMAGE = 'src/assets/articles/2026-11-23-lisbon-custard-tarts.jpg'
 const ALL_CHECKS = { spelling: true, grammar: true, style: true }
+const ALL_HIGHLIGHTS = {
+  nouns: true,
+  verbs: true,
+  adjectives: true,
+  adverbs: true,
+  conjunctions: true,
+}
+const NO_SIDEBARS = { left: false, right: false }
+/** The sentence the focus mode shots highlight */
+const FOCUSED_SENTENCE = 'the kind of book you live inside for a week.'
+/** The end of the showcase's first paragraph, where the main shots put the cursor */
+const FIRST_PARAGRAPH_END = 'slack for the holidays.'
 
-const mainDemo = (theme: Shot['theme']): Shot => ({
-  name: `main-demo-image-${theme}`,
-  theme,
-  size: [1840, 1005],
-  frame: true,
-  file: HABITS,
-})
+const HIDE_BARS: ShotStep = { hideBars: true }
+
+/** The left sidebar's width in a default-size shot, at `SHOT_PANEL_LAYOUT`'s 20% */
+const LEFT_SIDEBAR_WIDTH = DEFAULT_SIZE[0] / 5
+
+/** Keeps the right-hand part of a default-size shot: the right sidebar and some of the editor */
+const rightOfWindow = (width: number, height: number): Shot['crop'] => [
+  DEFAULT_SIZE[0] - width,
+  0,
+  width,
+  height,
+]
 
 const gitShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
   name,
-  theme: 'light',
-  size: [1464, 894],
   frame: true,
   file: LISBON,
   gitPanel: true,
@@ -102,25 +174,21 @@ const gitShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
   steps: [{ added: UNUSED_IMAGE }, ...(extra.steps ?? [])],
 })
 
-const checksShot = (name: string, steps: ShotStep[] = []): Shot => ({
+const checksShot = (name: string): Shot => ({
   name,
-  theme: 'light',
-  size: [1464, 894],
   frame: true,
   file: DRAFT,
   scene: { left: false, tab: 'copyedit', checks: ALL_CHECKS },
-  steps: [{ waitForIssues: true }, ...steps],
+  steps: [{ waitForIssues: true }],
 })
 
 // Crops the frontmatter panel to one object's group of fields
 const nestedFieldShot = (
   name: string,
   file: string,
-  cropTo: NonNullable<Shot['cropTo']>
+  cropTo: { text: string; contains: string }
 ): Shot => ({
   name,
-  theme: 'light',
-  size: [1432, 900],
   frame: false,
   file,
   scene: { left: false },
@@ -131,35 +199,25 @@ const nestedFieldShot = (
 // Clicking a control scrolls it into view, which can leave a dialog scrolled
 const SCROLL_DIALOG_TO_TOP = `document.querySelectorAll('[role="dialog"] *').forEach(el => { el.scrollTop = 0 })`
 
-// Picks BookCard's cover and review in the builder. The cover picker opens a
-// native file dialog, so this sets what picking the demo's copy would.
-const PICK_BOOK = `
-  const { useComponentBuilderStore } = await import('/src/store/componentBuilderStore.ts')
-  const builder = useComponentBuilderStore.getState()
-  await builder.setImage('cover', {
-    file_name: '2026-10-31-atomic-habits-cover.jpg',
-    specifier: '../../../assets/articles/2026-10-31-atomic-habits-cover.jpg',
-  })
-  await builder.setEntry('review', { collection: 'books', id: 'atomic-habits' })`
-
 // Opens BookCard in the builder and fills its form in for Atomic Habits
 const FILL_BOOK_CARD: ShotStep[] = [
   { fill: ['Search components...', 'BookCard'] },
   { key: 'enter' },
   { fill: ['Title (required)', 'Atomic Habits'] },
   { fill: ['Author (required)', 'James Clear'] },
-  { js: PICK_BOOK },
+  // The cover picker opens a native file dialog, so these set what picking would
+  { builderImage: ['cover', '../../../assets/books/atomic-habits.jpg'] },
+  { builderEntry: ['review', 'books', 'atomic-habits'] },
   { fill: ['Rating', '5'] },
   { click: 'Favourite (required)' },
 ]
 
 const builderShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
   name,
-  theme: 'light',
-  size: [1124, 700],
+  size: [BUILDER_WIDTH, 700],
   frame: true,
   file: COOKBOOKS,
-  scene: { left: false, right: false },
+  scene: NO_SIDEBARS,
   ...extra,
   steps: [
     // Clicking would scroll the editor; the builder only needs it focused
@@ -174,51 +232,106 @@ const builderShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
 
 const projectSettingsShot = (name: string, steps: ShotStep[]): Shot => ({
   name,
-  theme: 'light',
-  size: [1356, 882],
-  frame: false,
+  size: PROJECT_SETTINGS_SIZE,
+  frame: true,
   steps: [{ run: 'project-settings' }, ...steps],
 })
 
-// Outlines and names the window's four areas, for the introduction page
+const preferencesShot = (name: string, steps: ShotStep[]): Shot => ({
+  name,
+  size: PREFERENCES_SIZE,
+  frame: true,
+  file: HABITS,
+  scene: NO_SIDEBARS,
+  steps: [{ run: 'open-preferences' }, ...steps],
+  after: [{ key: 'escape' }],
+})
+
+// Tints, outlines and names the window's four areas, for the introduction page.
+// Colours are Flexoki's, which suit the website in either theme.
 const LABEL_PANES = `
   const top = document.getElementById('main-editor').getBoundingClientRect().top
   const rectOf = id => document.getElementById(id).getBoundingClientRect()
   const panes = [
-    ['Unified Toolbar', '#3f7f1f', { left: 0, top: 0, width: innerWidth, height: top }],
-    ['Left Sidebar', '#c8401f', rectOf('left-sidebar')],
-    ['Main Editor', '#00a8e8', rectOf('main-editor')],
-    ['Right Sidebar', '#a94ba6', rectOf('right-sidebar')],
+    ['Unified Toolbar', 'light-dark(#66800b, #879a39)', { left: 0, top: 0, width: innerWidth, height: top }, 4],
+    ['Left Sidebar', 'light-dark(#bc5215, #da702c)', rectOf('left-sidebar'), 10],
+    ['Main Editor', 'light-dark(#205ea6, #4385be)', rectOf('main-editor'), 10],
+    ['Right Sidebar', 'light-dark(#5e409d, #8b7ec8)', rectOf('right-sidebar'), 10],
   ]
   const layer = document.createElement('div')
   layer.id = 'shot-pane-labels'
   layer.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:none'
-  for (const [name, colour, r] of panes) {
+  for (const [name, colour, r, inset] of panes) {
     const box = document.createElement('div')
-    box.style.cssText = 'position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:3px solid ' + colour + ';left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'
+    box.style.cssText = 'position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:10px;border:2px solid ' + colour + ';background:color-mix(in srgb, ' + colour + ' 12%, transparent);left:' + (r.left + inset) + 'px;top:' + (r.top + inset) + 'px;width:' + (r.width - inset * 2) + 'px;height:' + (r.height - inset * 2) + 'px'
     const label = document.createElement('span')
     label.textContent = name
-    label.style.cssText = 'font:700 22px var(--editor-font-family);padding:2px 10px;border-radius:6px;background:#fff;color:' + colour
+    const size = r.height < 80 ? 'font-size:15px;padding:4px 14px' : 'font-size:24px;padding:10px 24px;box-shadow:0 8px 24px rgb(0 0 0 / 0.25)'
+    label.style.cssText = 'font-family:system-ui;font-weight:600;line-height:1.3;border-radius:999px;color:light-dark(#fffcf0, #100f0f);background:' + colour + ';' + size
     box.append(label)
     layer.append(box)
   }
   document.body.append(layer)`
 
 export const SHOTS: Shot[] = [
-  mainDemo('light'),
-  mainDemo('dark'),
+  // The showcase article: the home page's main image and the editor's modes
+  {
+    name: 'main-demo-image',
+    frame: true,
+    solidCursor: true,
+    file: SHOWCASE,
+    steps: [{ cursor: FIRST_PARAGRAPH_END }],
+  },
+  // The main image with Copyedit's marks showing too, for the README header
+  {
+    name: 'main-demo-image-alternate',
+    frame: true,
+    solidCursor: true,
+    file: SHOWCASE,
+    scene: {
+      checks: ALL_CHECKS,
+      highlights: { ...DEFAULT_SCENE.highlights, conjunctions: true },
+    },
+    steps: [{ waitForIssues: true }, { cursor: FIRST_PARAGRAPH_END }],
+  },
+  {
+    name: 'main-demo-image-distractionless',
+    frame: true,
+    solidCursor: true,
+    file: SHOWCASE,
+    scene: { ...NO_SIDEBARS, focus: true },
+    steps: [{ cursor: FOCUSED_SENTENCE }, HIDE_BARS],
+  },
+  {
+    name: 'focus-mode',
+    frame: true,
+    solidCursor: true,
+    file: SHOWCASE,
+    scene: { focus: true },
+    steps: [{ cursor: FOCUSED_SENTENCE }, HIDE_BARS],
+  },
+  {
+    name: 'typewriter-mode',
+    frame: true,
+    solidCursor: true,
+    file: SHOWCASE,
+    scene: { ...NO_SIDEBARS, focus: true, typewriter: true },
+    steps: [{ cursor: 'the longest thing on the list.' }],
+  },
+  {
+    name: 'copyedit-highlights',
+    frame: true,
+    file: SHOWCASE,
+    scene: { ...NO_SIDEBARS, highlights: ALL_HIGHLIGHTS },
+  },
   {
     name: 'frontmatter-sidebar-overview',
-    theme: 'light',
-    size: [1553, 949],
     frame: true,
     file: PASTA,
     scene: { left: false },
   },
   {
     name: 'ai-intro-screenshot',
-    theme: 'light',
-    size: [1171, 807],
     frame: true,
     file: PASTA,
     scene: {
@@ -228,19 +341,66 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'pane-overview',
-    theme: 'light',
-    size: [1100, 727],
     frame: true,
     file: LISBON,
     steps: [{ js: LABEL_PANES }],
     after: [{ js: `document.getElementById('shot-pane-labels').remove()` }],
   },
+  // The editor alone, for the editor overview
+  {
+    name: 'editor-full',
+    frame: false,
+    solidCursor: true,
+    file: SOCIAL,
+    scene: NO_SIDEBARS,
+    steps: [{ cursor: 'what happened next.' }],
+    cropTo: { selector: '#main-editor', margin: 0 },
+  },
+  {
+    name: 'editor-narrow',
+    size: [1000, 800],
+    frame: false,
+    solidCursor: true,
+    file: SOCIAL,
+    steps: [{ cursor: 'what happened next.' }],
+    cropTo: { selector: '#main-editor', margin: 0 },
+  },
+  {
+    name: 'clean-editor-view',
+    frame: true,
+    solidCursor: true,
+    file: SOCIAL,
+    scene: { ...NO_SIDEBARS, focus: true },
+    steps: [{ cursor: 'what happened next.' }, HIDE_BARS],
+  },
+  {
+    name: 'image-preview-demo',
+    frame: true,
+    file: COOKBOOKS,
+    scene: { left: false },
+    steps: [{ cursor: 'cookbooks.jpg' }, { hoverImage: 'cookbooks.jpg' }],
+    after: [
+      {
+        js: `document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt' }))`,
+      },
+    ],
+  },
+  {
+    name: 'content-linker',
+    size: SMALL_SIZE,
+    frame: true,
+    file: LISBON,
+    scene: NO_SIDEBARS,
+    steps: [
+      { run: 'content-linker' },
+      { fill: ['Search content...', 'morning'] },
+    ],
+    after: [{ key: 'escape' }],
+  },
   // Opening an entry shows the top of its collection, articles. Closing it
   // leaves that showing, and going back shows the list of collections.
   {
     name: 'file-manager-1',
-    theme: 'light',
-    size: [1185, 700],
     frame: true,
     file: LISBON,
     scene: { right: false },
@@ -248,8 +408,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'file-manager-2',
-    theme: 'light',
-    size: [1185, 700],
     frame: true,
     file: LISBON,
     scene: { right: false },
@@ -257,16 +415,12 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'file-manager-3',
-    theme: 'light',
-    size: [1185, 700],
     frame: true,
     file: PODCAST,
     scene: { right: false },
   },
   {
     name: 'file-manager-drafts-filter',
-    theme: 'light',
-    size: [1185, 700],
     frame: true,
     file: PODCAST,
     scene: { right: false },
@@ -274,20 +428,16 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'file-manager-filter',
-    theme: 'light',
-    size: [1185, 700],
     frame: false,
-    crop: [0, 44, 506, 370],
+    crop: [0, 44, LEFT_SIDEBAR_WIDTH, 380],
     file: PODCAST,
     scene: { right: false },
     steps: [{ click: 'Show Filters' }, { fill: ['Search files...', 'rec'] }],
   },
   {
     name: 'file-manager-sort',
-    theme: 'light',
-    size: [1185, 700],
     frame: false,
-    crop: [0, 44, 506, 515],
+    crop: [0, 44, LEFT_SIDEBAR_WIDTH, 520],
     file: PODCAST,
     scene: { right: false },
     steps: [{ click: 'Show Filters' }, { clickSelector: '[role="combobox"]' }],
@@ -295,43 +445,24 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'command-palette',
-    theme: 'light',
-    size: [1055, 714],
+    size: SMALL_SIZE,
     frame: true,
     file: LISBON,
-    scene: { left: false, right: false },
+    scene: NO_SIDEBARS,
     steps: [{ key: 'mod+p' }],
     after: [{ key: 'escape' }],
   },
-  {
-    name: 'prefs-general',
-    theme: 'light',
-    size: [1185, 711],
-    frame: true,
-    file: HABITS,
-    scene: { left: false, right: false },
-    steps: [{ run: 'open-preferences' }],
-    after: [{ key: 'escape' }],
-  },
-  {
-    name: 'prefs-copyedit',
-    theme: 'light',
-    size: [1185, 711],
-    frame: true,
-    file: HABITS,
-    scene: { left: false, right: false },
-    steps: [{ run: 'open-preferences' }, { click: 'Copyedit' }],
-    after: [{ key: 'escape' }],
-  },
+  preferencesShot('prefs-general', []),
+  preferencesShot('prefs-copyedit', [{ click: 'Copyedit' }]),
   projectSettingsShot('project-settings-project', []),
-  // The preset makes the name pattern show as "Set by you"
+  // demo's settings make the name pattern show as "Set by you"
   projectSettingsShot('project-settings-collection', [
     { click: 'articles' },
     { click: 'Date and title' },
     { js: SCROLL_DIALOG_TO_TOP },
   ]),
   projectSettingsShot('project-settings-frontmatter', [
-    { click: 'articles' },
+    { click: 'books' },
     { scrollTo: 'Description' },
   ]),
   {
@@ -339,27 +470,40 @@ export const SHOTS: Shot[] = [
       { scrollTo: 'Git' },
       {
         replaceText: [
-          '~/dev/temp-git-repos-for-ae-testing/demo-project',
-          '~/sites/demo-project',
+          `~/${path.relative(homedir(), path.dirname(DEMO_PROJECT))}`,
+          '~/sites',
         ],
       },
     ]),
     gitPanel: true,
   },
+  // For the OG image (website/scripts/compose-images.mjs): a smaller window, so
+  // its text reads in a link preview. Dark text is set looser in the app, so
+  // the dark one is set as tight as the light: their lines then wrap alike, and
+  // a design can cut from one to the other.
   {
     name: 'og-window',
-    theme: 'light',
-    size: [1320, 900],
-    frame: false,
-    rawOnly: true,
-    file: LISBON,
+    size: [1320, 860],
+    frame: true,
+    solidCursor: true,
+    file: SHOWCASE,
+    steps: [
+      {
+        js: `document.documentElement.style.setProperty('--editor-letter-spacing', '0')`,
+      },
+      { cursor: FIRST_PARAGRAPH_END },
+    ],
+    after: [
+      {
+        js: `document.documentElement.style.removeProperty('--editor-letter-spacing')`,
+      },
+    ],
   },
+  // The panel before any checks are turned on
   {
     name: 'copyedit-panel',
-    theme: 'light',
-    size: [1464, 894],
     frame: true,
-    file: PASTA,
+    file: SHOWCASE,
     scene: {
       left: false,
       tab: 'copyedit',
@@ -367,7 +511,13 @@ export const SHOTS: Shot[] = [
     },
   },
   checksShot('copyedit-checks'),
-  checksShot('copyedit-issue-popover', [{ click: 'fourty' }]),
+  // A small window without sidebars, so the popover isn't lost in the shot
+  {
+    ...checksShot('copyedit-issue-popover'),
+    size: SMALL_SIZE,
+    scene: { ...NO_SIDEBARS, checks: ALL_CHECKS },
+    steps: [{ waitForIssues: true }, { issue: 'fourty' }],
+  },
   nestedFieldShot('nested-field-example', PODCAST, {
     text: 'Metadata',
     contains: 'Deadline',
@@ -376,42 +526,36 @@ export const SHOTS: Shot[] = [
     text: 'Cover Image',
     contains: 'Alt',
   }),
-  builderShot('mdx-builder-1'),
+  builderShot('mdx-builder-1', { addComponentImports: false }),
   builderShot('mdx-builder-fields', {
-    size: [1124, 1064],
-    addComponentImports: true,
+    size: [BUILDER_WIDTH, 1064],
     steps: [{ fill: ['Search components...', 'BookCard'] }, { key: 'enter' }],
   }),
   builderShot('mdx-builder-imports', {
-    size: [1124, 1250],
-    addComponentImports: true,
+    size: [BUILDER_WIDTH, 1250],
     steps: [...FILL_BOOK_CARD, { click: 'Add imports' }],
   }),
-  // The homepage's feature sections show these at about 640px wide, so they're
-  // cropped to the right sidebar and a slice of the editor beside it
+  // The home page's feature sections show these at about 640px wide, so
+  // they're cropped to the right sidebar and some of the editor beside it
   {
     name: 'home-frontmatter',
-    theme: 'light',
-    size: [1200, 760],
     frame: false,
-    crop: [330, 0, 870, 760],
-    file: HABITS,
+    crop: rightOfWindow(870, 760),
+    file: SHOWCASE,
     scene: { left: false },
+    steps: [{ scrollTo: 'Cover' }],
   },
   {
     ...checksShot('home-copyedit'),
-    size: [1200, 760],
     frame: false,
-    crop: [330, 0, 870, 760],
+    crop: rightOfWindow(870, 760),
   },
   gitShot('home-git', {
-    size: [1200, 760],
     frame: false,
-    crop: [330, 0, 870, 560],
+    crop: rightOfWindow(870, 560),
   }),
   builderShot('home-mdx-builder', {
-    size: [1124, 1300],
-    addComponentImports: true,
+    size: [BUILDER_WIDTH, 1300],
     frame: false,
     cropTo: { text: '<BookCard>', contains: 'Insert', margin: 40 },
     steps: [...FILL_BOOK_CARD, { js: SCROLL_DIALOG_TO_TOP }],
@@ -487,6 +631,70 @@ function roundedRectDistance(
   )
 }
 
+// The mat a cropped shot sits on, measured at 2x. Window shots have a shadow,
+// so the mat sets the two apart. Its colours are translucent, to suit whatever
+// background the page has: a darkening in light, a lightening in dark.
+const MAT_WIDTH = 28
+const MAT_RADIUS = 36
+const CROP_RADIUS = 16
+const LINE_WIDTH = 2
+const MAT: Record<Theme, { grey: number; fill: number; line: number }> = {
+  light: { grey: 16, fill: 0.055, line: 0.1 },
+  dark: { grey: 255, fill: 0.09, line: 0.17 },
+}
+
+/** How much of the pixel at a signed distance from a shape's edge is inside it */
+const coverageAt = (distance: number) =>
+  Math.min(Math.max(0.5 - distance, 0), 1)
+
+/**
+ * Mounts a cropped shot on a rounded, translucent mat for its theme, with a
+ * hairline round the mat and the shot. Returns a PNG with transparent corners.
+ */
+export function frameCrop(crop: Buffer, theme: Theme): Buffer {
+  const source = PNG.sync.read(crop)
+  const width = source.width + MAT_WIDTH * 2
+  const height = source.height + MAT_WIDTH * 2
+  const out = new PNG({ width, height })
+  const mat = { left: 0, top: 0, right: width, bottom: height }
+  const shot = {
+    left: MAT_WIDTH,
+    top: MAT_WIDTH,
+    right: width - MAT_WIDTH,
+    bottom: height - MAT_WIDTH,
+  }
+  const { grey, fill, line } = MAT[theme]
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const toMat = roundedRectDistance(x + 0.5, y + 0.5, mat, MAT_RADIUS)
+      const toShot = roundedRectDistance(x + 0.5, y + 0.5, shot, CROP_RADIUS)
+      const inShot = coverageAt(toShot)
+      // Along the mat's inner edge, and just outside the shot
+      const onLine =
+        coverageAt(-toMat - LINE_WIDTH) +
+        (coverageAt(toShot - LINE_WIDTH) - inShot)
+      const lineAlpha = line * Math.min(onLine, 1)
+      const matAlpha = (lineAlpha + fill * (1 - lineAlpha)) * coverageAt(toMat)
+
+      const from = ((y - MAT_WIDTH) * source.width + (x - MAT_WIDTH)) * 4
+      const shotAlpha = inShot && (source.data[from + 3]! / 255) * inShot
+      const alpha = shotAlpha + matAlpha * (1 - shotAlpha)
+      if (!alpha) continue
+
+      const to = (y * width + x) * 4
+      for (let channel = 0; channel < 3; channel++) {
+        const shotColour = shotAlpha ? source.data[from + channel]! : 0
+        out.data[to + channel] = Math.round(
+          (shotColour * shotAlpha + grey * matAlpha * (1 - shotAlpha)) / alpha
+        )
+      }
+      out.data[to + 3] = Math.round(alpha * 255)
+    }
+  }
+  return PNG.sync.write(out)
+}
+
 /** Cuts a logical-pixel rectangle out of a 2x snapshot. */
 export function cropSnapshot(
   snapshot: Buffer,
@@ -555,4 +763,190 @@ export function frameWindow(snapshot: Buffer): Buffer {
     }
   }
   return PNG.sync.write(out)
+}
+
+// A 5×7 bitmap font for the contact sheet's labels: each character's seven
+// rows, top to bottom, five bits each. Letters are capitals only.
+const FONT: Record<string, number[]> = {
+  A: [14, 17, 17, 17, 31, 17, 17],
+  B: [30, 17, 17, 30, 17, 17, 30],
+  C: [14, 17, 16, 16, 16, 17, 14],
+  D: [28, 18, 17, 17, 17, 18, 28],
+  E: [31, 16, 16, 30, 16, 16, 31],
+  F: [31, 16, 16, 30, 16, 16, 16],
+  G: [14, 17, 16, 23, 17, 17, 15],
+  H: [17, 17, 17, 31, 17, 17, 17],
+  I: [14, 4, 4, 4, 4, 4, 14],
+  J: [7, 2, 2, 2, 2, 18, 12],
+  K: [17, 18, 20, 24, 20, 18, 17],
+  L: [16, 16, 16, 16, 16, 16, 31],
+  M: [17, 27, 21, 21, 17, 17, 17],
+  N: [17, 17, 25, 21, 19, 17, 17],
+  O: [14, 17, 17, 17, 17, 17, 14],
+  P: [30, 17, 17, 30, 16, 16, 16],
+  Q: [14, 17, 17, 17, 21, 18, 13],
+  R: [30, 17, 17, 30, 20, 18, 17],
+  S: [15, 16, 16, 14, 1, 1, 30],
+  T: [31, 4, 4, 4, 4, 4, 4],
+  U: [17, 17, 17, 17, 17, 17, 14],
+  V: [17, 17, 17, 17, 17, 10, 4],
+  W: [17, 17, 17, 21, 21, 21, 10],
+  X: [17, 17, 10, 4, 10, 17, 17],
+  Y: [17, 17, 17, 10, 4, 4, 4],
+  Z: [31, 1, 2, 4, 8, 16, 31],
+  '0': [14, 17, 19, 21, 25, 17, 14],
+  '1': [4, 12, 4, 4, 4, 4, 14],
+  '2': [14, 17, 1, 2, 4, 8, 31],
+  '3': [31, 2, 4, 2, 1, 17, 14],
+  '4': [2, 6, 10, 18, 31, 2, 2],
+  '5': [31, 16, 30, 1, 1, 17, 14],
+  '6': [6, 8, 16, 30, 17, 17, 14],
+  '7': [31, 1, 2, 4, 8, 8, 8],
+  '8': [14, 17, 17, 14, 17, 17, 14],
+  '9': [14, 17, 17, 15, 1, 2, 12],
+  '-': [0, 0, 0, 31, 0, 0, 0],
+  '.': [0, 0, 0, 0, 0, 12, 12],
+}
+const LABEL_SCALE = 4
+const LABEL_HEIGHT = 7 * LABEL_SCALE
+const SHEET_BACKGROUND = [212, 212, 212] as const
+const SHEET_PADDING = 40
+const SHEET_GAP = 24
+
+/** Writes `text` in dark grey with its top-left corner at (x, y). */
+function drawLabel(png: PNG, text: string, x: number, y: number) {
+  let left = x
+  for (const char of text.toUpperCase()) {
+    const rows = FONT[char]
+    if (rows) {
+      rows.forEach((bits, row) => {
+        for (let col = 0; col < 5; col++) {
+          if (!(bits & (16 >> col))) continue
+          for (let dy = 0; dy < LABEL_SCALE; dy++) {
+            for (let dx = 0; dx < LABEL_SCALE; dx++) {
+              const px = left + col * LABEL_SCALE + dx
+              const py = y + row * LABEL_SCALE + dy
+              const i = (py * png.width + px) * 4
+              png.data[i] = png.data[i + 1] = png.data[i + 2] = 40
+            }
+          }
+        }
+      })
+    }
+    left += 6 * LABEL_SCALE
+  }
+}
+
+/**
+ * Shrinks an image by a whole number, averaging each square of pixels, and
+ * lays it on the sheet's background so transparent edges (a frame's shadow)
+ * come out as they'd look on a page.
+ */
+export function shrinkOntoSheet(source: PNG, factor: number): PNG {
+  const width = Math.floor(source.width / factor)
+  const height = Math.floor(source.height / factor)
+  const out = new PNG({ width, height })
+  const area = factor * factor
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let r = 0
+      let g = 0
+      let b = 0
+      let a = 0
+      for (let dy = 0; dy < factor; dy++) {
+        let i = ((y * factor + dy) * source.width + x * factor) * 4
+        for (let dx = 0; dx < factor; dx++, i += 4) {
+          const alpha = source.data[i + 3]! / 255
+          r += source.data[i]! * alpha
+          g += source.data[i + 1]! * alpha
+          b += source.data[i + 2]! * alpha
+          a += alpha
+        }
+      }
+      const cover = a / area
+      const o = (y * width + x) * 4
+      out.data[o] = Math.round(r / area + SHEET_BACKGROUND[0] * (1 - cover))
+      out.data[o + 1] = Math.round(g / area + SHEET_BACKGROUND[1] * (1 - cover))
+      out.data[o + 2] = Math.round(b / area + SHEET_BACKGROUND[2] * (1 - cover))
+      out.data[o + 3] = 255
+    }
+  }
+  return out
+}
+
+export interface ContactSheetRow {
+  label: string
+  /** PNGs, laid side by side */
+  images: Buffer[]
+}
+
+/**
+ * Lays shots out for checking a run at a glance: a row for each shot, its name
+ * above its images (light, then dark), each shrunk by `factor`. Starts another
+ * sheet rather than let one grow past `maxHeight`, which image viewers struggle
+ * with. Returns the sheets as PNGs.
+ */
+export function contactSheets(
+  rows: ContactSheetRow[],
+  { factor = 3, maxHeight = 16000 } = {}
+): Buffer[] {
+  const laidOut = rows.map(row => ({
+    label: row.label,
+    images: row.images.map(image =>
+      shrinkOntoSheet(PNG.sync.read(image), factor)
+    ),
+  }))
+  const rowHeight = (row: (typeof laidOut)[number]) =>
+    LABEL_HEIGHT + 12 + Math.max(...row.images.map(image => image.height))
+  const rowWidth = (row: (typeof laidOut)[number]) =>
+    row.images.reduce((sum, image) => sum + image.width, 0) +
+    SHEET_GAP * (row.images.length - 1)
+
+  // Group rows into sheets, each as tall as its rows allow
+  const sheets: (typeof laidOut)[] = [[]]
+  let height = SHEET_PADDING
+  for (const row of laidOut) {
+    const extra = rowHeight(row) + SHEET_GAP
+    if (sheets.at(-1)!.length && height + extra > maxHeight) {
+      sheets.push([])
+      height = SHEET_PADDING
+    }
+    sheets.at(-1)!.push(row)
+    height += extra
+  }
+
+  return sheets.map(sheetRows => {
+    const width = Math.max(...sheetRows.map(rowWidth)) + SHEET_PADDING * 2
+    const height =
+      sheetRows.reduce((sum, row) => sum + rowHeight(row) + SHEET_GAP, 0) +
+      SHEET_PADDING * 2 -
+      SHEET_GAP
+    const sheet = new PNG({ width, height })
+    for (let i = 0; i < sheet.data.length; i += 4) {
+      sheet.data[i] = SHEET_BACKGROUND[0]
+      sheet.data[i + 1] = SHEET_BACKGROUND[1]
+      sheet.data[i + 2] = SHEET_BACKGROUND[2]
+      sheet.data[i + 3] = 255
+    }
+    let y = SHEET_PADDING
+    for (const row of sheetRows) {
+      drawLabel(sheet, row.label, SHEET_PADDING, y)
+      let x = SHEET_PADDING
+      for (const image of row.images) {
+        PNG.bitblt(
+          image,
+          sheet,
+          0,
+          0,
+          image.width,
+          image.height,
+          x,
+          y + LABEL_HEIGHT + 12
+        )
+        x += image.width + SHEET_GAP
+      }
+      y += rowHeight(row) + SHEET_GAP
+    }
+    return PNG.sync.write(sheet)
+  })
 }

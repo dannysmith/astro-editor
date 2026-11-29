@@ -9,7 +9,6 @@ const articles = defineCollection({
   schema: ({ image }) =>
     z.object({
       title: z.string().min(3).max(100).describe('The headline, as it appears in lists'),
-      slug: z.string().min(3).max(50).optional().describe('Custom URL (defaults to the file name)'),
       draft: z.boolean().default(false),
       description: z
         .string()
@@ -17,13 +16,14 @@ const articles = defineCollection({
         .optional()
         .describe('A sentence or two for lists and search results'),
       pubDate: z.coerce.date(),
-      updatedDate: z.coerce.date().optional(),
       cover: z
         .object({
           image: image(),
           alt: z.string().max(200).describe('Describes the photo for people who can’t see it'),
         })
         .optional(),
+      slug: z.string().min(3).max(50).optional().describe('Custom URL (defaults to the file name)'),
+      updatedDate: z.coerce.date().optional(),
       tags: z.array(z.string()).max(6).optional(),
       featured: z.boolean().default(false).describe('Show on the home page'),
       author: reference('authors').optional().describe('Defaults to Alex'),

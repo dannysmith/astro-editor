@@ -19,7 +19,7 @@ A review of `scripts/`, the package.json scripts and the developer workflow arou
 | `make-git-test-repos.sh`                         | By hand, outside the sandbox                   | The old git test repos; task 1 removes it                |
 | `starlight-components/generate.ts`               | By hand, when Starlight is upgraded            | Generates the bundled Starlight component list           |
 
-`website/scripts/` has its own (`compose-og-image.ts`, `generate-release-pages.ts`).
+`website/scripts/` has its own (`compose-images.mjs`, `generate-release-pages.ts`).
 
 package.json has about 36 scripts. Several are only called through `check:all` and `fix:all` (`lint:fix`, `ast:fix`, `rust:clippy:fix`, `rust:fmt`…). Possible leftovers to check: `dev`, `preview`, `build` (may be Tauri's `beforeBuildCommand`), `tauri:check`, `test:all`, `test:coverage`, `knip`, `jscpd`. How often agents actually use each can be checked from session transcripts.
 
