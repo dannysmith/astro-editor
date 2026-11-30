@@ -32,14 +32,13 @@ mountScenes(`
 const aTyper = typer('You just want to write.', 0.7, 0.085, 7)
 const TAGS = [
   // [label, x, y (stage coords), rotation]
-  ['YAML frontmatter', 661, 274, -3],
-  ['Line numbers', 566, 420, 2],
-  ['Minimap', 1504, 300, 3],
-  ['File tree', 430, 490, -2],
-  ['import statements', 760, 512, -2],
-  ['Breadcrumbs', 790, 166, 2],
-  ['Status bar', 1402, 789, -3],
-  ['Tabs', 600, 132, -4],
+  ['YAML frontmatter', 890, 267, -3],
+  ['Line numbers', 600, 718, 2],
+  ['File tree', 399, 408, -2],
+  ['import statements', 750, 478, -2],
+  ['Breadcrumbs', 799, 156, 2],
+  ['Status bar', 1170, 816, -3],
+  ['Tabs', 644, 132, -4],
 ]
 $('a-tags').innerHTML = TAGS.map(([l]) => `<div class="tag">${l}</div>`).join(
   ''
