@@ -27,6 +27,38 @@ export const DEMO_COLLECTION_SETTINGS: Record<
   books: { draftField: 'draftBookReview', publishedDateField: 'dateRead' },
 }
 
+/** Where the project list shot's other projects are made */
+export const LISTED_PROJECTS_DIR = path.join(
+  import.meta.dirname,
+  '..',
+  'docs/tasks-todo/temporary/raw/projects'
+)
+
+/** A project to show in the project list beside demo: an empty folder of this name */
+export interface ListedProjectSpec {
+  name: string
+  openedMinutesAgo: number
+  /** A file in this repository to use as its favicon. Without one it gets a letter */
+  favicon?: string
+  /** Its folder isn't made, so it shows as missing */
+  missing?: boolean
+}
+
+const OTHER_PROJECTS: ListedProjectSpec[] = [
+  {
+    name: 'portfolio',
+    openedMinutesAgo: 42,
+    favicon: 'test-projects/dummy/public/favicon.png',
+  },
+  { name: 'recipe-box', openedMinutesAgo: 5 * 60 },
+  {
+    name: 'team-handbook',
+    openedMinutesAgo: 26 * 60,
+    favicon: 'test-projects/unusual-structure/public/favicon.ico',
+  },
+  { name: 'old-blog', openedMinutesAgo: 58 * 24 * 60, missing: true },
+]
+
 export type Theme = 'light' | 'dark'
 export const THEMES: Theme[] = ['light', 'dark']
 
@@ -85,6 +117,11 @@ export interface Shot {
     | { selector: string }
     | { text: string; contains: string }
   )
+  /**
+   * Lists only demo and these in the project list, by swapping the dev app's
+   * project registry while the shot is taken
+   */
+  otherProjects?: ListedProjectSpec[]
   /** Relative to the project's `src/content` */
   file?: string
   scene?: Partial<Scene>
@@ -153,6 +190,14 @@ const FIRST_PARAGRAPH_END = 'slack for the holidays.'
 
 const HIDE_BARS: ShotStep = { hideBars: true }
 
+/** Shows demo's parent folder, and the listed projects', as `~/sites` */
+const PRIVATE_PATHS: ShotStep[] = [
+  path.dirname(DEMO_PROJECT),
+  LISTED_PROJECTS_DIR,
+].map(dir => ({
+  replaceText: [`~/${path.relative(homedir(), dir)}`, '~/sites'],
+}))
+
 /** The left sidebar's width in a default-size shot, at `SHOT_PANEL_LAYOUT`'s 20% */
 const LEFT_SIDEBAR_WIDTH = DEFAULT_SIZE[0] / 5
 
@@ -160,6 +205,20 @@ const LEFT_SIDEBAR_WIDTH = DEFAULT_SIZE[0] / 5
 const rightOfWindow = (width: number, height: number): Shot['crop'] => [
   DEFAULT_SIZE[0] - width,
   0,
+  width,
+  height,
+]
+
+/** The home page cards' crops, in logical pixels: a palette dialog with a margin round it */
+const CARD_CROP_SIZE: [number, number] = [560, 432]
+
+/** Keeps the middle of a window of this size, where the palettes open */
+const centredIn = (
+  [windowWidth, windowHeight]: [number, number],
+  [width, height]: [number, number]
+): Shot['crop'] => [
+  (windowWidth - width) / 2,
+  (windowHeight - height) / 2,
   width,
   height,
 ]
@@ -196,8 +255,13 @@ const nestedFieldShot = (
   cropTo,
 })
 
+/** Scrolls everything inside the elements matching `selector` back to the top */
+const scrollToTop = (selector: string): ShotStep => ({
+  js: `document.querySelectorAll('${selector} *').forEach(el => { el.scrollTop = 0 })`,
+})
+
 // Clicking a control scrolls it into view, which can leave a dialog scrolled
-const SCROLL_DIALOG_TO_TOP = `document.querySelectorAll('[role="dialog"] *').forEach(el => { el.scrollTop = 0 })`
+const SCROLL_DIALOG_TO_TOP = scrollToTop('[role="dialog"]')
 
 // Opens BookCard in the builder and fills its form in for Atomic Habits
 const FILL_BOOK_CARD: ShotStep[] = [
@@ -452,6 +516,16 @@ export const SHOTS: Shot[] = [
     steps: [{ key: 'mod+p' }],
     after: [{ key: 'escape' }],
   },
+  {
+    name: 'project-list',
+    size: SMALL_SIZE,
+    frame: true,
+    file: LISBON,
+    scene: NO_SIDEBARS,
+    otherProjects: OTHER_PROJECTS,
+    steps: [{ run: 'open-project' }, ...PRIVATE_PATHS],
+    after: [{ key: 'escape' }],
+  },
   preferencesShot('prefs-general', []),
   preferencesShot('prefs-copyedit', [{ click: 'Copyedit' }]),
   projectSettingsShot('project-settings-project', []),
@@ -459,7 +533,7 @@ export const SHOTS: Shot[] = [
   projectSettingsShot('project-settings-collection', [
     { click: 'articles' },
     { click: 'Date and title' },
-    { js: SCROLL_DIALOG_TO_TOP },
+    SCROLL_DIALOG_TO_TOP,
   ]),
   projectSettingsShot('project-settings-frontmatter', [
     { click: 'books' },
@@ -468,12 +542,7 @@ export const SHOTS: Shot[] = [
   {
     ...projectSettingsShot('project-settings-git', [
       { scrollTo: 'Git' },
-      {
-        replaceText: [
-          `~/${path.relative(homedir(), path.dirname(DEMO_PROJECT))}`,
-          '~/sites',
-        ],
-      },
+      ...PRIVATE_PATHS,
     ]),
     gitPanel: true,
   },
@@ -537,13 +606,16 @@ export const SHOTS: Shot[] = [
   }),
   // The home page's feature sections show these at about 640px wide, so
   // they're cropped to the right sidebar and some of the editor beside it
+  // From the top of the panel to the cover's preview: text boxes, a switch, a
+  // date picker and an image field
   {
     name: 'home-frontmatter',
     frame: false,
-    crop: rightOfWindow(870, 760),
+    crop: rightOfWindow(870, 882),
     file: SHOWCASE,
     scene: { left: false },
-    steps: [{ scrollTo: 'Cover' }],
+    // The panel keeps its scroll position from earlier shots
+    steps: [scrollToTop('#right-sidebar')],
   },
   {
     ...checksShot('home-copyedit'),
@@ -558,8 +630,41 @@ export const SHOTS: Shot[] = [
     size: [BUILDER_WIDTH, 1300],
     frame: false,
     cropTo: { text: '<BookCard>', contains: 'Insert', margin: 40 },
-    steps: [...FILL_BOOK_CARD, { js: SCROLL_DIALOG_TO_TOP }],
+    steps: [...FILL_BOOK_CARD, SCROLL_DIALOG_TO_TOP],
   }),
+  // The home page's three cards, side by side, so all three are cut to one
+  // size: around the palettes, and the drafts list beside the editor's margin
+  {
+    name: 'home-drafts',
+    frame: false,
+    crop: [0, 41, ...CARD_CROP_SIZE],
+    file: PODCAST,
+    scene: { right: false },
+    steps: [{ click: 'Show Drafts Only' }],
+  },
+  {
+    name: 'home-content-finder',
+    size: SMALL_SIZE,
+    frame: false,
+    crop: centredIn(SMALL_SIZE, CARD_CROP_SIZE),
+    file: LISBON,
+    scene: NO_SIDEBARS,
+    steps: [
+      { run: 'content-linker' },
+      { fill: ['Search content...', 'morning'] },
+    ],
+    after: [{ key: 'escape' }],
+  },
+  {
+    name: 'home-command-palette',
+    size: SMALL_SIZE,
+    frame: false,
+    crop: centredIn(SMALL_SIZE, CARD_CROP_SIZE),
+    file: LISBON,
+    scene: NO_SIDEBARS,
+    steps: [{ key: 'mod+p' }],
+    after: [{ key: 'escape' }],
+  },
   gitShot('git-tab'),
   gitShot('git-commit-card', {
     steps: [{ click: 'Stage 3 files' }],

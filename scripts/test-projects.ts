@@ -29,6 +29,14 @@ const EXTERNAL_DIR = path.join(
 )
 const HISTORY_FILE = '.git-history.sh'
 
+/**
+ * The time external copies' git histories count back from, rather than the
+ * time they're made, so their commits always have the same dates. The
+ * website's shots set the app's clock to it too, so the Git tab says the same
+ * "5 days ago" whenever they're retaken.
+ */
+export const HISTORY_DATE = '2026-11-28T10:00:00'
+
 // Inherited, these would point git at another repository, such as this checkout
 const REPO_POINTERS = [
   'GIT_DIR',
@@ -106,6 +114,7 @@ async function copyExternal(name: string, git: boolean) {
     ...env,
     NAME: name,
     REMOTES: remotes,
+    HISTORY_DATE,
     HISTORY: path.join(PROJECTS_DIR, name, HISTORY_FILE),
     // No git command may climb out of the copy into a parent repo
     GIT_CEILING_DIRECTORIES: EXTERNAL_DIR,

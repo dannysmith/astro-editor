@@ -23,18 +23,21 @@ import {
   DEMO_PROJECT,
   frameCrop,
   frameWindow,
+  LISTED_PROJECTS_DIR,
   selectShots,
   SHOT_PANEL_LAYOUT,
   shotFileName,
   SHOTS,
   THEMES,
   type ContactSheetRow,
+  type ListedProjectSpec,
   type Shot,
   type ShotStep,
   type Theme,
 } from './app-shots'
 import { devIdentity } from './dev-slot'
 import { parseDuration, parseLevel, readCrashes, readLogs } from './app-logs'
+import { HISTORY_DATE } from './test-projects'
 
 const USAGE = `Usage: bun run app <command> [args] [flags]
 
@@ -455,6 +458,80 @@ async function cropBox(
   })
 }
 
+/**
+ * Runs `fn` with the dev app's project list holding only demo and `others`,
+ * then puts the list back. It swaps the dev build's registry file, which the
+ * app reads each time the list opens. A copy stays beside it until it's
+ * restored, so a killed run is undone by the next one.
+ */
+async function withProjectList<T>(
+  others: ListedProjectSpec[],
+  fn: () => Promise<T>
+): Promise<T> {
+  const { identifier } = await devIdentity()
+  const file = path.join(
+    homedir(),
+    'Library/Application Support',
+    identifier,
+    'preferences/project-registry.json'
+  )
+  const backup = Bun.file(`${file}.before-shot`)
+  if (await backup.exists()) await Bun.write(file, await backup.text())
+  await callApi('openProject', DEMO_PROJECT)
+  const original = await Bun.file(file).text()
+  const registry = JSON.parse(original) as {
+    projects: Record<string, { id: string; path: string }>
+  }
+  const demo = Object.values(registry.projects).find(
+    p => p.path === DEMO_PROJECT
+  )
+  if (!demo) throw new Error(`demo isn't in the registry at ${file}`)
+
+  await rm(LISTED_PROJECTS_DIR, { recursive: true, force: true })
+  // The app's clock, which the shots move, so "42 minutes ago" is exact
+  await setShotClock()
+  const now = await call<number>('POST', '/eval', { js: 'return Date.now()' })
+  const listed = [demo]
+  for (const { name, openedMinutesAgo, favicon, missing } of others) {
+    const dir = path.join(LISTED_PROJECTS_DIR, name)
+    if (!missing) await mkdir(dir, { recursive: true })
+    if (favicon) {
+      await Bun.write(
+        path.join(dir, 'public', `favicon${path.extname(favicon)}`),
+        Bun.file(path.join(root, favicon))
+      )
+    }
+    const opened = new Date(now - openedMinutesAgo * 60_000)
+    listed.push({
+      id: `${name}-shot`,
+      name,
+      path: dir,
+      lastOpened: opened.toISOString(),
+      created: opened.toISOString(),
+      lastEntry: null,
+    } as (typeof listed)[number])
+  }
+
+  await Bun.write(backup, original)
+  try {
+    const projects = Object.fromEntries(listed.map(p => [p.id, p]))
+    await Bun.write(file, JSON.stringify({ ...registry, projects }, null, 2))
+    return await fn()
+  } finally {
+    await Bun.write(file, original)
+    await backup.delete()
+  }
+}
+
+/**
+ * Sets the app's clock to the day demo's git history counts back from, so
+ * relative times and today's date read the same whenever the shots are
+ * retaken. Only the first call in a run moves it; after that it keeps ticking.
+ */
+async function setShotClock() {
+  await callApi('setClock', HISTORY_DATE)
+}
+
 /** Gets the app into a shot's state in one theme, from whatever was showing. */
 async function setUpShot(shot: Shot, theme: Theme) {
   if (!(await exists(DEMO_PROJECT))) {
@@ -462,6 +539,7 @@ async function setUpShot(shot: Shot, theme: Theme) {
       "demo's external copy is missing. Make it with `bun run test-projects external demo`"
     )
   }
+  await setShotClock()
   await callApi('openProject', DEMO_PROJECT)
   await callApi('setProjectSettings', {
     project: {
@@ -519,6 +597,7 @@ async function captureAppState(): Promise<AppSnapshot> {
 
 async function restoreAppState(before: AppSnapshot) {
   await callApi('shotMode', false)
+  await callApi('setClock', null)
   await call('POST', '/window', { theme: 'system' })
   await callApi('setTheme', before.theme)
   await call('POST', '/window', {
@@ -542,6 +621,7 @@ async function restoreAppState(before: AppSnapshot) {
 async function takeListedShot(shot: Shot, theme: Theme, out: string) {
   await callApi('shotMode', true)
   await callApi('measureEditor')
+  await callApi('settle')
   const raw = path.resolve(
     root,
     SHOT_DIR,
@@ -653,8 +733,15 @@ const commands: Record<string, () => Promise<void>> = {
       for (const shot of selected) {
         const images: Buffer[] = []
         for (const theme of THEMES) {
-          await setUpShot(shot, theme)
-          images.push(await takeListedShot(shot, theme, out))
+          const take = async () => {
+            await setUpShot(shot, theme)
+            return takeListedShot(shot, theme, out)
+          }
+          images.push(
+            shot.otherProjects
+              ? await withProjectList(shot.otherProjects, take)
+              : await take()
+          )
         }
         rows.push({ label: shot.name, images })
       }

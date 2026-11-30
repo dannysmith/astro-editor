@@ -1,8 +1,10 @@
 #!/bin/bash
 # Makes the git history of an external copy of a test project. Run by
 # `bun run test-projects external <name>` (scripts/test-projects.ts) inside the
-# copy, with NAME and REMOTES set. It runs `git init`, then the project's own
-# .git-history.sh if it has one, or else one initial commit, pushed.
+# copy, with NAME, REMOTES and HISTORY_DATE set. It runs `git init`, then the
+# project's own .git-history.sh if it has one, or else one initial commit,
+# pushed. "Days ago" count back from HISTORY_DATE, not today, so a copy's
+# commits have the same dates whenever it's made.
 #
 # A .git-history.sh is a bash script run in the copy with these helpers:
 #
@@ -21,11 +23,11 @@
 # config says (GIT_CONFIG_PARAMETERS, set by the caller). macOS only (BSD date).
 set -euo pipefail
 
-: "${NAME:?}" "${REMOTES:?}"
+: "${NAME:?}" "${REMOTES:?}" "${HISTORY_DATE:?}"
 
 commit_as() { # commit_as <me|sam> <days ago> <message>
   local date
-  date="$(date -v-"$2"d '+%Y-%m-%dT%H:%M:%S')"
+  date="$(date -j -v-"$2"d -f '%Y-%m-%dT%H:%M:%S' "$HISTORY_DATE" '+%Y-%m-%dT%H:%M:%S')"
   if [ "$1" = sam ]; then
     GIT_AUTHOR_NAME="Sam Okoro" GIT_AUTHOR_EMAIL="sam@example.com" \
       GIT_COMMITTER_NAME="Sam Okoro" GIT_COMMITTER_EMAIL="sam@example.com" \
