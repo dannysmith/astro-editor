@@ -30,7 +30,7 @@ We can probably remember how to use a simple component like this, but components
 
 Astro Editor helps by giving you an interface for finding components and inserting them into MDX files. When editing an MDX file, <Kbd mac="Cmd+/" windows="Ctrl+/" /> opens a palette showing all the components in your [MDX components folders](#what-are-mdx-components), plus those from packages like [Starlight](#starlights-components), and you filter them by typing.
 
-![The MDX component builder palette listing the available components, each with a framework badge](../../../assets/mdx-builder-1.png)
+![The MDX component builder palette listing the available components, each with a framework badge](../../../assets/mdx-builder-1.screenshot.png)
 
 Each entry shows its framework as a coloured badge, which props it requires (or how many optional ones it has) and whether it wraps content. If the component has a doc comment, its first lines are shown under the name. Your own components come first, followed by any from packages, like [Starlight's](#starlights-components), under the module they're imported from.
 
@@ -80,7 +80,7 @@ const { title, author, cover, format = 'paperback', rating, finished, favourite,
 
 And here's the form the builder shows for it.
 
-![The component builder's form for the BookCard component, with a text box for the title and author, an image picker for the cover, a dropdown for the format showing its default of paperback, a number field for the rating, a date picker, a switch for favourite, Default, True and False buttons for spoilers, a list field for tags, a searchable list of books for the review, and a preview of the tag at the bottom](../../../assets/mdx-builder-fields.png)
+![The component builder's form for the BookCard component, with a text box for the title and author, an image picker for the cover, a dropdown for the format showing its default of paperback, a number field for the rating, a date picker, a switch for favourite, Default, True and False buttons for spoilers, a list field for tags, a searchable list of books for the review, and a preview of the tag at the bottom](../../../assets/mdx-builder-fields.screenshot.png)
 
 A few things to notice:
 
@@ -161,7 +161,7 @@ Leave it off if your site uses [Astro Auto Import](https://github.com/delucis/as
 
 With it on, the form has an **Add import** row under the preview. The switch leaves the import out this time, and clicking the row shows the lines it will add or change. The switch is back on each time you open the builder.
 
-![The BookCard form filled in for Atomic Habits, with the import row open showing four lines: the BookCard import, the cover image's import, the getEntry import and the line that loads the review](../../../assets/mdx-builder-imports.png)
+![The BookCard form filled in for Atomic Habits, with the import row open showing four lines: the BookCard import, the cover image's import, the getEntry import and the line that loads the review](../../../assets/mdx-builder-imports.screenshot.png)
 
 After inserting that BookCard, the top of the file looks like this:
 

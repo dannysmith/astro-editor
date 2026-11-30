@@ -8,21 +8,28 @@ import HeroDownload from '../components/HeroDownload.astro'
 import FeatureSection from '../components/FeatureSection.astro'
 import Screenshot from '../components/Screenshot.astro'
 import ThemeCompareSlider from '../components/ThemeCompareSlider.astro'
-import Lightbox from '../components/Lightbox.astro'
 import { BLUESKY_URL, DOWNLOADS, GITHUB_REPO } from '../consts'
-import vscodeShot from '../assets/main-demo-image-vscode.png'
-import aeLight from '../assets/main-demo-image-light.png'
-import aeDark from '../assets/main-demo-image-dark.png'
-import aeFocusLight from '../assets/main-demo-image-distractionless-light.png'
-import aeFocusDark from '../assets/main-demo-image-distractionless-dark.png'
-import frontmatterShot from '../assets/home-frontmatter.png'
-import mdxShot from '../assets/home-mdx-builder.png'
-import imagePreviewShot from '../assets/image-preview-demo.png'
-import copyeditShot from '../assets/home-copyedit.png'
-import gitShot from '../assets/home-git.png'
-import contentFinderShot from '../assets/content-linker.png'
-import commandPaletteShot from '../assets/command-palette.png'
-import draftsShot from '../assets/file-manager-drafts-filter.png'
+import vscodeShot from '../assets/main-demo-image-vscode.screenshot.png'
+import aeLight from '../assets/main-demo-image.screenshot.png'
+import aeDark from '../assets/main-demo-image.screenshot.dark.png'
+import aeFocusLight from '../assets/main-demo-image-distractionless.screenshot.png'
+import aeFocusDark from '../assets/main-demo-image-distractionless.screenshot.dark.png'
+import frontmatterShot from '../assets/home-frontmatter.screenshot.png'
+import frontmatterShotDark from '../assets/home-frontmatter.screenshot.dark.png'
+import mdxShot from '../assets/home-mdx-builder.screenshot.png'
+import mdxShotDark from '../assets/home-mdx-builder.screenshot.dark.png'
+import imagePreviewShot from '../assets/image-preview-demo.screenshot.png'
+import imagePreviewShotDark from '../assets/image-preview-demo.screenshot.dark.png'
+import copyeditShot from '../assets/home-copyedit.screenshot.png'
+import copyeditShotDark from '../assets/home-copyedit.screenshot.dark.png'
+import gitShot from '../assets/home-git.screenshot.png'
+import gitShotDark from '../assets/home-git.screenshot.dark.png'
+import contentFinderShot from '../assets/home-content-finder.screenshot.png'
+import contentFinderShotDark from '../assets/home-content-finder.screenshot.dark.png'
+import commandPaletteShot from '../assets/home-command-palette.screenshot.png'
+import commandPaletteShotDark from '../assets/home-command-palette.screenshot.dark.png'
+import draftsShot from '../assets/home-drafts.screenshot.png'
+import draftsShotDark from '../assets/home-drafts.screenshot.dark.png'
 import introPoster from '../assets/intro-video-poster.jpg'
 
 // The Astro Editor shot spans the hero (~1040px, 2x ≈ 2080); VS Code is smaller.
@@ -107,11 +114,9 @@ const structuredData = {
 
         <div class="shot shot--app">
           <Screenshot
-            bare
             src={aeLight}
             darkSrc={aeDark}
             alt="The same file open in Astro Editor: a file list on the left, a schema-aware frontmatter form with a cover image on the right, and clean prose in the middle."
-            loading="eager"
             widths={heroImageWidths}
             sizes="(max-width: 1099px) 92vw, 1040px"
           />
@@ -134,11 +139,9 @@ const structuredData = {
 
         <div class="shot shot--app">
           <Screenshot
-            bare
             src={aeFocusLight}
             darkSrc={aeFocusDark}
-            alt="Astro Editor in distraction-free mode: both sidebars and the toolbar hidden, with focus mode dimming everything but the current line."
-            loading="lazy"
+            alt="Astro Editor in distraction-free mode: both sidebars and the toolbar hidden, with focus mode dimming everything but the current sentence."
             widths={heroImageWidths}
             sizes="(max-width: 1099px) 92vw, 1040px"
           />
@@ -147,7 +150,7 @@ const structuredData = {
         <div class="vscode-box">
           <h2 class="vscode-heading">Why not just use VS Code?</h2>
           <p>
-            The two screenshots above show an entry in a <code>books</code>
+            The two screenshots above show an entry in an <code>articles</code>
             collection. Here's the same file open in VS Code. Astro Editor
             exists because this is an awful environment for writing prose in.
             See <a href="/getting-started/philosophy/">the philosophy page</a>
@@ -156,10 +159,8 @@ const structuredData = {
 
           <div class="shot shot--vscode">
             <Screenshot
-              bare
               src={vscodeShot}
               alt="The same content file open in VS Code — a wall of raw YAML frontmatter above the prose, surrounded by editor chrome."
-              loading="lazy"
               widths={heroImageWidths}
               sizes="(max-width: 980px) 92vw, 880px"
             />
@@ -197,7 +198,8 @@ const structuredData = {
       <Screenshot
         slot="media"
         src={frontmatterShot}
-        alt="The frontmatter panel beside a book review, with fields generated from the schema: the title with its length limit, the author, the ISBN, and a cover image field with a preview."
+        darkSrc={frontmatterShotDark}
+        alt="The frontmatter panel beside an article, with fields generated from the schema: the title with its length limit, a draft switch, a description, a date picker for the publish date and a cover image with a preview."
         caption="Fields generated from the collection schema, right beside the editor."
       />
     </FeatureSection>
@@ -258,6 +260,7 @@ const structuredData = {
       <Screenshot
         slot="media"
         src={mdxShot}
+        darkSrc={mdxShotDark}
         alt="The component inserter's form for a BookCard component, filled in for Atomic Habits: title, author, a cover image with a preview, a rating, a favourite switch and a review picked from the books collection, with a preview of the tag it will insert."
         caption="A form for each component's props, built from its code."
       />
@@ -288,6 +291,7 @@ const structuredData = {
       <div slot="media" class="media-stack">
         <Screenshot
           src={imagePreviewShot}
+          darkSrc={imagePreviewShotDark}
           alt="An image path in the editor being hovered, with a thumbnail preview floating in the bottom-right corner of the window."
           caption="⌥-hover an image path or URL to preview it in the corner."
         />
@@ -315,7 +319,8 @@ const structuredData = {
       <Screenshot
         slot="media"
         src={copyeditShot}
-        alt="A rough draft in Astro Editor with spelling, grammar and style issues underlined, and the same issues listed in the Copyedit panel with switches for each kind of check."
+        darkSrc={copyeditShotDark}
+        alt="The Copyedit panel beside a rough draft, with switches for spelling, grammar and style checks and a list of the issues found."
         caption="Issues are underlined in the editor and listed in the panel."
       />
     </FeatureSection>
@@ -341,6 +346,7 @@ const structuredData = {
       <Screenshot
         slot="media"
         src={gitShot}
+        darkSrc={gitShotDark}
         alt="The Git tab beside an article in Astro Editor, showing the branch with one commit to push, the entry marked Modified, a Stage 3 files button, two images ticked and one marked as no longer used."
         caption="The entry and the files it uses, ready to commit."
       />
@@ -353,7 +359,8 @@ const structuredData = {
           <article class="card">
             <Screenshot
               src={draftsShot}
-              alt="The file list sidebar filtered to drafts, with two files marked by Draft badges, alongside filter and sort controls."
+              darkSrc={draftsShotDark}
+              alt="The notes list filtered to drafts: three notes marked Draft, under a sidebar header that has changed colour."
               sizes="(max-width: 860px) 92vw, 340px"
               widths={[340, 510, 680]}
             />
@@ -369,6 +376,7 @@ const structuredData = {
           <article class="card">
             <Screenshot
               src={contentFinderShot}
+              darkSrc={contentFinderShotDark}
               alt="The Content Finder open over an article, with a search box and a list of articles and notes from across the project's collections."
               sizes="(max-width: 860px) 92vw, 340px"
               widths={[340, 510, 680]}
@@ -383,6 +391,7 @@ const structuredData = {
           <article class="card">
             <Screenshot
               src={commandPaletteShot}
+              darkSrc={commandPaletteShotDark}
               alt="Astro Editor's command palette open over a document, listing File and Navigation commands like New File, Close File and Toggle Left Sidebar."
               sizes="(max-width: 860px) 92vw, 340px"
               widths={[340, 510, 680]}
@@ -430,8 +439,6 @@ const structuredData = {
   </main>
 
   <SiteFooter />
-
-  <Lightbox />
 </Layout>
 
 <style>
@@ -459,8 +466,7 @@ const structuredData = {
     color: var(--color-text-muted);
   }
 
-  /* Hero shots are bare <Screenshot>s; this just centres them and caps width
-     (the image fill / reset is handled by Screenshot and the global img rule). */
+  /* Centres the hero shots and caps their width */
   .shot {
     margin-inline: auto;
   }
@@ -504,7 +510,7 @@ const structuredData = {
   }
 
   /* A faintly red-tinted, left-aligned card that sets the VS Code "before"
-     apart from the bare, centred app shots above it. */
+     apart from the centred app shots above it. */
   .vscode-box {
     --vscode-tint: light-dark(#af3029, #d14d41); /* Flexoki red */
     margin: 4rem auto 0;

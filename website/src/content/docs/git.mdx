@@ -11,7 +11,7 @@ You've finished a piece of writing and it has a few new images in it. All you wa
 
 The **Git tab** does that one job from inside Astro Editor. It's for people who already use git, and it's deliberately small: [branches, merges and conflicts](#when-to-use-another-tool) still belong in a tool built for them.
 
-![The Git tab beside an article, showing the branch with one commit to push, the entry marked Modified, a Stage 3 files button, and the images the article uses](../../assets/git-tab.png)
+![The Git tab beside an article, showing the branch with one commit to push, the entry marked Modified, a Stage 3 files button, and the images the article uses](../../assets/git-tab.screenshot.png)
 
 ## Switching It On
 
@@ -43,7 +43,7 @@ It's switched on per project. While it's off, Astro Editor runs no git at all fo
 
 </Steps>
 
-![The commit card, with three files staged, a prefilled commit message, Cancel and Commit buttons, and the list of files to be committed to main](../../assets/git-commit-card.png)
+![The commit card, with three files staged, a prefilled commit message, Cancel and Commit buttons, and the list of files to be committed to main](../../assets/git-commit-card.screenshot.png)
 
 **Cancel** unstages the files and closes the card. Only one entry can have files staged at a time, since a commit takes everything that's staged. If something was already staged outside Astro Editor, the card lists it too, marked **staged outside AE**, so a commit never includes anything you can't see.
 
@@ -51,7 +51,7 @@ It's switched on per project. While it's off, Astro Editor runs no git at all fo
 
 Astro Editor ticks the changed files your entry refers to: images in its text, image fields in its frontmatter, MDX imports and component props. For an entry at `folder/index.md`, that's everything changed in its folder. Other content files are never ticked, even if the entry links to them.
 
-![The Files it uses list, with two images ticked and a third unticked, marked No longer used in the entry](../../assets/git-files.png)
+![The Files it uses list, with two images ticked and a third unticked, marked No longer used in the entry](../../assets/git-files.screenshot.png)
 
 If you drop in an image and then take it out again, it's listed unticked and marked **No longer used in the entry**, so it doesn't get left behind in your project. The warning sign, or **Delete…** in its right-click menu, moves it to the Trash. If you've turned on [**Permanently delete files**](/preferences/#general), it asks first and then removes it for good. Astro Editor forgets these files when you quit.
 
@@ -61,7 +61,7 @@ Anything else that's changed in your project is under **Other changes**, where y
 
 The strip at the top of the tab shows your branch, its upstream, and how many commits there are to push (↑) and pull (↓). Click the counts to see the commits.
 
-![The repository strip, showing the main branch, origin/main, one commit to push, and the Pull and Push buttons](../../assets/git-repository-strip.png)
+![The repository strip, showing the main branch, origin/main, one commit to push, and the Pull and Push buttons](../../assets/git-repository-strip.screenshot.png)
 
 **Push** pushes this branch, and only this branch, to where a plain `git push` would.
 

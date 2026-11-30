@@ -26,7 +26,7 @@ website/
 │   ├── components/
 │   │   ├── Footer.astro       # Custom footer (Starlight override)
 │   │   ├── AEDemo.astro       # Animated "typing" editor demo (see Components)
-│   │   ├── Figure.astro       # Captioned image
+│   │   ├── Screenshot.astro   # App screenshot with dark version, caption and zoom
 │   │   └── aedemo/            # AEDemo internals (highlighter + animator)
 │   ├── content/
 │   │   └── docs/              # Documentation content (.mdx files)
@@ -50,7 +50,8 @@ website/
 bun run dev          # Start dev server
 bun run build        # Production build
 bun run preview      # Preview production build
-bun run check        # Type check + lint + format check
+bun run check        # Type check + lint + format check + tests
+bun run test         # Tests for the Markdown plugin (Node's test runner)
 bun run lint         # ESLint
 bun run format       # Prettier format
 bun run video        # Re-render the homepage intro video (see video/README.md)
@@ -76,7 +77,7 @@ Custom components live in `src/components/`.
 
 These components are **auto-imported into every `.mdx` file** via `astro-auto-import` (configured in `astro.config.mjs`). Use them directly — **do not** add an `import` statement for them, as a manual import collides with the injected one and breaks the build:
 
-- `AEDemo`, `Figure` (custom, from `src/components/`)
+- `AEDemo` (custom, from `src/components/`)
 - `Kbd` (from `starlight-kbd/components`)
 - `LinkCard`, `Aside`, `FileTree`, `LinkButton`, `Steps`, `Tabs`, `TabItem` (from `@astrojs/starlight/components`)
 
@@ -104,15 +105,15 @@ Some **bold** and *italic* text, plus \`inline code\`.
 - Supports CommonMark: headings, bold, italic, inline code, links/images, lists, blockquotes, fenced code blocks, horizontal rules. It does **not** support GFM (tables, task lists, strikethrough) — neither does the app (see issue #266). Don't write demos using those.
 - Honours `prefers-reduced-motion` and server-renders a styled final state, so it degrades gracefully without JS. The iA Writer fonts it relies on live in `public/fonts/`.
 
-### Figure — captioned image
+### Screenshot — app screenshots
 
-Starlight/Astro have no built-in figure component. `Figure` wraps an optimised image with an optional caption. `Figure` itself is auto-imported, but you still import the image asset and pass it as `src`.
+In docs, write a screenshot as a Markdown image on its own line, with a file name ending `.screenshot.png` (or `.jpg`). The title becomes the caption, and a `.screenshot.dark.png` beside it is used in the dark theme:
 
 ```mdx
-import shot from '../../../assets/my-shot.png'
-
-<Figure src={shot} alt="Required, descriptive alt text" caption="Optional caption." />
+![Required, descriptive alt text](../../../assets/git-tab.screenshot.png 'Optional caption.')
 ```
+
+`src/plugins/screenshot-images.ts` turns it into `src/components/Screenshot.astro`, which readers can click to see full size. The images carry their own window shadow or mat and are 2x captures, so they're shown unframed at no more than half their pixel width. Images inside a sentence, linked images and ordinary file names are left as Markdown images. Use the component directly (import it from `@components/Screenshot.astro`) on pages that aren't Markdown, or to show a shot at another size with `width`, such as two shots at the same scale.
 
 ## Starlight Components
 

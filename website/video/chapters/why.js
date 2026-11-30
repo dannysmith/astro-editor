@@ -3,7 +3,7 @@ mountScenes(`
 <!-- A: the problem -->
 <section class="scene" id="sA">
   <div id="a-vscode">
-    <img src="../src/assets/main-demo-image-vscode.png" alt="" />
+    <img src="../src/assets/main-demo-image-vscode.screenshot.png" alt="" />
     <div id="a-tint"></div>
   </div>
   <div id="a-tags"></div>
