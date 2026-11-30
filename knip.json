@@ -12,6 +12,7 @@
     "@testing-library/user-event",
     "baseline-browser-mapping"
   ],
+  "ignoreBinaries": ["sips", "xcode-select"],
   "ignoreExportsUsedInFile": true,
   "includeEntryExports": true
 }

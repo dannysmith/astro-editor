@@ -124,7 +124,7 @@ The project list is scripted: demo and a few empty folders, one of them missing,
 - `main-demo-image-alternate`: a shot like the main image with all three checks on and conjunctions highlighted, kept as its own shot.
 - The README header (`docs/assets/header.png` and `header-dark.png`): the alternate above the distraction-free shot, then the app icon, the name and "Writer mode for your Astro content", on the website's background colour, with rounded transparent corners.
 - The OG image (`website/public/og-image.png`, 1200×630, no dark version): the name and tagline left-aligned with a window that cuts from light to dark on a slant. It uses its own `og-window` shot, from a smaller window so it reads in a link preview.
-- The icon in both is `website/src/assets/icon.png`.
+- The icon in both is `website/src/assets/icon.png`, generated from `icons/icon-display.png` (phase 5A).
 
 **The website** (`website/`, its own project; its dev server runs on `localhost:4321`, and pages are checked with headless Playwright, never Danny's Chrome).
 
@@ -181,6 +181,22 @@ The project list is scripted: demo and a few empty folders, one of them missing,
 - [x] The project list, and the pasta note as the introduction's VS Code shot has it
 - [x] Danny retakes the home page's VS Code shot
 - [ ] Once this work is committed: move the intro video's labels (`TAGS` in `website/video/chapters/why.js`) to fit the new VS Code shot, check them with `--stills`, and re-render
+
+
+## Phase 5A: Better Icons
+
+The redesigned icon and its tooling were built and tested in `docs/tasks-todo/temporary/icon-redesign/`: its `README.md` has the decisions and what's been checked, and `repo/` holds the finished files at the paths they'll have here. In short: two canonical files in a new `/icons` folder, `icon.svg` (the app icon, also the source of every flat copy) and `icon-display.png` (a 3D render from Blender, for the website and marketing), and `bun run generate-icons` writes every other copy from them, including a Liquid Glass `Assets.car` for macOS 26+.
+
+- [x] Copy in `icons/` and `scripts/generate-icons.ts`, add `@resvg/resvg-js` and the `generate-icons` script, and add `icons/Assets.car` to `bundle.icon`
+- [x] Run `generate-icons` and check its preview
+- [x] Delete the icon files nothing uses (listed in the temporary README)
+- [x] Check the website's header and footer with the new, square `icon.png`
+- [x] Make `compose-images.mjs` (README header, OG image) and the intro video use the display icon. They already read `website/src/assets/icon.png`, which is now the display icon; the video's icon boxes are square now, and the caret lands on the new cursor
+- [x] Update the developer docs: `/icons` in `AGENTS.md` and any file trees, and anything else that describes the icons
+- [x] Regenerate the README header and OG image, and re-render the intro video
+- [x] The display icon at the top of the home page, above the eyebrow
+- [ ] Build the app and check its icon in the Dock in each appearance (Danny)
+
 
 ## Phase 6: `kitchen-sink`
 

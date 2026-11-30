@@ -63,7 +63,8 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - `test/`: Astro projects for manual and agent testing, being replaced by `test-projects/`. Work in the gitignored `temp-dummy-astro-project`, which `bun run reset:testdata` recreates from `test/dummy-astro-project`
 - `test-projects/`: Astro sites for using the app by hand. Work in their gitignored copies in `temp-test-projects/`, which `bun run test-projects reset [name]` recreates
 - `test-data/`: everything the automated tests read: frontmatter, MDX import and MDX component corpora, images, and the `loaders` site. See its README
-- `scripts/`: the `app` CLI, release script, dev launcher, dev slots, setup, and the Git panel's test repositories
+- `scripts/`: the `app` CLI, release script, dev launcher, dev slots, setup, the Git panel's test repositories, and `generate-icons`
+- `icons/`: the app icon. `icon.svg` and the 3D `icon-display.png` are the originals; every other copy (in `src-tauri/icons/` and `website/`) is generated from them by `bun run generate-icons`, so edit these, not the copies. See its README
 
 Naming: `kebab-case` directories, `PascalCase` components, `index.ts` barrel exports.
 
@@ -94,6 +95,7 @@ bun run app help        # drive, inspect and screenshot the running dev app
 bun run app logs        # recent warnings and errors from Rust, the webview and tauri:dev
 bun run reset:testdata  # reset temp-dummy-astro-project from test/
 bun run test-projects reset # reset temp-test-projects/ from test-projects/ (or name projects)
+bun run generate-icons  # write every copy of the app icon from icons/ (needs Xcode; not in a sandbox)
 bun run setup           # get a checkout ready; in a worktree, claim a dev slot and clone the Rust build
 bun run tauri:dev       # this checkout's dev app (agents: Danny keeps it running; never start it)
 ```

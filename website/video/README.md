@@ -100,7 +100,7 @@ People often watch this on a phone, so the camera moves in whenever the action i
 
 The page uses the website's own files where it can, so updated screenshots show up on the next render:
 
-- Screenshots and the app icon from `src/assets/`
+- Screenshots and the app icon from `src/assets/`. The icon, `icon.png`, is generated from the repo's `icons/icon-display.png`. The brand reveal turns the caret into the icon's cursor, so `chapters/why.js` has the cursor's position on the icon, from `icons/icon.svg`
 - iA Writer fonts from `public/fonts/`
 - `assets/` holds only the two demo images the website doesn't have (the cat photo and the book cover, both from `test/demo-project`)
 

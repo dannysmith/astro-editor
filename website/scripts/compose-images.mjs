@@ -6,7 +6,9 @@
 //   bun run app shots main-demo-image-alternate main-demo-image-distractionless og-window
 //   cd website && node scripts/compose-images.mjs [--shots=<dir>]
 //
-// The screenshots are read from src/assets, or the --shots folder.
+// The screenshots are read from src/assets, or the --shots folder. The icon is
+// src/assets/icon.png, which `bun run generate-icons` in the repo root writes
+// from icons/icon-display.png: re-run this after it changes.
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright-core'

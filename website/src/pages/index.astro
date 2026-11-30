@@ -1,5 +1,5 @@
 ---
-import { getImage } from 'astro:assets'
+import { getImage, Image } from 'astro:assets'
 import Layout from '@layouts/Layout.astro'
 import SiteHeader from '../components/SiteHeader.astro'
 import SiteFooter from '../components/SiteFooter.astro'
@@ -31,6 +31,7 @@ import commandPaletteShotDark from '../assets/home-command-palette.screenshot.da
 import draftsShot from '../assets/home-drafts.screenshot.png'
 import draftsShotDark from '../assets/home-drafts.screenshot.dark.png'
 import introPoster from '../assets/intro-video-poster.jpg'
+import icon from '../assets/icon.png'
 
 // The Astro Editor shot spans the hero (~1040px, 2x ≈ 2080); VS Code is smaller.
 const heroImageWidths = [640, 1024, 1536, 2048]
@@ -86,6 +87,15 @@ const structuredData = {
   <main>
     <section id="hero" class="section section--hero">
       <div class="container hero">
+        <Image
+          class="hero-icon"
+          src={icon}
+          alt="The Astro Editor icon"
+          width={160}
+          height={160}
+          densities={[1, 2]}
+          loading="eager"
+        />
         <p class="eyebrow">For Astro content collections</p>
         <h1>Writer mode for your Astro content.</h1>
         <p class="hero-sub">
@@ -451,6 +461,12 @@ const structuredData = {
   /* ---- Hero ---- */
   .hero {
     text-align: center;
+  }
+
+  .hero-icon {
+    display: block;
+    margin: 0 auto 1.75rem;
+    filter: drop-shadow(0 14px 28px rgb(0 0 0 / 0.22));
   }
 
   .hero h1 {

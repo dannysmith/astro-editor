@@ -41,6 +41,7 @@ website/
 │   │       └── index.astro    # Releases list (StarlightPage)
 │   └── content.config.ts      # Content collection schema
 ├── public/                    # Static assets (copied as-is to dist/)
+│                              # The favicons, src/assets/icon.png and og-image.png are generated: see below
 └── video/                     # Homepage intro video source (see video/README.md)
 ```
 
@@ -57,6 +58,13 @@ bun run format       # Prettier format
 bun run video        # Re-render the homepage intro video (see video/README.md)
 bun run video:clips  # Render the square social clips from it
 ```
+
+## Generated images
+
+Don't edit these by hand:
+
+- **The icon:** `public/favicon.png`, `favicon.ico`, `apple-touch-icon.png` and `src/assets/icon.png` are written by `bun run generate-icons` in the repo root, from the originals in `../icons/` (see its README). `src/assets/icon.png` is the 3D version; the site's header, footer and logo, the OG image, the README header and the intro video all use it.
+- **The OG image and README header:** `public/og-image.png` and `../docs/assets/header*.png` are composed from screenshots and the icon by `scripts/compose-images.mjs` (see its header comment). Re-run it after the icon or those screenshots change.
 
 ## Intro Video
 
