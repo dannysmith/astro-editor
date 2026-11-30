@@ -24,10 +24,9 @@ mod yaml;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu},
     Emitter, Manager,
 };
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 // Store menu item references for later access
 struct MenuState {
@@ -125,8 +124,11 @@ pub fn run() {
                 let version = package_info.version.to_string();
                 tauri::async_runtime::spawn(async move {
                     if let Ok(app_data_dir) = app_handle.path().app_local_data_dir() {
-                        if let Err(e) = telemetry::send_telemetry_event(app_data_dir, version).await {
-                            log::warn!("Telemetry event failed (this is expected and safe to ignore): {e}");
+                        if let Err(e) = telemetry::send_telemetry_event(app_data_dir, version).await
+                        {
+                            log::warn!(
+                                "Telemetry event failed (this is expected and safe to ignore): {e}"
+                            );
                         }
                     }
                 });
@@ -187,19 +189,40 @@ pub fn run() {
             )?;
 
             // Create format menu items and store references
-            let format_bold = MenuItem::with_id(app, "format_bold", "Bold", false, Some("CmdOrCtrl+B"))?;
+            let format_bold =
+                MenuItem::with_id(app, "format_bold", "Bold", false, Some("CmdOrCtrl+B"))?;
             let format_italic =
                 MenuItem::with_id(app, "format_italic", "Italic", false, Some("CmdOrCtrl+I"))?;
             let format_link =
                 MenuItem::with_id(app, "format_link", "Add Link", false, Some("CmdOrCtrl+K"))?;
-            let format_h1 =
-                MenuItem::with_id(app, "format_h1", "Heading 1", false, Some("Alt+CmdOrCtrl+1"))?;
-            let format_h2 =
-                MenuItem::with_id(app, "format_h2", "Heading 2", false, Some("Alt+CmdOrCtrl+2"))?;
-            let format_h3 =
-                MenuItem::with_id(app, "format_h3", "Heading 3", false, Some("Alt+CmdOrCtrl+3"))?;
-            let format_h4 =
-                MenuItem::with_id(app, "format_h4", "Heading 4", false, Some("Alt+CmdOrCtrl+4"))?;
+            let format_h1 = MenuItem::with_id(
+                app,
+                "format_h1",
+                "Heading 1",
+                false,
+                Some("Alt+CmdOrCtrl+1"),
+            )?;
+            let format_h2 = MenuItem::with_id(
+                app,
+                "format_h2",
+                "Heading 2",
+                false,
+                Some("Alt+CmdOrCtrl+2"),
+            )?;
+            let format_h3 = MenuItem::with_id(
+                app,
+                "format_h3",
+                "Heading 3",
+                false,
+                Some("Alt+CmdOrCtrl+3"),
+            )?;
+            let format_h4 = MenuItem::with_id(
+                app,
+                "format_h4",
+                "Heading 4",
+                false,
+                Some("Alt+CmdOrCtrl+4"),
+            )?;
             let format_paragraph = MenuItem::with_id(
                 app,
                 "format_paragraph",
@@ -318,16 +341,43 @@ pub fn run() {
             let quit_item =
                 MenuItem::with_id(app, "quit", "Quit Astro Editor", true, Some("CmdOrCtrl+Q"))?;
 
+            // On macOS, Apple's standard About panel. It takes the icon and the
+            // copyright (bundle.copyright in tauri.conf.json, as NSHumanReadableCopyright)
+            // from the app bundle. A dev build isn't bundled, so it has no copyright
+            // there and would show a folder for the icon: give it the icon.
+            let about = AboutMetadata {
+                name: Some(app.package_info().name.clone()),
+                version: Some(app.package_info().version.to_string()),
+                // Leaves out the build number Apple shows in brackets, which is the same
+                short_version: Some(String::new()),
+                credits: Some("Writer mode for your Astro content.\nastroeditor.danny.is".into()),
+                #[cfg(debug_assertions)]
+                icon: Some(tauri::include_image!("icons/128x128@2x.png")),
+                ..Default::default()
+            };
+
             let app_menu = Submenu::with_items(
                 app,
                 "Astro Editor",
                 true,
                 &[
-                    &MenuItem::with_id(app, "about", "About Astro Editor", true, None::<&str>)?,
+                    &PredefinedMenuItem::about(app, Some("About Astro Editor"), Some(about))?,
                     &PredefinedMenuItem::separator(app)?,
-                    &MenuItem::with_id(app, "check_updates", "Check for Updates...", true, None::<&str>)?,
+                    &MenuItem::with_id(
+                        app,
+                        "check_updates",
+                        "Check for Updates...",
+                        true,
+                        None::<&str>,
+                    )?,
                     &PredefinedMenuItem::separator(app)?,
-                    &MenuItem::with_id(app, "preferences", "Preferences...", true, Some("CmdOrCtrl+,"))?,
+                    &MenuItem::with_id(
+                        app,
+                        "preferences",
+                        "Preferences...",
+                        true,
+                        Some("CmdOrCtrl+,"),
+                    )?,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::hide(app, Some("Hide Astro Editor"))?,
                     &PredefinedMenuItem::hide_others(app, Some("Hide Others"))?,
@@ -399,23 +449,6 @@ pub fn run() {
                             let _ = window.set_fullscreen(!is_fullscreen);
                         }
                     }
-                }
-                "about" => {
-                    let app_handle = app.clone();
-                    tauri::async_runtime::spawn(async move {
-                        let package_info = app_handle.package_info();
-                        let version = package_info.version.to_string();
-                        let name = &package_info.name;
-
-                        let message = format!(
-                            "{name}\nVersion {version}\n\nA native macOS markdown editor for Astro content collections.\n\nBuilt with Tauri and React.\n\nCopyright © 2025 Danny Smith. All rights reserved."
-                        );
-                        let _ = app_handle.dialog()
-                            .message(message)
-                            .title("About Astro Editor")
-                            .kind(MessageDialogKind::Info)
-                            .blocking_show();
-                    });
                 }
                 "check_updates" => {
                     log::info!("Check for Updates menu item clicked");

@@ -108,7 +108,7 @@ export const WindowsMenu: React.FC = () => {
     }
 
     await message(
-      `Astro Editor\nVersion ${version}\n\nA native markdown editor for Astro content collections.\n\nBuilt with Tauri and React.`,
+      `Astro Editor\nVersion ${version}\n\nWriter mode for your Astro content.\nastroeditor.danny.is\n\nCopyright © Danny Smith`,
       { title: 'About Astro Editor', kind: 'info' }
     )
   }

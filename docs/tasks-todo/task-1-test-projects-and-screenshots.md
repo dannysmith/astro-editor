@@ -195,7 +195,8 @@ The redesigned icon and its tooling were built and tested in `docs/tasks-todo/te
 - [x] Update the developer docs: `/icons` in `AGENTS.md` and any file trees, and anything else that describes the icons
 - [x] Regenerate the README header and OG image, and re-render the intro video
 - [x] The display icon at the top of the home page, above the eyebrow
-- [ ] Build the app and check its icon in the Dock in each appearance (Danny)
+- [x] Build the app and check its icon in the Dock in each appearance (Danny)
+- [x] About Astro Editor opens Apple's standard About panel, with the icon, instead of an alert
 
 
 ## Phase 6: `kitchen-sink`
