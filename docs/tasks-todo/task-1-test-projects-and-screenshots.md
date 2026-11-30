@@ -154,7 +154,14 @@ The project list is scripted: demo and a few empty folders, one of them missing,
 
 *Testing:* a throwaway page with `draft: true` (so it can't ship) showing every case: screenshots with and without a dark file and a caption, a small crop, a plain image, an inline image, images in lists and `<Steps>`. Check it and the home page in both themes. A few unit tests for the plugin.
 
-*Moving the images over:* take the shots into `website/src/assets`, move every page to the new pairs, delete the old files, and review the website's images with Danny (where more would help, and whether any should change). The 1.1.0 and 1.2.0 release notes reuse some current images (such as `git-tab.png`): give them their own copies, named for the release, before deleting anything. `website/public/` also holds old images no page uses (`dark-mode`, `editor-mode`, `focus-mode`, `image-field-in-sidebar`, `image-preview-hover`, `mdx-insert-panel`, `overview`): ask Danny before deleting them, as something outside the site could link to them.
+*Moving the images over:* take the shots into `website/src/assets`, move every page to the new pairs, delete the old files, and review the website's images with Danny (where more would help, and whether any should change). The 1.1.0 and 1.2.0 release notes reuse some current images (such as `git-tab.png`): give them their own copies, named for the release, before deleting anything. `main-demo-image-alternate` and `og-window` stay in `website/src/assets` though no page shows them: `compose-images.mjs` makes the header and OG image from them.
+
+*Settled after reviewing the website:*
+
+- `home-copyedit` can leave out the underlines; its crop is the panel.
+- `home-frontmatter` runs from the top of the panel to the cover's preview, so it shows text boxes, the draft switch, a date picker and the cover.
+- The home page's three cards have their own crops (`home-drafts`, `home-content-finder`, `home-command-palette`), all one size. The docs keep the whole windows.
+- The narrow editor is shown at the same scale as the full one (`Screenshot`'s `width`), so their type sizes compare.
 
 *Ideas for later, not this task:* modelling releases as their own content collection, so each could keep its assets in a subfolder and AE could be set up to edit them. There may have been a reason to stay with Starlight's defaults.
 
@@ -167,12 +174,13 @@ The project list is scripted: demo and a few empty folders, one of them missing,
 - [x] Cover above the fold
 - [x] Solid cursor, the Copyedit shots, pane labels and the crops' mat
 - [x] `main-demo-image-alternate`, the README header and the OG image
-- [ ] The test page, the plugin and the new `Screenshot`
-- [ ] Turn `Figure`'s uses into Markdown and remove it
-- [ ] Take the shots, move the website over to them, delete the old images
-- [ ] Review the website's images with Danny
+- [x] The test page, the plugin and the new `Screenshot`
+- [x] Turn `Figure`'s uses into Markdown and remove it
+- [x] Take the shots, move the website over to them, delete the old images
+- [x] Review the website's images with Danny
 - [x] The project list, and the pasta note as the introduction's VS Code shot has it
-- [ ] Danny retakes the home page's VS Code shot
+- [x] Danny retakes the home page's VS Code shot
+- [ ] Once this work is committed: move the intro video's labels (`TAGS` in `website/video/chapters/why.js`) to fit the new VS Code shot, check them with `--stills`, and re-render
 
 ## Phase 6: `kitchen-sink`
 
