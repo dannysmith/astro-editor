@@ -1,0 +1,15 @@
+{
+  "name": "version-starlight-astro-5",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.37.7",
+    "astro": "5.18.2",
+    "sharp": "0.34.5"
+  }
+}
