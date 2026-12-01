@@ -5,10 +5,12 @@ Two files here are the icon. Every other copy in the repo is generated from them
 - `icon.svg`: the icon, on the macOS icon grid (an 824px tile, centred on 1024, with a drop shadow). The comment at its top explains its parts.
 - `icon-display.png`: the icon rendered in 3D, for the website and anywhere it's shown large. It's the tile alone on transparency, 2048px. `render-display-icon.py` makes it in Blender.
 
+`icon-avatar.png` is also rendered by that script but isn't a source for anything: it's the profile picture for social media, 1024px. The tile's surface fills the square and the stars and cursor are shrunk (`AVATAR_SCALE` in the script) so they sit inside the circle most sites crop avatars to. Upload it by hand when it changes.
+
 ## Changing the icon
 
 1. Edit `icon.svg` by hand, by asking an AI, or in a vector app. Keep its ids and keep the paths written with absolute `M`, `L`, `C` and `Z` commands, because the other tools read them. To move or resize a star, change the numbers in its `translate(x y) scale(width/2 height/2)`.
-2. If the shapes or their positions changed, re-render the 3D version. It reads the tile, stars and cursor from `icon.svg`. Its materials, colours and lights are set in the script.
+2. If the shapes or their positions changed, re-render the 3D versions. It reads the tile, stars and cursor from `icon.svg`. Its materials, colours and lights are set in the script. Add `-- display` or `-- avatar` to render only one.
 
    ```sh
    /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \

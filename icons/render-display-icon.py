@@ -1,17 +1,22 @@
-"""Renders icon-display.png: the icon in 3D, with cut silver stars and a glossy cursor.
+"""Renders the icon in 3D, with cut silver stars and a glossy cursor, with Cycles on the GPU:
+
+- icon-display.png: the tile alone on transparency, 2048px.
+- icon-avatar.png: for social media avatars, 1024px. The tile's surface fills the square
+  and the stars and cursor are shrunk to fit inside the circle that sites crop it to.
 
     /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
-        --python icons/render-display-icon.py
+        --python icons/render-display-icon.py [-- display|avatar]
 
-The tile, stars and cursor are read from icon.svg (see the comment at its top), so moving
-or resizing them there carries over. The 3D shapes, materials, colours and lights are this
-script's own. Renders the tile alone on transparency, 2048px, with Cycles on the GPU.
+Name one after `--` to render only that. The tile, stars and cursor are read from icon.svg
+(see the comment at its top), so moving or resizing them there carries over. The 3D shapes,
+materials, colours and lights are this script's own.
 
 1 Blender unit = 100 tile units, seen from straight above by an orthographic camera.
 """
 
 import math
 import re
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -22,6 +27,9 @@ from mathutils.geometry import delaunay_2d_cdt
 
 HERE = Path(__file__).resolve().parent
 SIZE = 2048
+AVATAR_SIZE = 1024
+# How large the stars and cursor are in the avatar, against the tile filling the square.
+AVATAR_SCALE = 0.8
 
 
 # --- Reading icon.svg -------------------------------------------------------------
@@ -292,15 +300,11 @@ def setup():
     scene.cycles.device = "GPU"
     scene.cycles.samples = 160
     scene.cycles.use_denoising = True
-    scene.render.resolution_x = scene.render.resolution_y = SIZE
-    scene.render.film_transparent = True
-    scene.render.image_settings.color_mode = "RGBA"
     # Standard keeps the brand colours; AgX would grey them.
     scene.view_settings.view_transform = "Standard"
 
     camera = bpy.data.cameras.new("camera")
     camera.type = "ORTHO"
-    camera.ortho_scale = 10.24
     obj = bpy.data.objects.new("camera", camera)
     obj.location = (0, 0, 30)
     bpy.context.collection.objects.link(obj)
@@ -313,12 +317,26 @@ def setup():
     background.inputs["Strength"].default_value = 0.5
 
 
+def navy(bottom, top):
+    """The tile's material, shading from `bottom` to `top` (y-down units)."""
+    return ramp(material("tile", "#14244d", roughness=0.5), "#040c2b", "#243672", bottom, top)
+
+
+def render(filename, size, scale, transparent):
+    """Render the scene to `filename`, with the tile at `scale` against the frame."""
+    scene = bpy.context.scene
+    scene.render.resolution_x = scene.render.resolution_y = size
+    scene.render.film_transparent = transparent
+    scene.render.image_settings.color_mode = "RGBA" if transparent else "RGB"
+    scene.camera.data.ortho_scale = 10.24 / scale
+    scene.render.filepath = str(HERE / filename)
+    bpy.ops.render.render(write_still=True)
+
+
 if __name__ == "__main__":
     tile, stars, cursor = read_icon()
+    wanted = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else ["display", "avatar"]
     setup()
-
-    navy = ramp(material("tile", "#14244d", roughness=0.5), "#040c2b", "#243672", 1024, 0)
-    bevelled("tile", tile, navy, z0=-80, wall=56, radius=30, rise=24)
 
     silver = material("silver", "#f4f7ff", roughness=0.24, metallic=0.5, coat=0.6, emission="#dbe5ff", strength=0.18)
     for i, (centre, path) in enumerate(stars):
@@ -333,5 +351,15 @@ if __name__ == "__main__":
     area((6, -5, 4), 200, 3.0, "#7fa4ff")
     area((3, 7, 8), 120, 6.0)
 
-    bpy.context.scene.render.filepath = str(HERE / "icon-display.png")
-    bpy.ops.render.render(write_still=True)
+    if "display" in wanted:
+        slab = bevelled("tile", tile, navy(1024, 0), z0=-80, wall=56, radius=30, rise=24)
+        render("icon-display.png", SIZE, 1, transparent=True)
+        bpy.data.objects.remove(slab)
+
+    if "avatar" in wanted:
+        # A flat square at the height of the tile's top, filling the frame.
+        half = 512 / AVATAR_SCALE
+        lo, hi = 512 - half - 10, 512 + half + 10
+        corners = [world(x, y) for x, y in ((lo, lo), (lo, hi), (hi, hi), (hi, lo))]
+        finish_mesh("tile", corners, [(0, 1, 2, 3)], navy(512 + half, 512 - half))
+        render("icon-avatar.png", AVATAR_SIZE, AVATAR_SCALE, transparent=False)
