@@ -256,14 +256,24 @@ Fresh from the official Starlight template (or `test/starlight-minimal`, upgrade
 - [x] Review it with Danny
 - [x] Sort by Starlight's `sidebar.order` as well as `order`, with ties broken by file name, and make it the default sort for collections that have `sidebar.order` (Starlight's docs), so AE's list matches the site's sidebar. An app change, so its own commit
 
-## Phase 8: `version-*`
+## Phase 8: `version-*` ✅
 
 The same small site in each: one collection with a representative schema (strings, a date, an image, a reference, a nested object, nullable fields), a `file()` collection and an MDX file with one component, close enough to compare what AE reads and the generated `.astro/` files across versions. No Astro 4: AE only claims Astro 5+.
 
-- [ ] `version-astro-7` on the current Astro. It tracks the current major: when Astro 8 comes out, freeze a copy as `version-astro-7` and the tracking one becomes `version-astro-8`
-- [ ] Copy it to `version-astro-5` and `version-astro-6` and downgrade each with exact versions and a committed lockfile. READMEs say they're never upgraded
-- [ ] `version-starlight-astro-5`: a basic Starlight site on the last Starlight release for Astro 5, frozen
-- [ ] Favicons: the version number (a star and the number for the Starlight one)
+*Settled after experimenting:*
+
+- **Written by hand, not generated from templates.** Astro's `blog` template is nearly the same in 5, 6 and 7 (one thin schema, five posts) and `minimal` has no content, so they'd test little. The site is our own, with its posts based on the blog template's. The same `content.config.ts` and content install, sync and build unchanged on 5.18.2, 6.4.8 and 7.4.14, so the copies differ only in `package.json` and the lockfile, and diffing their `.astro/` folders shows what changed between majors.
+- **What differs:** Astro 5 writes its JSON schemas as draft-07 with everything under `definitions` (Zod 3); 6 and 7 write identical flat 2020-12 schemas (Zod 4). AE reads both the same. The data store is in `node_modules/.astro/` in all three.
+- **The older collection format** (`src/content/config.ts`, `type: 'content'` and `type: 'data'`, no loaders) still builds on Astro 5 and AE reads it, so it gets its own frozen project, `version-astro-5-legacy`, with the same posts.
+- **Starlight on Astro 5:** the last Starlight for it is 0.37.7, whose template has the same files as today's. AE's Starlight component and icon list comes from whichever Starlight it was last generated from, so this project may show props or icons an older Starlight doesn't have. That's a known limitation, not something to fix.
+
+*What they show in AE:* all five open, read their schemas and offer their components the same way. One problem: the blog template's dates, written as `'Jul 08 2022'` (which `z.coerce.date()` accepts), show as "Not a date" in the date field, though the file list reads and sorts them correctly.
+
+- [x] `version-astro-7` on the current Astro. It tracks the current major: when Astro 8 comes out, freeze a copy as `version-astro-7` and the tracking one becomes `version-astro-8`
+- [x] Copy it to `version-astro-5` and `version-astro-6` and downgrade each with exact versions and a committed lockfile. READMEs say they're never upgraded
+- [x] `version-astro-5-legacy`: the same site in the older collection format, frozen on Astro 5
+- [x] `version-starlight-astro-5`: Starlight's 0.37.7 template, frozen, plus an MDX page using its components and an icon, and a `sidebar.order`
+- [x] Favicons: the version number (a star and the number for the Starlight one)
 
 ## Phase 9: Wrapping up
 

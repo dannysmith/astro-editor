@@ -15,4 +15,5 @@ No automated test reads anything here, so these can change whenever it's useful.
 | `unusual-structure`         | Collections AE has to find from the content config, and settings to try              |
 | `version-astro-5`, `version-astro-6` | Older Astro majors, frozen: never upgrade them                                |
 | `version-astro-7`           | The same site on the current Astro major                                               |
+| `version-astro-5-legacy`    | The same site in the collection format before Astro 5's content layer, frozen         |
 | `version-starlight-astro-5` | An older Starlight, frozen                                                             |
