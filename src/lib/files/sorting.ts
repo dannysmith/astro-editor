@@ -135,6 +135,31 @@ export function sortFilesByPublishedDate(
 }
 
 /**
+ * The fields the Order sort uses: `order`, or Starlight's `sidebar.order`, which
+ * orders the pages in its docs' sidebar
+ */
+const ORDER_FIELDS = ['order', 'sidebar.order']
+
+/** A file's position from its `order`, or its `sidebar.order` */
+function getOrder(frontmatter: Record<string, unknown> | null): number | null {
+  if (typeof frontmatter?.order === 'number') return frontmatter.order
+  const sidebar = frontmatter?.sidebar
+  if (
+    sidebar &&
+    typeof sidebar === 'object' &&
+    'order' in sidebar &&
+    typeof sidebar.order === 'number'
+  ) {
+    return sidebar.order
+  }
+  return null
+}
+
+/** By file name, with numbers in them compared as numbers, so `2-…` comes before `10-…` */
+const byFileName = (a: FileEntry, b: FileEntry) =>
+  a.name.localeCompare(b.name, undefined, { numeric: true })
+
+/**
  * Convert camelCase or simple strings to Title Case with spaces
  * Examples: "publishedDate" → "Published Date", "title" → "Title"
  */
@@ -170,18 +195,18 @@ export function getSortOptionsForCollection(
       }
     }
 
-    // Add order field if present and numeric
-    const orderField = schema.fields.find(f => f.name === 'order')
-    if (
-      orderField &&
-      (orderField.type === FieldType.Number ||
-        orderField.type === FieldType.Integer)
-    ) {
+    // An Order sort, if the schema has a numeric order field
+    const orderField = schema.fields.find(
+      f =>
+        ORDER_FIELDS.includes(f.name) &&
+        (f.type === FieldType.Number || f.type === FieldType.Integer)
+    )
+    if (orderField) {
       options.push({
         id: 'order',
         label: 'Order',
         type: 'numeric',
-        field: 'order',
+        field: orderField.name,
       })
     }
   }
@@ -240,8 +265,11 @@ export function sortFiles(
         valueB = b.last_modified
         break
       case 'order':
-        valueA = a.frontmatter?.order
-        valueB = b.frontmatter?.order
+        valueA = getOrder(a.frontmatter)
+        valueB = getOrder(b.frontmatter)
+        // Ties and files without one go by file name, as Starlight's sidebar
+        // does, so numbered file names come out in order too
+        if (valueA === valueB) return byFileName(a, b)
         break
       default:
         // Date field from frontmatter (mode = "date-{field}")

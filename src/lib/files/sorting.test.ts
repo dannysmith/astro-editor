@@ -1,10 +1,12 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import {
   getPublishedDate,
+  getSortOptionsForCollection,
   sortFiles,
   sortFilesByPublishedDate,
 } from './sorting'
 import { formatIsoDate } from '../dates'
+import { FieldType, type CompleteSchema } from '../schema'
 import type { FileEntry } from '@/types'
 
 const mockMappings = {
@@ -301,5 +303,52 @@ describe('sortFiles', () => {
       'b',
     ])
     expect(ids(sortFiles(files, config, mockMappings))).toEqual(['b', 'a'])
+  })
+})
+
+describe('the Order sort', () => {
+  const schemaWith = (
+    name: string,
+    type = FieldType.Number
+  ): CompleteSchema => ({
+    collectionName: 'docs',
+    fields: [{ name, label: name, type, required: false }],
+  })
+  const orderOption = (schema: CompleteSchema) =>
+    getSortOptionsForCollection(schema).find(o => o.id === 'order')
+
+  it('is offered for a numeric order, or Starlight’s sidebar.order', () => {
+    expect(orderOption(schemaWith('order'))?.field).toBe('order')
+    expect(
+      orderOption(schemaWith('sidebar.order', FieldType.Integer))?.field
+    ).toBe('sidebar.order')
+    expect(orderOption(schemaWith('order', FieldType.String))).toBeUndefined()
+    expect(orderOption(schemaWith('position'))).toBeUndefined()
+  })
+
+  it('sorts by either field, then by file name, with numbers in names compared as numbers', () => {
+    const file = (
+      name: string,
+      frontmatter: NonNullable<FileEntry['frontmatter']>
+    ) => createMockFile({ id: name, name, frontmatter })
+    const files = [
+      file('10-later.md', {}),
+      file('b.md', { sidebar: { order: 2 } }),
+      file('2-earlier.md', {}),
+      file('z.md', { order: 1 }),
+      file('a.md', { sidebar: { order: 2 } }),
+    ]
+    const sorted = sortFiles(
+      files,
+      { mode: 'order', direction: 'asc' },
+      mockMappings
+    )
+    expect(sorted.map(f => f.id)).toEqual([
+      'z.md',
+      'a.md',
+      'b.md',
+      '2-earlier.md',
+      '10-later.md',
+    ])
   })
 })

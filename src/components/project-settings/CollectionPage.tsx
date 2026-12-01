@@ -164,10 +164,17 @@ export function CollectionPage({
   )
 
   const sortChoices = defaultSortChoices(getSortOptionsForCollection(schema))
-  const defaultSort = resolved.defaultSort.value
-  const sortValue = defaultSort
-    ? `${defaultSort.mode}:${defaultSort.direction}`
+  const sortValue = stored.defaultSort
+    ? `${stored.defaultSort.mode}:${stored.defaultSort.direction}`
     : AUTOMATIC
+  // Without one set, Starlight's docs sort by `sidebar.order`, detected in the schema
+  const detected =
+    resolved.defaultSort.source === 'schema' ? resolved.defaultSort.value : null
+  const detectedSort = detected
+    ? sortChoices.find(
+        c => c.value === `${detected.mode}:${detected.direction}`
+      )?.label
+    : undefined
 
   const globalFileType = globalSettings?.general.defaultFileType ?? 'md'
   const projectAbsolute = scan.projectSettings.useAbsoluteAssetPaths.value
@@ -261,7 +268,7 @@ export function CollectionPage({
           help="The file list's order, until you change it there."
           source={resolved.defaultSort.source}
           onReset={reset('defaultSort')}
-          resetTo="newest first"
+          resetTo={detectedSort ?? 'newest first'}
         >
           {({ labelId }) => (
             <SettingSelect
@@ -275,7 +282,11 @@ export function CollectionPage({
               choices={[
                 {
                   value: AUTOMATIC,
-                  label: <FoundValue source="Default" value="newest first" />,
+                  label: detectedSort ? (
+                    <FoundValue source="Detected" value={detectedSort} />
+                  ) : (
+                    <FoundValue source="Default" value="newest first" />
+                  ),
                 },
                 ...sortChoices,
               ]}

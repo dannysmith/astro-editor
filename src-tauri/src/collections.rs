@@ -12,8 +12,8 @@ use crate::models::collection::{
     ResolvedProjectSettings, SchemaStatus, SettingSource,
 };
 use crate::models::preferences::{
-    CollectionSettings, FileType, GlobalSettings, ProjectSettings, ProjectSettingsData,
-    SkippedFiles,
+    CollectionSettings, DefaultSort, FileType, GlobalSettings, ProjectSettings,
+    ProjectSettingsData, SkippedFiles, SortDirection,
 };
 use crate::schema_merger::{self, SchemaDefinition};
 use crate::utils::normalize_path_for_serialization;
@@ -401,6 +401,14 @@ fn resolve_project_settings(set: &ProjectSettings) -> ResolvedProjectSettings {
     }
 }
 
+/// Whether a schema has Starlight's numeric `sidebar.order`, as its docs collection does
+fn has_sidebar_order(schema: &SchemaDefinition) -> bool {
+    schema
+        .fields
+        .iter()
+        .any(|f| f.name == "sidebar.order" && matches!(f.field_type.as_str(), "number" | "integer"))
+}
+
 fn set_or<T>(set: Option<T>, convention: T) -> Resolved<T> {
     match set {
         Some(value) => Resolved::new(value, SettingSource::Set),
@@ -472,7 +480,19 @@ fn resolve_collection_settings(
         description_field: single(detect(&set.description_field, &["description"], "string")),
         published_date_field: detect(&set.published_date_field, &PUBLISHED_DATE_FIELDS, "date"),
         draft_field: single(detect(&set.draft_field, &["draft"], "boolean")),
-        default_sort: set_or(set.default_sort.clone().map(Some), None),
+        default_sort: match &set.default_sort {
+            Some(sort) => Resolved::new(Some(sort.clone()), SettingSource::Set),
+            // Starlight's docs are ordered by `sidebar.order`, so list them as
+            // the site's sidebar does
+            None if schema.is_some_and(has_sidebar_order) => Resolved::new(
+                Some(DefaultSort {
+                    mode: "order".to_string(),
+                    direction: SortDirection::Asc,
+                }),
+                SettingSource::Schema,
+            ),
+            None => Resolved::new(None, SettingSource::Convention),
+        },
         new_file_type,
         file_name_pattern: set_or(set.file_name_pattern.clone(), FILE_NAME_PATTERN.to_string()),
         url_pattern: set_or(set.url_pattern.clone().map(Some), None),
@@ -516,7 +536,6 @@ fn relative_to(path: &Path, project: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::preferences::DefaultSort;
 
     struct Site(tempfile::TempDir);
 
@@ -927,6 +946,63 @@ mod tests {
             notes.settings.published_date_field.value,
             PUBLISHED_DATE_FIELDS
         );
+    }
+
+    #[test]
+    fn sorts_starlight_docs_by_sidebar_order() {
+        // Starlight's docs schema, cut down to the fields that matter
+        const DOCS_SCHEMA: &str = r#"{
+            "type": "object",
+            "properties": {
+                "title": { "type": "string" },
+                "sidebar": {
+                    "type": "object",
+                    "properties": { "order": { "type": "number" } }
+                }
+            },
+            "required": ["title"]
+        }"#;
+        let site = Site::new(
+            r#"export const collections = {
+                docs: defineCollection({ loader: glob({ pattern: '**/*.md', base: 'src/docs' }) }),
+                blog: defineCollection({ loader: glob({ pattern: '**/*.md', base: 'src/blog' }) }),
+            };"#,
+        )
+        .dir("src/docs")
+        .dir("src/blog")
+        .file(".astro/collections/docs.schema.json", DOCS_SCHEMA)
+        .file(".astro/collections/blog.schema.json", BLOG_SCHEMA);
+        let by_title = DefaultSort {
+            mode: "title".to_string(),
+            direction: SortDirection::Asc,
+        };
+
+        let scan = site.scan();
+        let docs = &named(&scan, "docs").settings.default_sort;
+        assert_eq!(
+            docs.value,
+            Some(DefaultSort {
+                mode: "order".to_string(),
+                direction: SortDirection::Asc,
+            })
+        );
+        assert_eq!(docs.source, SettingSource::Schema);
+        let blog = &named(&scan, "blog").settings.default_sort;
+        assert_eq!(blog.value, None);
+        assert_eq!(blog.source, SettingSource::Convention);
+
+        // A sort set on the collection still wins
+        let settings = with_collection(
+            "docs",
+            CollectionSettings {
+                default_sort: Some(by_title.clone()),
+                ..Default::default()
+            },
+        );
+        let scan = site.scan_with(&settings);
+        let docs = &named(&scan, "docs").settings.default_sort;
+        assert_eq!(docs.value, Some(by_title));
+        assert_eq!(docs.source, SettingSource::Set);
     }
 
     #[test]
