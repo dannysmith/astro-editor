@@ -199,28 +199,42 @@ The redesigned icon and its tooling were built and tested in `docs/tasks-todo/te
 - [x] About Astro Editor opens Apple's standard About panel, with the icon, instead of an alert
 
 
-## Phase 6: `kitchen-sink`
+## Phase 6: `kitchen-sink` ✅
 
-For agents. Lorem ipsum is fine except where screenshots need realistic content; in practice a mix of filler and written text. An `AGENTS.md` at the root, and files named for what they test, each opening with a short note on what it's for. Start from `dummy` with most of its CSS and layout removed: it must still run under `astro dev` and render at least a home page without errors (warnings are fine, e.g. from the schemaless collection), but nobody needs to browse it. Today's `test/dummy-astro-project` test files (`schema-testing-article`, `nullable-schema-test`, `zod4-shapes-test`, `frontmatter-preservation-test` and so on) and its components come here.
+For agents driving the dev app: a place to land quickly with a decent starting point for whatever they're working on, which they then add to and edit in the temp copy. It doesn't need to cover every case, and an agent can see several cases at once, so a few rich files beat one file per case. It replaces `test/dummy-astro-project`: its test files and components are reworked into the collections below.
 
-We probably want to use our new `dummy` and/or `demo` Project as a starting point here, but we may significantly rework them. 
+**Built from a bare Astro site,** not by stripping `dummy`. It runs under `astro dev` and builds (warnings are fine, such as from the schemaless collection), with a page per entry, so a wrong import the component builder added fails `astro build`, and a bare index page. No real styling.
 
-A starting point, to design in detail with Danny:
+**Collections:**
 
-- `fields`: one field of every type and control: strings with min/max, enums, numbers with bounds, booleans, dates, `image()`, arrays of strings, numbers and images, references (single and array), defaults, `.describe()` text, nullable and nullish shapes, Zod 4 shapes (literal unions, tuples, discriminated unions, records)
-- `nested`: nested objects several levels deep, objects containing images and arrays
-- `markdown`: all Markdown syntax; a code-heavy file; deep headings for focus mode and heading navigation; a long file for scrolling; a file of links; an MDX file using every component
-- `copyedit`: well-written text full of spelling, grammar and style mistakes
-- `frontmatter`: comments, odd quoting, unknown keys, empty frontmatter, none at all, a BOM, CRLF
-- collections that sort differently: dated, undated, timestamp file names, dates in file names only
-- a schemaless collection, a `file()` collection and a simple custom loader
-- MDX components covering each prop kind and framework pattern (today's dummy set)
-- a page for every entry, so a missing or wrong import that the component builder added fails `astro build`. Today `test/dummy-astro-project` does this (and `src/pages/components.astro` renders its Astro components), and `mdx-components.md` sends people there to check added imports by hand
+| Collection | Kind | Holds |
+| --- | --- | --- |
+| `articles` | Realistic-ish blog posts, mostly MDX, dated file names | Proper prose and headings (focus, typewriter and heading navigation); a long piece for scrolling; a Copyedit draft full of spelling, grammar and style mistakes; a code-heavy post; all Markdown syntax; links and images of every kind; one MDX post using every component; a `_`-prefixed file Astro skips. A typical blog schema: lengths, a nested `cover` image, tags, an `author` reference and `relatedArticles` |
+| `notes` | Short realistic notes, in subfolders | Sorting cases mixed in: same-day dates, undated, timestamp file names, dates in the file name only. Emoji, `sourceURL`, a rating |
+| `allFieldTypes` (`all-field-types/`) | Test entries | One schema with every type and control: strings with bounds, enums, numbers with bounds, booleans, dates, `image()`, arrays of strings, numbers and images, references (single and array), defaults, `.describe()`, nullable and nullish, Zod 4 shapes (literal unions, tuples, discriminated unions, records), and objects nested several levels with images and arrays inside. A handful of files show its states: everything filled, only what's required, required fields missing, values of the wrong type, nulls |
+| `yamlQuirks` (`yaml-quirks/`) | Test entries, simple schema | Comments, odd quoting, unknown keys, block strings, dates with times, empty frontmatter, none at all, a BOM, CRLF, and frontmatter AE can't read |
+| `projects` (`src/content/work/`) | Realistic-ish, in a folder not named after it | No date, so it sorts by title, and an `order` field for the Order sort |
+| `logbook` | A few hundred short dated entries, generated once and committed | Scrolling and filtering a big list |
+| `schemaless` | No schema | AE finding fields from the files themselves |
+| `authors` (`file()`) and `links` (custom loader) | Data | A JSON collection for references, and one AE lists under Other Collections |
 
-- [ ] Design the collections with Danny
-- [ ] Build it, with its README, `AGENTS.md` and favicon (a tap)
-- [ ] `.git-history.sh`: the two hooks and someone's unrelated staged and unstaged work (a staged `astro.config.mjs` edit and an unstaged `README.md` edit)
-- [ ] Mention it in the `app-control` skill, and point `mdx-components.md`'s section on checking added imports at it instead of `temp-dummy-astro-project`
+**Components:** about a dozen, a starting point in each framework rather than every case. Astro (most of `dummy`'s set: literal unions and a slot, an image, entries from a collection and from a JSON file, numbers, arrays, JSDoc, a date), two React (one with an `interface`, one with a `type` and defaults), two Svelte, two Vue (runtime and type-based `defineProps`), a barrel `index.ts` that some files import from as `@/components/mdx`, and a component outside `mdx/` that shouldn't be offered.
+
+**Text:** every file has some body text, unless it's testing an empty body, so a screenshot shows something. A file's first paragraph says what it's good for testing, or a blockquote at the top where the opening has to be something specific; not every file needs one. Proper prose and structure wherever an agent will look at writing features (focus and typewriter modes, Copyedit, scrolling); filler is fine elsewhere. The realistic parts have their own subject, a community bike workshop's site (repair guides, workshop news, volunteers), so they're never mistaken for `dummy` or `demo`.
+
+**`AGENTS.md` stays short,** so it doesn't go stale: the collections and what kinds of things each has, one or two examples of where to look, how to reset, and the settings to use. Not a map of every file.
+
+- [x] Design the collections with Danny
+*Settled while building:*
+
+- Files that would fail Astro's validation on purpose (required fields missing, wrong types, unreadable YAML, a duplicate key, TOML) start with `_`, so Astro skips them and the site builds; AE shows them with Show files Astro skips on.
+- The images are drawn for testing, each labelled with its own name, size and format, in every format Astro reads (PNG, JPG, GIF, AVIF, SVG) and several shapes, including a tiny one and a huge one. The long piece for scrolling is the opening of H. G. Wells's *The Wheels of Chance* (public domain, from Standard Ebooks).
+- A scratchpad article and a playground note sit at the top of their lists for typing tests, as in `dummy`.
+- A `.gitattributes` keeps the CRLF test file's line endings, which `core.autocrlf` would otherwise convert.
+
+- [x] Build it, with its README, `AGENTS.md` and favicon (a tap)
+- [x] `.git-history.sh`: the two hooks and someone's unrelated staged and unstaged work (a staged `astro.config.mjs` edit and an unstaged `README.md` edit)
+- [x] Mention it in the `app-control` skill, and point `mdx-components.md`'s section on checking added imports at it instead of `temp-dummy-astro-project`
 
 ## Phase 7: `starlight`
 
