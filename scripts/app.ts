@@ -3,12 +3,12 @@
 // (src/lib/agent-bridge). Needs `bun run tauri:dev` to be running.
 //
 //   bun run app shot sidebar                  # light + dark PNGs in docs/tasks-todo/temporary
-//   bun run app open-project                  # open the test vault (temp-dummy-astro-project)
+//   bun run app open-project                  # open temp-test-projects/kitchen-sink
 //   bun run app open articles/first-post.md   # open a file in the current project
 //   bun run app tree                          # outline of the visible UI, with refs to click
 //
 // Run `bun run app help` for every command.
-import { cp, mkdir, rm, stat } from 'node:fs/promises'
+import { mkdir, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Scene } from '../src/lib/agent-bridge/api'
@@ -37,7 +37,7 @@ import {
 } from './app-shots'
 import { devIdentity } from './dev-slot'
 import { parseDuration, parseLevel, readCrashes, readLogs } from './app-logs'
-import { HISTORY_DATE } from './test-projects'
+import { HISTORY_DATE, resetCopy } from './test-projects'
 
 const USAGE = `Usage: bun run app <command> [args] [flags]
 
@@ -58,9 +58,9 @@ Looking
                           --restore (undo --setup)
 
 Doing
-  open-project [path]     Open a project folder. Defaults to the test vault, which is
-                          copied from test/dummy-astro-project if it's missing
-  reset                   Recreate the test vault from test/dummy-astro-project
+  open-project [path]     Open a project folder. Defaults to temp-test-projects/kitchen-sink,
+                          copied from test-projects/ if it's missing
+  reset                   Recreate temp-test-projects/kitchen-sink from test-projects/
   open <file>             Open a file: absolute, or relative to the project or its
                           src/content (the extension is optional)
   run <command-id>        Run a command palette command. --list shows the ids
@@ -105,8 +105,9 @@ type WindowInfo = {
 type AppState = { project: string | null; file: { path: string } | null }
 
 const root = path.join(import.meta.dir, '..')
-const VAULT = path.join(root, 'temp-dummy-astro-project')
-const VAULT_SOURCE = path.join(root, 'test/dummy-astro-project')
+// The project `open-project` and `reset` default to
+const DEFAULT_PROJECT = 'kitchen-sink'
+const DEFAULT_COPY = path.join(root, 'temp-test-projects', DEFAULT_PROJECT)
 const SHOT_DIR = 'docs/tasks-todo/temporary'
 // Long enough for openProject, which waits for collections to load
 const API_TIMEOUT_MS = 30_000
@@ -271,16 +272,6 @@ function stamp() {
     .toISOString()
     .slice(0, 19)
     .replace(/[:T-]/g, m => (m === 'T' ? '-' : ''))
-}
-
-async function copyVault() {
-  await rm(VAULT, { recursive: true, force: true })
-  // The editor only reads src/ and the committed .astro/ schemas
-  await cp(VAULT_SOURCE, VAULT, {
-    recursive: true,
-    filter: source =>
-      !/\/(node_modules|dist)(\/|$)/.test(source.slice(VAULT_SOURCE.length)),
-  })
 }
 
 /**
@@ -758,17 +749,19 @@ const commands: Record<string, () => Promise<void>> = {
   },
 
   async 'open-project'() {
-    const project = params[0] ? path.resolve(params[0]) : VAULT
-    if (project === VAULT && !(await exists(VAULT))) await copyVault()
+    const project = params[0] ? path.resolve(params[0]) : DEFAULT_COPY
+    if (project === DEFAULT_COPY && !(await exists(DEFAULT_COPY))) {
+      await resetCopy(DEFAULT_PROJECT)
+    }
     const state = await callApi<AppState>('openProject', project)
     print(`opened ${state.project}`)
   },
 
   async reset() {
-    await copyVault()
+    await resetCopy(DEFAULT_PROJECT)
     const state = await callApi<AppState>('state')
-    if (state.project === VAULT) await callApi('refreshProject')
-    print(`recreated ${path.relative(root, VAULT)}`)
+    if (state.project === DEFAULT_COPY) await callApi('refreshProject')
+    print(`recreated ${path.relative(root, DEFAULT_COPY)}`)
   },
 
   async open() {

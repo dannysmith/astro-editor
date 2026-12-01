@@ -71,10 +71,8 @@ export default defineConfig(async () => ({
       // 3. tell vite to ignore watching `src-tauri`, the website and test data
       ignored: [
         '**/src-tauri/**',
-        '**/test/**',
         '**/test-data/**',
         '**/test-projects/**',
-        '**/temp-dummy-astro-project/**',
         '**/temp-test-projects/**',
         '**/website/**',
       ],

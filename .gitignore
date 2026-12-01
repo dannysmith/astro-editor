@@ -31,12 +31,8 @@ dist-ssr
 # Serenabot
 .serena/
 
-# Test data (temporary project for manual testing)
-temp-dummy-astro-project/
+# Copies of the test projects, to open in the dev app and change freely
 temp-test-projects/
-
-# Test fixtures are installed on demand; don't commit their lockfiles
-test/*/bun.lock
 
 # Code quality reports
 jscpd-report/

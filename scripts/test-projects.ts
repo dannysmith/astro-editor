@@ -9,8 +9,9 @@
 //
 // Copies in temp-test-projects/ (gitignored) are the everyday ones. External
 // copies go in temp-external-test-projects-for-astro-editor/ next to this
-// checkout (worktrees sit next to it too, so they share it), outside it, so the Git tab sees their own repo (or, with --no-git, none) rather
-// than astro-editor's. Each is a git repo with a bare remote in `remotes/`, and
+// checkout, outside it, so the Git tab sees their own repo (or, with
+// --no-git, none) rather than astro-editor's. Worktrees sit next to the
+// checkout too, so they share it. Each is a git repo with a bare remote in `remotes/`, and
 // history from the project's .git-history.sh (see scripts/git-history.sh).
 //
 // Every copy leaves out node_modules and .git-history.sh, then gets
@@ -87,6 +88,11 @@ async function copyProject(name: string, to: string) {
   run(['bun', 'run', 'astro', 'sync'], to)
 }
 
+/** Replaces the project's copy in temp-test-projects/ */
+export async function resetCopy(name: string) {
+  await copyProject(name, path.join(COPIES_DIR, name))
+}
+
 /** Copies each project that has no copy yet, leaving existing copies as they are */
 export async function copyMissing() {
   for (const name of await projectNames()) {
@@ -143,9 +149,7 @@ if (import.meta.main) {
   }
 
   if (command === 'reset') {
-    for (const name of names.length > 0 ? names : all) {
-      await copyProject(name, path.join(COPIES_DIR, name))
-    }
+    for (const name of names.length > 0 ? names : all) await resetCopy(name)
   } else if (command === 'missing') {
     await copyMissing()
   } else if (command === 'external' && names.length === 1) {

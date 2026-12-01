@@ -12,8 +12,6 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, 'website/**'],
     coverage: {
       exclude: [
-        'test/dummy-astro-project/**',
-        'temp-dummy-astro-project/**',
         'test-data/**',
         'test-projects/**',
         'temp-test-projects/**',

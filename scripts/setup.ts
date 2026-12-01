@@ -1,9 +1,9 @@
 // `bun run setup`: gets this checkout ready to work in. Safe to rerun.
 //
 // Everywhere: installs dependencies (the website's too, then syncs its content
-// types), creates docs/tasks-todo/temporary and the test vault if they're
-// missing, and copies any test project without a copy into temp-test-projects/
-// (scripts/test-projects.ts), never replacing one.
+// types), creates docs/tasks-todo/temporary if it's missing, and copies any
+// test project without a copy into temp-test-projects/ (scripts/test-projects.ts),
+// never replacing one.
 // In a git worktree it also:
 //   - claims a dev slot (scripts/dev-slot.ts) and empties that slot's app data,
 //     so the dev app doesn't start with the last user's preferences or recovery files
@@ -120,9 +120,6 @@ const website = path.join(root, 'website')
 run(['bun', 'install'], website)
 run(['bun', 'run', 'astro', 'sync'], website)
 await mkdir(path.join(root, 'docs/tasks-todo/temporary'), { recursive: true })
-if (!(await exists(path.join(root, 'temp-dummy-astro-project')))) {
-  run(['bun', 'run', 'reset:testdata'], root)
-}
 await copyMissing()
 
 if (!current.isMain) {
