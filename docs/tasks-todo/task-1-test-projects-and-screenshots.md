@@ -104,7 +104,7 @@ Retake the website's screenshots from `demo`, in light and dark, and make it eas
 
 - `main-demo-image-vscode` (home page): Danny retakes it by hand, of the showcase article. Whether VS Code's Update button shows doesn't matter.
 - `ae-intro-vscode-screenshot` (introduction page): stays as it is. It shows deliberate clutter (an Update button, an uncommitted `sourceURL`), so `demo`'s `notes/one-pot-pasta-recipe.mdx` is kept exactly as it shows it, beside `ai-intro-screenshot` of the same file.
-- `mdx-builder-starlight` and a new shot of an icon dropdown: scripted once phase 7's `starlight` project exists. Until then the current image stays.
+- `mdx-builder-starlight` and `mdx-builder-starlight-icons`: scripted, taken from phase 7's `starlight` project.
 
 The project list is scripted: demo and a few empty folders, one of them missing, in a smaller window like the command palette's. The script swaps them into the dev app's project registry and puts the real one back.
 
@@ -238,16 +238,23 @@ For agents driving the dev app: a place to land quickly with a decent starting p
 
 ## Phase 7: `starlight`
 
-Fresh from the official Starlight template, then:
+Fresh from the official Starlight template (or `test/starlight-minimal`, upgraded, if the template can't be fetched), as the docs for a small made-up open-source tool, so it's never mistaken for the other projects. Then:
 
-- `docs` laid out the way Starlight sites do: sections in folders, `sidebar.order` and numbered file names, a page with `hero`, a page with a long heading structure. Starlight's own components (Tabs, Cards, Asides, Steps) used properly in the site; AE already offers them, so they need no MDX component files. One or two of our own MDX components alongside, to show them working together
-- a second collection, such as a `blog`, so it isn't only docs, and perhaps a JSON collection used as a reference (look at what real Starlight sites do, e.g. authors)
-- perhaps an extended docs schema (`docsSchema({ extend })`)
-- a star favicon in the shared style
+- `docs` laid out the way Starlight sites do: sections in folders, `sidebar.order` and numbered file names, a splash page with `hero`, a page with a long heading structure. Starlight's own components (Tabs, Cards, Asides, Steps, Badge, FileTree, LinkCard, Icon) used properly; AE already offers them, so they need no MDX component files. One or two of our own MDX components alongside, to show them working together
+- an extended docs schema (`docsSchema({ extend })`) with a couple of extra fields
+- a second language: Starlight's i18n with a root locale and a `fr/` folder, with some pages translated and some not. AE has nothing written for locale folders yet, so this may turn up problems
+- an ordinary `blog` collection (not the `starlight-blog` plugin, which keeps posts in the docs collection) with its own schema and pages, and an `authors` JSON collection it references, so AE meets Starlight's collections beside an ordinary one
+- a star favicon in the shared style, a short README with the settings to use, no git history
 
-- [ ] Agree the content with Danny
-- [ ] Build it
-- [ ] Add the two Starlight shots to the shot script (deferred from phase 5), and move the website to them: the component list (open an MDX file, open the builder, which lists Starlight's own) and the icon dropdown (`Aside` or `Card`, its `icon` open), each in a smaller window. The script takes everything from `demo` today, so it needs a way to open a second project; no git history needed. `test/starlight-minimal` would serve as it is, if the shots are wanted before the rebuild
+*Settled while building:* it's the docs for Tideline, a made-up command-line tool for tide times. Starlight's `i18n` collection holds two French UI strings, as real translated sites do. Shots can name a project other than `demo` (`ShotProject` in `scripts/app-shots.ts`).
+
+*What it shows in AE:* the docs and blog collections, Starlight's full schema with the extended fields, and its components in the builder all work. The `fr/` folder is an ordinary subfolder: AE has no idea of locales. Undated docs sort by title, not by Starlight's `sidebar.order` or numbered file names, so AE's order isn't the site's. An absent `banner` object shows its required field as missing (issue #419).
+
+- [x] Agree the content with Danny
+- [x] Build it
+- [x] Add the two Starlight shots to the shot script (deferred from phase 5), and move the website to them: the component list and the `Card` form with its `icon` field open, each in a smaller window
+- [x] Review it with Danny
+- [ ] Sort by Starlight's `sidebar.order` as well as `order`, with ties broken by file name, and make it the default sort for collections that have `sidebar.order` (Starlight's docs), so AE's list matches the site's sidebar. An app change, so its own commit
 
 ## Phase 8: `version-*`
 
