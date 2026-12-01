@@ -1,0 +1,18 @@
+// The components posts use, so an MDX file can import several in one line:
+// import { Callout, Figure } from '@/components/mdx'
+
+export { default as AuthorCard } from './AuthorCard.astro'
+export { default as Callout } from './Callout.astro'
+export { default as Center } from './Center.astro'
+export { default as ColorPalette } from './ColorPalette.astro'
+export { default as Figure } from './Figure.astro'
+export { default as GearRatio } from './GearRatio.vue'
+export { default as PartsList } from './PartsList.tsx'
+export { default as Poll } from './Poll.svelte'
+export { default as ProgressBar } from './ProgressBar.astro'
+export { default as RelatedPost } from './RelatedPost.astro'
+export { default as Spoiler } from './Spoiler.vue'
+export { default as TorqueSpec } from './TorqueSpec.svelte'
+export { default as UpdateNote } from './UpdateNote.tsx'
+export { default as WorkshopSession } from './WorkshopSession.astro'
+export { default as YouTube } from './YouTube.astro'

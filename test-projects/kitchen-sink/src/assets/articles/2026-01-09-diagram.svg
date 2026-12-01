@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#3d4a8a"/>
+  <rect x="10" y="10" width="780" height="480" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5"/>
+    <g fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="312.5" cy="212.5" r="52.5"/>
+      <circle cx="487.5" cy="212.5" r="52.5"/>
+      <path d="M312.5 212.5 L375 143.75 L456.25 143.75 L487.5 212.5 M312.5 212.5 L400 212.5 L456.25 143.75 M375 143.75 L400 212.5 M362.5 125 L387.5 125 M456.25 143.75 L450 118.75 L472.5 115"/>
+    </g>
+    <text x="400" y="330" text-anchor="middle" font-family="Helvetica" font-weight="700" font-size="35" fill="#fff">2026-01-09-diagram.svg</text>
+    <text x="400" y="366.8" text-anchor="middle" font-family="Helvetica" font-size="23" fill="#fff" fill-opacity=".8">800 × 500 · SVG</text>
+</svg>

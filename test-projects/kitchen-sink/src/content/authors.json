@@ -1,0 +1,19 @@
+[
+  {
+    "id": "priya-shah",
+    "name": "Priya Shah",
+    "role": "Workshop coordinator",
+    "bio": "Runs the Saturday sessions and keeps the spares shelf in order."
+  },
+  {
+    "id": "tom-okafor",
+    "name": "Tom Okafor",
+    "role": "Volunteer mechanic",
+    "bio": "Has trued more wheels than anyone can count."
+  },
+  {
+    "id": "jess-mcleod",
+    "name": "Jess McLeod",
+    "role": "Volunteer"
+  }
+]

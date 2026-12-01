@@ -1,0 +1,23 @@
+---
+import { getCollection, render } from 'astro:content'
+import Page from '../../components/Page.astro'
+import { PAGE_COLLECTIONS } from '../../lib/collections'
+
+export async function getStaticPaths() {
+  const entries = (await Promise.all(PAGE_COLLECTIONS.map(name => getCollection(name)))).flat()
+  return entries.map(entry => ({
+    params: { collection: entry.collection, id: entry.id },
+    props: { entry },
+  }))
+}
+
+const { entry } = Astro.props
+const { Content } = await render(entry)
+const title = (entry.data as { title?: string } | undefined)?.title ?? entry.id
+---
+
+<Page title={title}>
+  <p><a href="/">Kitchen sink</a> / {entry.collection}</p>
+  <h1>{title}</h1>
+  <Content />
+</Page>

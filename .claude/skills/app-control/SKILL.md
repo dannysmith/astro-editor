@@ -45,7 +45,7 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 
 ## Test vault
 
-`temp-dummy-astro-project` (gitignored, copied from `test/dummy-astro-project`) is yours to edit freely; `app reset` puts it back. Don't open or edit Danny's real projects unless he asks. The dev app has its own settings and data (`~/Library/Application Support/is.danny.astroeditor.dev`), separate from the installed app.
+`temp-dummy-astro-project` (gitignored, copied from `test/dummy-astro-project`) is yours to edit freely; `app reset` puts it back. For awkward cases (every field type and control, odd YAML, all the Markdown and MDX syntax, sorting, a big collection), open `temp-test-projects/kitchen-sink`: its `AGENTS.md` says what's where, and `bun run test-projects reset kitchen-sink` puts it back. Don't open or edit Danny's real projects unless he asks. The dev app has its own settings and data (`~/Library/Application Support/is.danny.astroeditor.dev`), separate from the installed app.
 
 ## Styleguide
 

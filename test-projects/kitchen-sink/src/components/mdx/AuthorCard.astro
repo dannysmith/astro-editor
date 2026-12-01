@@ -1,0 +1,16 @@
+---
+// A short introduction to one of the workshop's volunteers, from authors.json
+import type { CollectionEntry } from 'astro:content'
+
+interface Props {
+  author: CollectionEntry<'authors'>
+}
+
+const { name, role, bio } = Astro.props.author.data
+---
+
+<aside class="author-card">
+  <strong>{name}</strong>
+  {role && <span>{role}</span>}
+  {bio && <p>{bio}</p>}
+</aside>

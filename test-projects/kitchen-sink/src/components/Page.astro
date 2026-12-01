@@ -1,0 +1,21 @@
+---
+// The site's page shell. It's outside components/mdx, so the component
+// builder doesn't offer it
+interface Props {
+  title: string
+}
+
+const { title } = Astro.props
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title} · Kitchen sink</title>
+  </head>
+  <body style="max-width: 46rem; margin: 2rem auto; padding: 0 1rem; font-family: system-ui">
+    <slot />
+  </body>
+</html>

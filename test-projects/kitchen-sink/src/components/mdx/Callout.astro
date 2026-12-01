@@ -1,0 +1,15 @@
+---
+// A highlighted box for an aside, a tip or a warning
+interface Props {
+  type?: 'note' | 'tip' | 'warning'
+  title?: string
+}
+
+const { type = 'note', title } = Astro.props
+const icons = { note: 'ℹ️', tip: '💡', warning: '⚠️' }
+---
+
+<aside class:list={['callout', type]}>
+  <p class="title">{icons[type]} {title ?? type[0].toUpperCase() + type.slice(1)}</p>
+  <slot />
+</aside>

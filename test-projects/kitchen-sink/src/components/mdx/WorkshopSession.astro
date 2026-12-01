@@ -1,0 +1,20 @@
+---
+// A repair session people can come to: a date, a number, a boolean and a literal union
+interface Props {
+  date: Date
+  /** How many bikes the volunteers can take */
+  spaces?: number
+  bookingRequired?: boolean
+  level?: 'beginner' | 'improver'
+}
+
+const { date, spaces = 8, bookingRequired = false, level = 'beginner' } = Astro.props
+---
+
+<aside class="session">
+  <strong>
+    {date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+  </strong>
+  <span>{spaces} spaces, {level} level</span>
+  {bookingRequired && <span>Booking required</span>}
+</aside>

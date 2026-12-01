@@ -1,0 +1,33 @@
+---
+import { getCollection } from 'astro:content'
+import Page from '../components/Page.astro'
+import { PAGE_COLLECTIONS } from '../lib/collections'
+
+const collections = await Promise.all(
+  PAGE_COLLECTIONS.map(async name => ({ name, entries: await getCollection(name) }))
+)
+---
+
+<Page title="Home">
+  <h1>Kitchen sink</h1>
+  <p>
+    A test site for Astro Editor. Nobody needs to browse it: it builds so that a wrong import
+    in any entry fails <code>astro build</code>.
+  </p>
+  {
+    collections.map(({ name, entries }) => (
+      <details>
+        <summary>
+          {name} ({entries.length})
+        </summary>
+        <ul>
+          {entries.map(entry => (
+            <li>
+              <a href={`/${name}/${entry.id}/`}>{entry.id}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    ))
+  }
+</Page>

@@ -1,0 +1,2 @@
+# Keep its CRLF line endings: git would otherwise convert them to LF on commit
+src/content/yaml-quirks/windows-line-endings.md -text
