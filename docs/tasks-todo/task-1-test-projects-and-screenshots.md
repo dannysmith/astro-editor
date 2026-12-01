@@ -275,17 +275,15 @@ The same small site in each: one collection with a representative schema (string
 - [x] `version-starlight-astro-5`: Starlight's 0.37.7 template, frozen, plus an MDX page using its components and an icon, and a `sidebar.order`
 - [x] Favicons: the version number (a star and the number for the Starlight one)
 
-## Phase 9: Wrapping up
+## Phase 9: Wrapping up ✅
 
-- [ ] Switch over: `app open-project` and `app reset` use `temp-test-projects/kitchen-sink`; remove `reset:testdata`, `reset:testprojects`, `make-git-test-repos.sh` and every `temp-dummy-astro-project` reference in config
-- [ ] Update the docs that describe test projects: `AGENTS.md`, `CONTRIBUTING.md`, `testing.md`, `git.md` (including how to recreate the git cases that aren't kept), `agent-tooling.md`, `mdx-components.md`, `schema-system.md`, the `app-control` and `deps-update` skills, and `website/video/README.md`
-- [ ] Delete `test/`, `temp-dummy-astro-project/` and `~/dev/temp-git-repos-for-ae-testing/` (ask Danny first), and remove the old paths from tooling config (Oxlint, Oxfmt, jscpd, `.gitignore` and so on)
-- [ ] Delete the old `task-1-developer-tooling-review.md` once nothing in it is missing from these task docs
+- [x] Switch over: `app open-project` and `app reset` use `temp-test-projects/kitchen-sink`; remove `reset:testdata`, `reset:testprojects`, `make-git-test-repos.sh` and every `temp-dummy-astro-project` reference in config
+- [x] Update the docs that describe test projects: `AGENTS.md`, `CONTRIBUTING.md`, `testing.md`, `git.md` (including how to recreate the git cases that aren't kept), `agent-tooling.md`, `mdx-components.md`, `schema-system.md`, the `app-control` and `deps-update` skills, and `website/video/README.md`
+- [x] Delete `test/`, `temp-dummy-astro-project/` and `~/dev/temp-git-repos-for-ae-testing/` (ask Danny first), and remove the old paths from tooling config (Oxlint, Oxfmt, jscpd, `.gitignore` and so on)
+- [x] Delete the old `task-1-developer-tooling-review.md` once nothing in it is missing from these task docs
+
+Still to do elsewhere: the intro video's mock title bar still says `demo-project` (`website/video/chapters/app.js`), which needs a re-render; and `test-data/loaders/bun.lock` still names the package `personal-site` (task 2).
 
 ## Phase 10: Review and cleaning up
 
 This phase doesn't need to focus much on the actual content of the demo sites, but instead we should use it to take a step back and maybe have some sub-agents do a review of the code that we have written outside our demo sites in this branch for opportunities to simplify and refactor. We should also look over our docs, developer docs, and anywhere else in here for anything which is now incorrect or misleading or overcomplicated. This is really just a final pass before we call this task complete.
-
-**Follow-up to raise (Danny's idea, so it isn't forgotten):**
-
-- [ ] Once `Screenshot` works well on this website, make the `BasicImage` component on Danny's personal site (`dannyis-astro`) work more like it, above all accepting a dark variant. When to look for one, and the file naming, will differ there. Open a GitHub issue from here, or a pull request in a separate session.

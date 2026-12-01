@@ -16,7 +16,6 @@ A review of `scripts/`, the package.json scripts and the developer workflow arou
 | `react-compiler-check.ts`                        | `check:all`                                    | Fails if the React Compiler skips a component            |
 | `prepare-release.js`, `test-build.js`            | Danny: `bun run prepare-release`, `test-build` | Releases (run with `node`, unlike the rest)              |
 | `release-version.js`                             | The two above and `release.yml`                | Version helpers                                          |
-| `make-git-test-repos.sh`                         | By hand, outside the sandbox                   | The old git test repos; task 1 removes it                |
 | `starlight-components/generate.ts`               | By hand, when Starlight is upgraded            | Generates the bundled Starlight component list           |
 
 `website/scripts/` has its own (`compose-images.mjs`, `generate-release-pages.ts`).
