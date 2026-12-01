@@ -236,7 +236,7 @@ For agents driving the dev app: a place to land quickly with a decent starting p
 - [x] `.git-history.sh`: the two hooks and someone's unrelated staged and unstaged work (a staged `astro.config.mjs` edit and an unstaged `README.md` edit)
 - [x] Mention it in the `app-control` skill, and point `mdx-components.md`'s section on checking added imports at it instead of `temp-dummy-astro-project`
 
-## Phase 7: `starlight`
+## Phase 7: `starlight` ✅
 
 Fresh from the official Starlight template (or `test/starlight-minimal`, upgraded, if the template can't be fetched), as the docs for a small made-up open-source tool, so it's never mistaken for the other projects. Then:
 
@@ -248,13 +248,13 @@ Fresh from the official Starlight template (or `test/starlight-minimal`, upgrade
 
 *Settled while building:* it's the docs for Tideline, a made-up command-line tool for tide times. Starlight's `i18n` collection holds two French UI strings, as real translated sites do. Shots can name a project other than `demo` (`ShotProject` in `scripts/app-shots.ts`).
 
-*What it shows in AE:* the docs and blog collections, Starlight's full schema with the extended fields, and its components in the builder all work. The `fr/` folder is an ordinary subfolder: AE has no idea of locales. Undated docs sort by title, not by Starlight's `sidebar.order` or numbered file names, so AE's order isn't the site's. An absent `banner` object shows its required field as missing (issue #419).
+*What it shows in AE:* the docs and blog collections, Starlight's full schema with the extended fields, and its components in the builder all work. The `fr/` folder is an ordinary subfolder: AE has no idea of locales. Undated docs sorted by title, not as the site's sidebar does, so AE now sorts Starlight docs by `sidebar.order`, then file name (below). An absent `banner` object shows its required field as missing (issue #419).
 
 - [x] Agree the content with Danny
 - [x] Build it
 - [x] Add the two Starlight shots to the shot script (deferred from phase 5), and move the website to them: the component list and the `Card` form with its `icon` field open, each in a smaller window
 - [x] Review it with Danny
-- [ ] Sort by Starlight's `sidebar.order` as well as `order`, with ties broken by file name, and make it the default sort for collections that have `sidebar.order` (Starlight's docs), so AE's list matches the site's sidebar. An app change, so its own commit
+- [x] Sort by Starlight's `sidebar.order` as well as `order`, with ties broken by file name, and make it the default sort for collections that have `sidebar.order` (Starlight's docs), so AE's list matches the site's sidebar. An app change, so its own commit
 
 ## Phase 8: `version-*`
 
