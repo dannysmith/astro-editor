@@ -139,9 +139,11 @@ If a field isn't what you expect, define the prop's type in the component itself
 
 If your site uses [Starlight](https://starlight.astro.build/), the builder also lists Starlight's [built-in components](https://starlight.astro.build/components/using-components/), like `Aside`, `Tabs`, `Card` and `Steps`. Astro Editor treats a project as a Starlight site when `@astrojs/starlight` is in the `dependencies` or `devDependencies` of its `package.json`.
 
-![The component builder in a Starlight site, listing Starlight's components with a short description of each](../../../assets/mdx-builder-starlight.png)
+![The component builder in a Starlight site, listing the site's own components, then Starlight's, each with a short description](../../../assets/mdx-builder-starlight.screenshot.png)
 
 Components that wrap other content come with it filled in: `Tabs` gives you two `TabItem`s ready to label, `CardGrid` gives you `Card`s, `Steps` a numbered list and `FileTree` an example tree. Props that take one of Starlight's icons, like `Card`'s `icon`, show each icon beside its name.
+
+![The form for Starlight's Card component, with its icon field open, listing icons such as up-caret and right-arrow, each beside its name](../../../assets/mdx-builder-starlight-icons.screenshot.png)
 
 Starlight's components aren't read from your project's `node_modules`. Astro Editor comes with a description of them, currently made from Starlight 0.42, so if your site uses a much older or newer version, a prop might be missing or different.
 

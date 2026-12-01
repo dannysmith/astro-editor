@@ -1,0 +1,14 @@
+---
+// What Tideline prints, set like a terminal window
+interface Props {
+  /** The command that printed it */
+  command?: string
+}
+
+const { command } = Astro.props
+---
+
+<figure class="terminal-output">
+  {command && <figcaption><code>$ {command}</code></figcaption>}
+  <pre><slot /></pre>
+</figure>

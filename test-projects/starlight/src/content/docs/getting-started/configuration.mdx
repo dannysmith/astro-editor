@@ -1,0 +1,40 @@
+---
+title: Configuration
+description: Where Tideline keeps its settings and data, and how to change them.
+sidebar:
+  order: 3
+since: '1.2'
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components'
+
+Tideline reads its settings from a TOML file in your config folder. It writes the file the first time you change a setting, so you may not have one yet.
+
+<FileTree>
+- ~/.config/tideline/
+  - config.toml settings you can change
+  - data/
+    - predictions-2026.bin downloaded by `tideline update`
+    - harbours.json
+  - **cache/** safe to delete
+</FileTree>
+
+Set a home harbour, so `tideline tide` works with no name:
+
+```sh
+tideline config set home falmouth
+```
+
+Or edit the file directly:
+
+```toml
+home = "falmouth"
+units = "metres"
+clock = "24h"
+```
+
+<Aside type="caution" title="Heights in feet">
+Setting `units = "feet"` converts the heights Tideline prints, but the downloaded data stays in metres.
+</Aside>
+
+Every setting is listed in the [configuration file reference](/reference/configuration-file/).

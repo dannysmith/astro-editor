@@ -18,13 +18,29 @@ export const DEMO_PROJECT = path.join(
   'demo'
 )
 
-/** The collection settings demo is meant to be used with (its README lists them) */
-export const DEMO_COLLECTION_SETTINGS: Record<
-  string,
-  Partial<CollectionSettings>
-> = {
-  articles: { fileNamePattern: '{YYYY-MM-DD}-{slug}' },
-  books: { draftField: 'draftBookReview', publishedDateField: 'dateRead' },
+/** A project shots are taken in: where it is, how to make it, and the collection settings it's meant to have */
+export interface ShotProject {
+  path: string
+  make: string
+  collections: Record<string, Partial<CollectionSettings>>
+}
+
+/** Demo's external copy, which most shots use. Its git history gives the Git tab something to show */
+export const DEMO_COPY: ShotProject = {
+  path: DEMO_PROJECT,
+  make: 'bun run test-projects external demo',
+  // As demo's README lists them
+  collections: {
+    articles: { fileNamePattern: '{YYYY-MM-DD}-{slug}' },
+    books: { draftField: 'draftBookReview', publishedDateField: 'dateRead' },
+  },
+}
+
+/** Starlight's temp copy, for the shots of Starlight's components */
+const STARLIGHT_COPY: ShotProject = {
+  path: path.join(import.meta.dirname, '..', 'temp-test-projects', 'starlight'),
+  make: 'bun run test-projects reset starlight',
+  collections: {},
 }
 
 /** Where the project list shot's other projects are made */
@@ -122,6 +138,8 @@ export interface Shot {
    * project registry while the shot is taken
    */
   otherProjects?: ListedProjectSpec[]
+  /** Where the shot is taken: demo's external copy (`DEMO_COPY`) unless it says otherwise */
+  project?: ShotProject
   /** Relative to the project's `src/content` */
   file?: string
   scene?: Partial<Scene>
@@ -165,6 +183,8 @@ export const DEFAULT_SCENE: Scene = {
 
 /** The showcase for the main shots: a cover, a missing required field, imports, a few mistakes */
 const SHOWCASE = 'articles/2026-11-25-my-winter-reading-list.mdx'
+/** An MDX page in the Starlight project, using Starlight's components and the site's own */
+const STARLIGHT_PAGE = 'docs/guides/02-choosing-a-harbour.mdx'
 const LISBON = 'articles/travel/weekend-in-lisbon.md'
 const COOKBOOKS = 'articles/lifestyle/favorite-cookbooks-2024.mdx'
 const SOCIAL = 'articles/lifestyle/deleted-social-media.md'
@@ -604,6 +624,29 @@ export const SHOTS: Shot[] = [
     size: [BUILDER_WIDTH, 1250],
     steps: [...FILL_BOOK_CARD, { click: 'Add imports' }],
   }),
+  // In a Starlight site, the builder lists Starlight's own components too
+  builderShot('mdx-builder-starlight', {
+    project: STARLIGHT_COPY,
+    file: STARLIGHT_PAGE,
+    addComponentImports: false,
+  }),
+  // Starlight's icon props list each icon beside its name
+  {
+    ...builderShot('mdx-builder-starlight-icons', {
+      project: STARLIGHT_COPY,
+      file: STARLIGHT_PAGE,
+      size: [BUILDER_WIDTH, 900],
+      // Searching 'Card' puts HarbourCard first, so Card is one down
+      steps: [
+        { fill: ['Search components...', 'Card'] },
+        { key: 'down' },
+        { key: 'enter' },
+        { fill: ['Title (required)', 'Standard ports'] },
+        { click: 'Icon' },
+      ],
+    }),
+    after: [{ key: 'escape' }, { key: 'escape' }, { key: 'escape' }],
+  },
   // The home page's feature sections show these at about 640px wide, so
   // they're cropped to the right sidebar and some of the editor beside it
   // From the top of the panel to the cover's preview: text boxes, a switch, a

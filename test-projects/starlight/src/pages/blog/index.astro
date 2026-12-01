@@ -1,0 +1,21 @@
+---
+// The blog's list of posts, in Starlight's page shell
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { getCollection } from 'astro:content'
+
+const posts = (await getCollection('blog', ({ data }) => import.meta.env.DEV || !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+)
+---
+
+<StarlightPage frontmatter={{ title: 'Blog', description: 'News from the Tideline project' }}>
+  <ul>
+    {
+      posts.map(post => (
+        <li>
+          <a href={`/blog/${post.id}/`}>{post.data.title}</a>: {post.data.description}
+        </li>
+      ))
+    }
+  </ul>
+</StarlightPage>

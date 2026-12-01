@@ -19,7 +19,7 @@ import {
   DEFAULT_SCENE,
   DEFAULT_SIZE,
   cropSnapshot,
-  DEMO_COLLECTION_SETTINGS,
+  DEMO_COPY,
   DEMO_PROJECT,
   frameCrop,
   frameWindow,
@@ -534,19 +534,20 @@ async function setShotClock() {
 
 /** Gets the app into a shot's state in one theme, from whatever was showing. */
 async function setUpShot(shot: Shot, theme: Theme) {
-  if (!(await exists(DEMO_PROJECT))) {
+  const project = shot.project ?? DEMO_COPY
+  if (!(await exists(project.path))) {
     throw new Error(
-      "demo's external copy is missing. Make it with `bun run test-projects external demo`"
+      `${project.path} is missing. Make it with \`${project.make}\``
     )
   }
   await setShotClock()
-  await callApi('openProject', DEMO_PROJECT)
+  await callApi('openProject', project.path)
   await callApi('setProjectSettings', {
     project: {
       gitPanel: shot.gitPanel ?? false,
       addComponentImports: shot.addComponentImports ?? true,
     },
-    collections: DEMO_COLLECTION_SETTINGS,
+    collections: project.collections,
   })
   const [width, height] = shot.size ?? DEFAULT_SIZE
   await call('POST', '/window', { width, height })
@@ -554,7 +555,7 @@ async function setUpShot(shot: Shot, theme: Theme) {
   // run straight away when their settings change on the open document
   await callApi('setScene', DEFAULT_SCENE)
   if (shot.file) {
-    await callApi('openFile', path.join(DEMO_PROJECT, 'src/content', shot.file))
+    await callApi('openFile', path.join(project.path, 'src/content', shot.file))
     // A file opened again keeps its scroll position from an earlier shot
     await call('POST', '/eval', {
       js: `document.querySelector('.cm-scroller').scrollTop = 0`,
