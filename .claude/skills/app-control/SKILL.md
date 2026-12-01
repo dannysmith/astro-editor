@@ -1,6 +1,6 @@
 ---
 name: app-control
-description: See and drive the running Astro Editor dev app with `bun run app`, using screenshots in light and dark mode, a UI outline, clicking, typing, commands, the test vault, the component styleguide and searchable logs. Use whenever a change affects the UI, when checking how something looks or behaves in the real app, when reproducing a bug, or when reading the app's logs.
+description: See and drive the running Astro Editor dev app with `bun run app`, using screenshots in light and dark mode, a UI outline, clicking, typing, commands, the test projects, the component styleguide and searchable logs. Use whenever a change affects the UI, when checking how something looks or behaves in the real app, when reproducing a bug, or when reading the app's logs.
 ---
 
 # App control
@@ -9,11 +9,11 @@ description: See and drive the running Astro Editor dev app with `bun run app`, 
 
 **Never start the dev server.** If `app status` says the app isn't running, ask Danny to start `bun run tauri:dev` in your checkout (the error names it). After Rust changes, `tauri dev` rebuilds and restarts the app by itself; poll `app status` until it answers.
 
-**Worktrees:** every checkout has its own dev app (a dev slot), and `bun run app` always drives the one for the checkout it runs in, so you never drive another session's app. `app status` shows the slot, port and branch. The screenshots, the test vault and the logs are this checkout's too.
+**Worktrees:** every checkout has its own dev app (a dev slot), and `bun run app` always drives the one for the checkout it runs in, so you never drive another session's app. `app status` shows the slot, port and branch. The screenshots, the test projects and the logs are this checkout's too.
 
 ## The loop for UI work
 
-1. Get the app into the right state: `app open-project`, `app open articles/first-article`, `app run toggle-left-sidebar`
+1. Get the app into the right state: `app open-project`, `app open articles/2025-06-01-markdown-syntax`, `app run toggle-left-sidebar`
 2. Make the change. Vite hot-reloads the frontend
 3. `app shot <name>` saves a PNG for each theme to `docs/tasks-todo/temporary/`. Read both images. Danny sees the same files
 4. Check behaviour with `app state` and `app tree` rather than more screenshots where you can. Both are much cheaper to read
@@ -29,8 +29,8 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 | `tree` | Outline of the visible UI. Controls get `[n]` refs for `click @n` and `fill @n` |
 | `shot [name]` | Light and dark PNGs. `--theme=light\|dark`, `--size=WxH` |
 | `shots [name...]` | Retake the website's screenshots in light and dark from `scripts/app-shots.ts`, with a contact sheet in `docs/tasks-todo/temporary/`. Needs `bun run test-projects external demo`. `--list`, `--out=<dir>`, `--setup <name>` then `--restore` for native UI |
-| `open-project [path]` | Defaults to the test vault |
-| `reset` | Recreates the test vault and reloads the project |
+| `open-project [path]` | Defaults to `temp-test-projects/kitchen-sink` |
+| `reset` | Recreates kitchen-sink's copy and reloads the project |
 | `open <file>` | Relative to the project or its `src/content`. The extension is optional |
 | `run <id>` / `run --list` | Command palette commands. The most robust way to do things |
 | `type <text>` / `key <combo>` | Type at the editor cursor; send `mod+b`, `escape`, `mod+shift+p` to the focused element |
@@ -43,9 +43,9 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 | `logs` / `logs --crashes` | See below |
 | `eval <js>` | Escape hatch: run JS in the page. `window.__agentBridge` holds the API the commands use |
 
-## Test vault
+## Test projects
 
-`temp-dummy-astro-project` (gitignored, copied from `test/dummy-astro-project`) is yours to edit freely; `app reset` puts it back. For awkward cases (every field type and control, odd YAML, all the Markdown and MDX syntax, sorting, a big collection), open `temp-test-projects/kitchen-sink`: its `AGENTS.md` says what's where, and `bun run test-projects reset kitchen-sink` puts it back. Don't open or edit Danny's real projects unless he asks. The dev app has its own settings and data (`~/Library/Application Support/is.danny.astroeditor.dev`), separate from the installed app.
+`app open-project` opens `temp-test-projects/kitchen-sink`, a gitignored copy of `test-projects/kitchen-sink` that's yours to edit freely; `app reset` puts it back. It has every field type and control, odd YAML, all the Markdown and MDX syntax, sorting cases and a big collection, and its `AGENTS.md` says what's where. The other test projects (a realistic site, a Starlight site, unusual layouts, older Astro versions) are listed in `test-projects/README.md`: open their copies in `temp-test-projects/` with `app open-project <path>`, and `bun run test-projects reset <name>` puts one back. For the Git tab, use an external copy (see `docs/developer/git.md`). Don't open or edit Danny's real projects unless he asks. The dev app has its own settings and data (`~/Library/Application Support/is.danny.astroeditor.dev`), separate from the installed app.
 
 ## Styleguide
 

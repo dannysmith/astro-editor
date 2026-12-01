@@ -109,16 +109,18 @@ Rust tests build throwaway repositories with the real `git` (`git::test_repos`):
 
 For trying it in the app, use repositories outside this checkout. This checkout is itself a git repository, and its test projects are inside it, so a Git panel opened on them would see, and could commit to, astro-editor itself. Never try it on a real site's repository either.
 
-`bash scripts/make-git-test-repos.sh`, from this checkout and outside the agent sandbox (it writes to `~/dev`), builds throwaway repositories in `~/dev/temp-git-repos-for-ae-testing/`, wiping any already there. Add `demo` to rebuild only `demo-project` and leave the others alone. Each site is a copy of a `test/` project with its `.astro/` committed and `bun install` run, so AE reads it and it builds (`demo-project` skips the install, since screenshots don't need it).
+`bun run test-projects external <project>` copies a test project to `temp-external-test-projects-for-astro-editor/<project>`, next to this checkout, wiping any copy already there. It makes the copy a git repository with the history in the project's `.git-history.sh` (the helpers are in `scripts/git-history.sh`), and pushes it to a bare remote in `remotes/`, so pushing works offline. The histories count back from a fixed date, so the commits are the same whenever a copy is made. Setup commits are never signed and never run the user's hooks. `--no-git` leaves the copy with no repository at all.
 
-| Repo | Open in AE | For |
-| --- | --- | --- |
-| `demo-project` | `demo-project` | The website's screenshots (see `agent-tooling.md`): its own git identity, a commit to push, an article mid-edit with its images, and a draft with mistakes for the Copyedit checks |
-| `blog` | `blog` | The happy path: history by two authors (with a rename), a bare remote, a commit to push, an uncommitted change |
-| `blog-collaborator` | (not opened) | A second clone of the same remote, to play another writer: commit and push here, then pull in `blog` |
-| `monorepo` | `monorepo/docs` | A Starlight site in `docs/`, with someone's staged and unstaged work outside it and a staged `docs/astro.config.mjs`. Hooks in `.githooks/`: `pre-commit` strips trailing whitespace and re-stages; `pre-push` refuses while `.block-push` exists |
-| `ignored-site` | `ignored-site/site` | A site in a folder the parent repo ignores |
-| `no-repo` | `no-repo` | No git at all |
-| `submodule-parent` | `submodule-parent/site` | The site as a submodule; `checkout --detach` it for detached HEAD |
+| Project | What its external copy shows |
+| --- | --- |
+| `demo` | The website's screenshots (see `agent-tooling.md`): its own git identity with no signing or hooks, a commit to push, an article mid-edit with new images and one no longer used, and the Copyedit draft untracked |
+| `dummy` | The everyday case: commits by two authors with a rename, a commit to push, a commit on the remote the copy hasn't pulled (so a push is rejected until it pulls), and an uncommitted edit |
+| `kitchen-sink` | Hooks: `pre-commit` strips trailing spaces from staged Markdown and stages it again, and `pre-push` refuses while `.block-push` exists. Also someone's unrelated work: a staged `astro.config.mjs` and an unstaged `README.md` |
 
-Remotes are bare repositories in `remotes/`, so pushing works offline. Play "another app" with `git -C ~/dev/temp-git-repos-for-ae-testing/<repo> …`, always with the full path, never `cd` and a bare `git`. Open one with `bun run app open-project ~/dev/temp-git-repos-for-ae-testing/blog`, and check `bun run app state` shows a project there before driving the app.
+Play "another app" with `git -C <copy> …`, always with the full path, never `cd` and a bare `git`. To play another writer, clone the bare remote somewhere in the same folder, then commit and push there. Open a copy with `bun run app open-project <copy>`, and check `bun run app state` shows a project there before driving the app.
+
+Some cases have no copy, since the Rust tests cover most of them. Make them by hand in the same folder when you need them:
+
+- **A site in a subfolder of a bigger repository:** `git init` a folder, copy a test project into a subfolder of it and commit. Open the subfolder.
+- **A site the parent repository ignores:** the same, with the subfolder in the parent's `.gitignore`.
+- **A submodule, and detached HEAD:** make an external copy, then `git submodule add` its bare remote into another repository (with `-c protocol.file.allow=always`). Open the submodule, and `git -C <submodule> checkout --detach` for detached HEAD.

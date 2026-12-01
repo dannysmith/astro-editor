@@ -14,11 +14,11 @@ You'll need:
 Then:
 
 ```bash
-bun run setup      # installs dependencies and creates temp-dummy-astro-project, a test Astro project
+bun run setup      # installs dependencies and copies the test projects to temp-test-projects/
 bun run tauri:dev  # runs the app
 ```
 
-Open `temp-dummy-astro-project` in the app to try things out. `bun run reset:testdata` puts it back as it was.
+Open a project in `temp-test-projects/` in the app to try things out: `dummy` is a small, realistic site. `bun run test-projects reset dummy` puts it back as it was. `test-projects/README.md` says what each project is for.
 
 ## Working on several things at once
 

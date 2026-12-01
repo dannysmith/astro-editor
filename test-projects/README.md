@@ -6,6 +6,8 @@ Don't open or edit these directly. Each has a gitignored copy in `temp-test-proj
 
 No automated test reads anything here, so these can change whenever it's useful. What the tests read is in `test-data/`.
 
+Every favicon but `demo`'s is an indigo tile with a white glyph, so test projects stand out in the project list. They're PNG in `dummy`, ICO in `unusual-structure` and SVG in the rest, for trying how AE reads a project's icon; to try a project with none, delete it from a copy.
+
 | Project                     | For                                                                                    |
 | --------------------------- | -------------------------------------------------------------------------------------- |
 | `dummy`                     | A realistic site for Danny's regression checks and general use                         |

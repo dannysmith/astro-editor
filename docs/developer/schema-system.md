@@ -69,7 +69,7 @@ What follows from that:
 - **References** are an `anyOf` of `{ "type": "number" }` (Astro 7), `{ "type": "string" }`, `{ id, collection }` and `{ slug, collection }`. `is_reference_field` detects them by the object branch.
 - **`$schema`:** Astro 7 adds an optional `$schema` property to object schemas so editors can validate data files. `parse_entry_schema` skips it.
 
-To see current output, read `.astro/collections/` in any of the `test/` projects (regenerating them is in `testing.md`). The Rust tests in `schema_merger.rs` hold samples of each shape the parser handles, and the `notes` collection in `test/dummy-astro-project` has one field of each (see `zod4-shapes-test.md`).
+To see current output, read `.astro/collections/` in any of the `test-projects/` sites (regenerating them is in `testing.md`). The `version-astro-*` projects share one content config, so diffing theirs shows what changed between Astro majors. The Rust tests in `schema_merger.rs` hold samples of each shape the parser handles, and the `allFieldTypes` collection in `test-projects/kitchen-sink` has one field of each.
 
 ## How other shapes become fields
 

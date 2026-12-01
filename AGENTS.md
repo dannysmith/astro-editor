@@ -60,10 +60,9 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - `src/App.css`: colour tokens and global styles
 - `src/styleguide/`: the component styleguide (`localhost:1420/styleguide.html`, or the dev slot's port in a worktree), dev only
 - `src-tauri/src/`: Rust: `commands/` (one file per area), `content_config/` (reading collections and loaders from the content config), `collections.rs` (resolving collections with their settings), `preferences.rs` (the settings files), `frontmatter/` (splitting a content file into frontmatter, imports and body, and putting it back), `yaml.rs` (every YAML read, matching Astro), `parser.rs` and `schema_merger.rs` (schemas), `mdx_components/` (reading component props for the MDX builder), `mdx_esm/` (finding an MDX file's import block, and planning imports to add), `git/` (running the user's `git` for the Git tab), `shell_env.rs` (the user's login-shell environment, for the programs AE runs), `process.rs` (running a child process with a timeout), `heic.rs` (converting HEIC photos to JPEG as they're added), `agent_bridge/` (dev only)
-- `test/`: Astro projects for manual and agent testing, being replaced by `test-projects/`. Work in the gitignored `temp-dummy-astro-project`, which `bun run reset:testdata` recreates from `test/dummy-astro-project`
-- `test-projects/`: Astro sites for using the app by hand. Work in their gitignored copies in `temp-test-projects/`, which `bun run test-projects reset [name]` recreates
+- `test-projects/`: Astro sites for using the app by hand and driving it: `kitchen-sink` for agents, plus `dummy`, `demo`, `starlight`, `unusual-structure` and one per Astro version. See its README. Work in their gitignored copies in `temp-test-projects/`, which `bun run test-projects reset [name]` recreates
 - `test-data/`: everything the automated tests read: frontmatter, MDX import and MDX component corpora, images, and the `loaders` site. See its README
-- `scripts/`: the `app` CLI, release script, dev launcher, dev slots, setup, the Git panel's test repositories, and `generate-icons`
+- `scripts/`: the `app` CLI, release script, dev launcher, dev slots, setup, the test projects' copies (`test-projects.ts`), and `generate-icons`
 - `icons/`: the app icon. `icon.svg` and the 3D `icon-display.png` are the originals; every other copy (in `src-tauri/icons/` and `website/`) is generated from them by `bun run generate-icons`, so edit these, not the copies. See its README
 
 Naming: `kebab-case` directories, `PascalCase` components, `index.ts` barrel exports.
@@ -93,7 +92,6 @@ bun run fix:all         # auto-fix lint and formatting
 bun run test            # Vitest in watch mode (test:run once; rust:test for cargo). `bun test` is bun's own runner and won't work
 bun run app help        # drive, inspect and screenshot the running dev app
 bun run app logs        # recent warnings and errors from Rust, the webview and tauri:dev
-bun run reset:testdata  # reset temp-dummy-astro-project from test/
 bun run test-projects reset # reset temp-test-projects/ from test-projects/ (or name projects)
 bun run generate-icons  # write every copy of the app icon from icons/ (needs Xcode; not in a sandbox)
 bun run setup           # get a checkout ready; in a worktree, claim a dev slot and clone the Rust build

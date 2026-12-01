@@ -5,7 +5,7 @@ description: Run an interactive dependency update session across the whole repo 
 
 # Dependency Update Session
 
-Covers everything in the repo that has dependencies: the main app (JS and Cargo), the Astro fixtures in `test/`, and GitHub Actions. `website/` is a separate project with its own AGENTS.md; include it only if the user asks.
+Covers everything in the repo that has dependencies: the main app (JS and Cargo), the Astro sites in `test-projects/` and `test-data/`, and GitHub Actions. The frozen test projects (`version-astro-5`, `version-astro-5-legacy`, `version-astro-6` and `version-starlight-astro-5`) are never upgraded. `website/` is a separate project with its own AGENTS.md; include it only if the user asks.
 
 Use the package manager named in the root `package.json` `packageManager` field.
 
@@ -36,7 +36,7 @@ One commit (or a small group) per phase. Run `check:all` after each.
 1. **Hotfixes**: anything already broken on `main` or live for users goes first, so it can be cherry-picked into a patch release if the rest drags
 2. **Main app JS**: minor/patch within ranges, then majors one at a time
 3. **Rust**: `cargo update`, then major bumps. Keep every `@tauri-apps/*` JS package on the same major.minor as its Rust crate
-4. **Fixtures**: upgrade Astro (`@astrojs/upgrade`), run `astro sync`, commit the regenerated `.astro/collections/*.schema.json` (Rust tests depend on them), then `reset:testdata`
+4. **Astro sites**: in each one in `test-data/` and each test project that isn't frozen, upgrade Astro (`@astrojs/upgrade`), run `astro sync` and `astro build`, and commit the regenerated `.astro/` (Rust tests read `test-data/`'s). Then `bun run test-projects reset` and open a few in the app. When a new Astro major comes out, freeze `version-astro-<n>` first (its README says how)
 5. **CI and scripts**: apply the Actions bumps from Dependabot and check that `scripts/` and the workflows still work with the new tools
 
 ## Known hazards
