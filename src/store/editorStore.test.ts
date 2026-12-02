@@ -1,20 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { shownFilePath, shownFrontmatter, useEditorStore } from './editorStore'
-import type { FileEntry } from '@/types'
+import { makeFileEntry } from '@/test/fixtures'
 import { queryClient } from '../lib/query-client'
 import { queryKeys } from '../lib/query-keys'
 import { useProjectStore } from './projectStore'
 
-const fileEntry = (id: string): FileEntry => ({
-  id,
-  name: `${id}.md`,
-  path: `/test/content/blog/${id}.md`,
-  extension: 'md',
-  collection: 'blog',
-  last_modified: null,
-  frontmatter: null,
-  is_entry: true,
-})
+const fileEntry = (name: string) => makeFileEntry(`blog/${name}`)
 
 describe('editorStore.openFile', () => {
   beforeEach(() => {
@@ -40,8 +31,8 @@ describe('editorStore.openFile', () => {
     useEditorStore.getState().openFile(fileEntry('second'))
 
     expect(save).toHaveBeenCalledWith(false)
-    expect(seen).toEqual({ id: 'first', content: 'Unsaved edit' })
-    expect(useEditorStore.getState().currentFile?.id).toBe('second')
+    expect(seen).toEqual({ id: 'blog/first', content: 'Unsaved edit' })
+    expect(useEditorStore.getState().currentFile?.id).toBe('blog/second')
   })
 
   it("doesn't save when there are no unsaved edits", () => {
@@ -97,6 +88,21 @@ describe('editorStore.openFile', () => {
     })
   })
 
+  it('opens a file differing only by its extension as another file', () => {
+    const mdx = {
+      ...fileEntry('first'),
+      path: '/site/src/content/blog/first.mdx',
+    }
+
+    useEditorStore.getState().openFile({ ...mdx, extension: 'mdx' })
+
+    expect(useEditorStore.getState()).toMatchObject({
+      currentFile: { path: mdx.path },
+      editorContent: '',
+      isLoaded: false,
+    })
+  })
+
   it("doesn't show one collection's values under another's fields", () => {
     useEditorStore.setState({ isDirty: false, isLoaded: true })
 
@@ -111,12 +117,12 @@ describe('editorStore.openFile', () => {
 })
 
 describe('reading files from disk', () => {
-  const key = (id: string) => queryKeys.fileContent('/test', fileEntry(id).path)
+  const key = (id: string) => queryKeys.fileContent('/site', fileEntry(id).path)
   const stale = { content: 'An earlier file at this path' }
 
   beforeEach(() => {
     queryClient.clear()
-    useProjectStore.setState({ projectPath: '/test' })
+    useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       currentFile: fileEntry('first'),
       isDirty: false,
@@ -168,6 +174,77 @@ describe('editorStore.scheduleAutoSave', () => {
     if (autoSaveTimeoutId) clearTimeout(autoSaveTimeoutId)
     useEditorStore.setState({ autoSaveTimeoutId: null, autoSaveCallback: null })
   })
+
+  // Typing without a pause still saves once the first unsaved edit is 10s old
+  it.each([
+    {
+      case: 'an edit to a clean file',
+      isDirty: false,
+      dirtyFor: null,
+      saves: false,
+    },
+    { case: 'unsaved for 3s', isDirty: true, dirtyFor: 3_000, saves: false },
+    { case: 'unsaved for 11s', isDirty: true, dirtyFor: 11_000, saves: true },
+  ])(
+    'saves at once after an edit when $case: $saves',
+    ({ isDirty, dirtyFor, saves }) => {
+      const save = vi.fn(() => Promise.resolve())
+      useEditorStore.setState({
+        isLoaded: true,
+        currentFile: fileEntry('first'),
+        isDirty,
+        dirtySince: dirtyFor === null ? null : Date.now() - dirtyFor,
+        lastSaveTimestamp: Date.now() - 60_000,
+        autoSaveTimeoutId: null,
+        autoSaveCallback: save,
+      })
+
+      useEditorStore.getState().setEditorContent('Typed')
+
+      expect(save).toHaveBeenCalledTimes(saves ? 1 : 0)
+      clearTimeout(useEditorStore.getState().autoSaveTimeoutId ?? undefined)
+    }
+  )
+})
+
+describe('editorStore.updateFrontmatterField', () => {
+  const frontmatter = {
+    title: 'Title',
+    tags: ['a'],
+    author: { name: 'Ann', email: 'ann@example.com' },
+  }
+
+  // Clearing a field removes its key rather than writing an empty value
+  it.each([
+    { key: 'title', value: 'New', expected: { ...frontmatter, title: 'New' } },
+    {
+      key: 'title',
+      value: '',
+      expected: { tags: ['a'], author: frontmatter.author },
+    },
+    {
+      key: 'tags',
+      value: [],
+      expected: { title: 'Title', author: frontmatter.author },
+    },
+    {
+      key: 'author.name',
+      value: 'Bo',
+      expected: {
+        ...frontmatter,
+        author: { name: 'Bo', email: 'ann@example.com' },
+      },
+    },
+  ])('sets $key to $value', ({ key, value, expected }) => {
+    useEditorStore.setState({ isLoaded: true, frontmatter })
+
+    useEditorStore.getState().updateFrontmatterField(key, value)
+
+    const state = useEditorStore.getState()
+    expect(state.frontmatter).toEqual(expected)
+    expect(state.isFrontmatterDirty).toBe(true)
+    clearTimeout(useEditorStore.getState().autoSaveTimeoutId ?? undefined)
+  })
 })
 
 describe('editorStore.closeFile', () => {
@@ -201,7 +278,7 @@ describe('editorStore.closeFile', () => {
 
     await useEditorStore.getState().closeFile()
 
-    expect(useEditorStore.getState().currentFile?.id).toBe('first')
+    expect(useEditorStore.getState().currentFile?.id).toBe('blog/first')
     expect(useEditorStore.getState().editorContent).toBe('Unsaved edit')
   })
 
@@ -217,7 +294,7 @@ describe('editorStore.closeFile', () => {
 
     await useEditorStore.getState().closeFile()
 
-    expect(useEditorStore.getState().currentFile?.id).toBe('second')
+    expect(useEditorStore.getState().currentFile?.id).toBe('blog/second')
   })
 })
 

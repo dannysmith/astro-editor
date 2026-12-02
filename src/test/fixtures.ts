@@ -1,5 +1,7 @@
 import type {
   Collection,
+  FileEntry,
+  GlobalSettings,
   ProjectScan,
   ResolvedProjectSettings,
 } from '@/lib/bindings'
@@ -69,5 +71,59 @@ export function makeScan(
       ...projectSettings,
     },
     collections,
+  }
+}
+
+/**
+ * A Markdown entry as `scan_directory` lists one, named by its id: `blog/post`
+ * is `/site/src/content/blog/post.md`, and `blog/2024/post` is in a subfolder
+ */
+export function makeFileEntry(
+  id: string,
+  overrides: Partial<FileEntry> = {}
+): FileEntry {
+  const [collection = '', ...rest] = id.split('/')
+  const relative = rest.join('/')
+  const extension = overrides.extension ?? 'md'
+  return {
+    id,
+    name: rest.at(-1) ?? '',
+    path: `/site/src/content/${collection}/${relative}.${extension}`,
+    extension,
+    collection,
+    last_modified: null,
+    frontmatter: null,
+    is_entry: true,
+    ...overrides,
+  }
+}
+
+/** Global settings at their defaults, as a first launch writes them */
+export function makeGlobalSettings(
+  general: Partial<GlobalSettings['general']> = {}
+): GlobalSettings {
+  return {
+    general: {
+      ideCommand: '',
+      theme: 'system',
+      highlights: {
+        nouns: false,
+        verbs: false,
+        adjectives: false,
+        adverbs: false,
+        conjunctions: false,
+      },
+      autoSaveDelay: 2,
+      defaultFileType: 'md',
+      permanentlyDeleteFiles: false,
+      ...general,
+    },
+    appearance: { headingColor: {} },
+    copyedit: {
+      dialect: 'american',
+      checks: { spelling: false, grammar: false, style: false },
+      dictionary: [],
+    },
+    version: 2,
   }
 }

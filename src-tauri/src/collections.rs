@@ -536,54 +536,9 @@ fn relative_to(path: &Path, project: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    struct Site(tempfile::TempDir);
+    use crate::test_support::Site;
 
     impl Site {
-        fn new(config: &str) -> Self {
-            let dir = tempfile::tempdir().unwrap();
-            std::fs::create_dir_all(dir.path().join("src")).unwrap();
-            if !config.is_empty() {
-                std::fs::write(dir.path().join("src/content.config.ts"), config).unwrap();
-            }
-            Self(dir)
-        }
-
-        /// A copy of a site in `test-data/`, without its `node_modules`, so the
-        /// scan reads only the committed files: Astro also writes a data store
-        /// to `node_modules/.astro/`, and the newer store wins
-        fn copy_of(name: &str) -> Self {
-            let source = crate::test_support::test_data().join(name);
-            let dir = tempfile::tempdir().unwrap();
-            let files = walkdir::WalkDir::new(&source)
-                .into_iter()
-                .filter_entry(|entry| entry.file_name() != "node_modules")
-                .map(Result::unwrap)
-                .filter(|entry| entry.file_type().is_file());
-            for entry in files {
-                let to = dir.path().join(entry.path().strip_prefix(&source).unwrap());
-                std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-                std::fs::copy(entry.path(), to).unwrap();
-            }
-            Self(dir)
-        }
-
-        fn dir(self, path: &str) -> Self {
-            std::fs::create_dir_all(self.0.path().join(path)).unwrap();
-            self
-        }
-
-        fn file(self, path: &str, content: &str) -> Self {
-            let path = self.0.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, content).unwrap();
-            self
-        }
-
-        fn root(&self) -> PathBuf {
-            dunce::canonicalize(self.0.path()).unwrap()
-        }
-
         fn scan(&self) -> ProjectScan {
             self.scan_with(&ProjectSettingsData::default())
         }

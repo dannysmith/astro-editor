@@ -717,14 +717,8 @@ mod tests {
 
     #[test]
     fn test_validate_project_path_valid() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let test_file = project_root.join("content").join("test.md");
 
         // Create test structure
@@ -734,25 +728,13 @@ mod tests {
         let result = validate_project_path(&test_file, &project_root);
 
         assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[test]
     fn test_validate_project_path_traversal_attack() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let malicious_path = project_root.join("../../../etc/passwd");
-
-        // Create project directory
-        fs::create_dir_all(&project_root).unwrap();
 
         let result = validate_project_path(&malicious_path, &project_root);
 
@@ -762,45 +744,24 @@ mod tests {
         assert!(
             error.contains("File outside project directory") || error.contains("Invalid file path")
         );
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[test]
     fn test_validate_project_path_nonexistent_file() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let nonexistent_file = project_root.join("nonexistent.md");
-
-        // Create project directory
-        fs::create_dir_all(&project_root).unwrap();
 
         let result = validate_project_path(&nonexistent_file, &project_root);
 
         // Should succeed now that we allow non-existent files
         assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[tokio::test]
     async fn test_read_file_success() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let test_file = project_root.join("test_read.md");
         let test_content = "# Test Content\n\nThis is a test file.";
 
@@ -816,25 +777,13 @@ mod tests {
 
         assert!(result.is_ok(), "Failed with error: {:?}", result.err());
         assert_eq!(result.unwrap(), test_content);
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[tokio::test]
     async fn test_read_file_path_traversal() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let malicious_file = project_root.join("../../../etc/passwd");
-
-        // Create project directory
-        fs::create_dir_all(&project_root).unwrap();
 
         let result = read_file(
             malicious_file.to_string_lossy().to_string(),
@@ -847,21 +796,12 @@ mod tests {
         assert!(
             error.contains("File outside project directory") || error.contains("Invalid file path")
         );
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[tokio::test]
     async fn test_create_file_success() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let content_dir = project_root.join("content");
         let test_content = "# New File\n\nThis is a newly created file.";
 
@@ -887,9 +827,6 @@ mod tests {
         // Verify content
         let written_content = fs::read_to_string(&created_path).unwrap();
         assert_eq!(written_content, test_content);
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[tokio::test]
@@ -962,13 +899,8 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn test_create_file_folder_per_entry_and_symlinks() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let root = temp_dir.join(format!("test_create_nested_{timestamp}"));
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
         let project_root = root.join("project");
         let content_dir = project_root.join("content");
         let outside = root.join("outside");
@@ -995,24 +927,13 @@ mod tests {
         let result = create("linked/post/index.md").await;
         assert!(result.is_err());
         assert!(!outside.join("post").exists());
-
-        let _ = fs::remove_dir_all(&root);
     }
 
     #[tokio::test]
     async fn test_create_file_path_traversal() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let malicious_dir = project_root.join("../../../tmp");
-
-        // Create project directory
-        fs::create_dir_all(&project_root).unwrap();
 
         let result = create_file(
             malicious_dir.to_string_lossy().to_string(),
@@ -1029,21 +950,12 @@ mod tests {
         assert!(
             error.contains("File outside project directory") || error.contains("Invalid file path")
         );
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[tokio::test]
     async fn test_delete_file_success() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let test_file = project_root.join("test_delete.md");
 
         // Create file to delete
@@ -1060,25 +972,13 @@ mod tests {
 
         assert!(result.is_ok(), "Failed with error: {:?}", result.err());
         assert!(!test_file.exists());
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[tokio::test]
     async fn test_delete_file_path_traversal() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let malicious_file = project_root.join("../../../tmp/should_not_delete.txt");
-
-        // Create project directory
-        fs::create_dir_all(&project_root).unwrap();
 
         let result = delete_file(
             malicious_file.to_string_lossy().to_string(),
@@ -1092,21 +992,12 @@ mod tests {
         assert!(
             error.contains("File outside project directory") || error.contains("Invalid file path")
         );
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[tokio::test]
     async fn test_save_markdown_content() {
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let test_file = project_root.join("test_save_markdown.md");
 
         // Create project structure
@@ -1144,9 +1035,6 @@ mod tests {
         assert!(saved_content.contains("draft: false"));
         assert!(saved_content.contains("# Test Article"));
         assert!(saved_content.contains("This is the article content."));
-
-        // Clean up
-        let _ = fs::remove_dir_all(&project_root);
     }
 
     #[test]
@@ -1519,14 +1407,8 @@ mod tests {
     #[tokio::test]
     async fn test_frontmatter_edit_preserves_mdx_imports() {
         // Regression test: editing frontmatter must not delete MDX imports
-        let temp_dir = std::env::temp_dir();
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let thread_id = std::thread::current().id();
-        let project_root = temp_dir.join(format!("test_project_{timestamp}_{thread_id:?}"));
+        let dir = tempfile::tempdir().unwrap();
+        let project_root = dir.path().to_path_buf();
         let test_file = project_root.join("test.mdx");
 
         // Create test file with MDX imports and frontmatter
@@ -1602,8 +1484,5 @@ This is the main content."#;
             updated_content.contains("# Content"),
             "Main content was lost! Content:\n{updated_content}"
         );
-
-        // Cleanup
-        let _ = fs::remove_dir_all(&project_root);
     }
 }

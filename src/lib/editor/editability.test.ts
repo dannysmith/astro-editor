@@ -1,32 +1,17 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { EditorState } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { describe, it, expect } from 'vitest'
 import { editability, editabilityCompartment } from './editability'
 import { loadDocument, undoHistory } from './load-document'
+import { makeEditor } from '@/test/editor'
 
-// Destroyed after each test: jsdom can't run the layout a live view measures
-const views: EditorView[] = []
-const editor = (editingPaused: boolean) => {
-  const view = new EditorView({
-    state: EditorState.create({
-      doc: 'before',
-      extensions: [
-        undoHistory(),
-        editabilityCompartment.of(
-          editability({ isLoaded: true, editingPaused })
-        ),
-      ],
-    }),
+const editor = (editingPaused: boolean) =>
+  makeEditor('before', {
+    extensions: [
+      undoHistory(),
+      editabilityCompartment.of(editability({ isLoaded: true, editingPaused })),
+    ],
   })
-  views.push(view)
-  return view
-}
 
 describe('editability', () => {
-  afterEach(() => {
-    views.splice(0).forEach(view => view.destroy())
-  })
-
   it('refuses changes while editing is paused, but not a file load', () => {
     const view = editor(true)
     expect(view.state.readOnly).toBe(true)

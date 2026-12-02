@@ -782,6 +782,7 @@ fn resolve_file_in_scan(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::Site;
     use std::path::PathBuf;
 
     fn entry_ids(data: serde_json::Value) -> Vec<String> {
@@ -1035,14 +1036,13 @@ mod tests {
         resolve_file_in_scan(&file_path, &project, &scan)
     }
 
-    /// Creates a temp project with a `src/content/<collection>/<relative>` markdown
-    /// file and returns the temp dir plus the absolute file path.
-    fn make_project_with_file(relative: &str) -> (tempfile::TempDir, PathBuf) {
-        let temp = tempfile::TempDir::new().unwrap();
-        let file_path = temp.path().join("src").join("content").join(relative);
-        std::fs::create_dir_all(file_path.parent().unwrap()).unwrap();
-        std::fs::write(&file_path, "# Hello\n").unwrap();
-        (temp, file_path)
+    /// A project holding the Markdown file `src/content/<relative>`, and the
+    /// file's absolute path
+    fn make_project_with_file(relative: &str) -> (Site, PathBuf) {
+        let relative = format!("src/content/{relative}");
+        let site = Site::new("").file(&relative, "# Hello\n");
+        let file_path = site.path(&relative);
+        (site, file_path)
     }
 
     #[tokio::test]
@@ -1051,7 +1051,7 @@ mod tests {
 
         let result = resolve(
             file_path.to_string_lossy().to_string(),
-            temp.path().to_string_lossy().to_string(),
+            temp.root().to_string_lossy().to_string(),
         )
         .unwrap();
 
@@ -1065,12 +1065,12 @@ mod tests {
     #[tokio::test]
     async fn resolves_overlapping_collections_to_the_most_specific_one() {
         let (temp, post) = make_project_with_file("blog/post.md");
-        let draft = temp.path().join("src/content/blog/draft.mdx");
-        let about = temp.path().join("src/content/about.md");
+        let draft = temp.root().join("src/content/blog/draft.mdx");
+        let about = temp.root().join("src/content/about.md");
         std::fs::write(&draft, "# Draft\n").unwrap();
         std::fs::write(&about, "# About\n").unwrap();
         std::fs::write(
-            temp.path().join("src/content.config.ts"),
+            temp.root().join("src/content.config.ts"),
             r#"export const collections = {
                 pages: defineCollection({ loader: glob({ base: 'src/content', pattern: '**/*.{md,mdx}' }) }),
                 blog: defineCollection({ loader: glob({ base: 'src/content/blog', pattern: '*.md' }) }),
@@ -1081,7 +1081,7 @@ mod tests {
         let collection = |file: &PathBuf| {
             resolve(
                 file.to_string_lossy().to_string(),
-                temp.path().to_string_lossy().to_string(),
+                temp.root().to_string_lossy().to_string(),
             )
             .unwrap()
             .expect("expected the file to resolve")
@@ -1099,7 +1099,7 @@ mod tests {
 
         let result = resolve(
             file_path.to_string_lossy().to_string(),
-            temp.path().to_string_lossy().to_string(),
+            temp.root().to_string_lossy().to_string(),
         )
         .unwrap();
 
@@ -1211,27 +1211,23 @@ mod tests {
 
     /// A project whose `blog` collection is `src/blog` with the given pattern,
     /// holding `post.md`, `_draft.md`, `README.md`, `2024/old.md` and `images/a.png`
-    fn blog_collection(pattern: &str, skipped: SkippedFiles) -> (tempfile::TempDir, Collection) {
-        let temp = tempfile::TempDir::new().unwrap();
-        let root = dunce::canonicalize(temp.path()).unwrap();
-        std::fs::create_dir_all(root.join("src/blog/2024")).unwrap();
-        std::fs::create_dir_all(root.join("src/blog/images")).unwrap();
-        for file in [
+    fn blog_collection(pattern: &str, skipped: SkippedFiles) -> (Site, Collection) {
+        let config = format!(
+            "export const collections = {{ blog: defineCollection({{ loader: glob({{ pattern: {pattern}, base: 'src/blog' }}) }}) }};"
+        );
+        let entry = "---\ntitle: Hi\n---\n";
+        let site = [
             "post.md",
             "_draft.md",
             "README.md",
             "2024/old.md",
             "images/a.png",
-        ] {
-            std::fs::write(root.join("src/blog").join(file), "---\ntitle: Hi\n---\n").unwrap();
-        }
-        std::fs::write(
-            root.join("src/content.config.ts"),
-            format!(
-                "export const collections = {{ blog: defineCollection({{ loader: glob({{ pattern: {pattern}, base: 'src/blog' }}) }}) }};"
-            ),
-        )
-        .unwrap();
+        ]
+        .into_iter()
+        .fold(Site::new(&config), |site, file| {
+            site.file(&format!("src/blog/{file}"), entry)
+        });
+        let root = site.root();
 
         let mut settings = crate::models::preferences::ProjectSettingsData::default();
         settings.collections.insert(
@@ -1242,7 +1238,7 @@ mod tests {
             },
         );
         let scan = collections::scan_project(&root, &settings, &Default::default());
-        (temp, scan.collections.into_iter().next().unwrap())
+        (site, scan.collections.into_iter().next().unwrap())
     }
 
     /// The collection's folder stands in for the project the listings check

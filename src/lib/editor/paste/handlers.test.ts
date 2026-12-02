@@ -4,13 +4,6 @@ import { EditorState, EditorSelection } from '@codemirror/state'
 import { markdown } from '@codemirror/lang-markdown'
 import { handlePaste, isClipboardUrl, markdownToPaste } from './handlers'
 
-// Mock URL detection
-vi.mock('../urls/detection', () => ({
-  isValidUrl: vi.fn(),
-}))
-
-const mockIsValidUrl = vi.mocked(await import('../urls/detection')).isValidUrl
-
 // Mock dispatch function
 const mockDispatch = vi.fn()
 
@@ -47,36 +40,14 @@ describe('Paste Handlers', () => {
   })
 
   describe('isClipboardUrl', () => {
-    it('should return true for valid URL', () => {
-      mockIsValidUrl.mockReturnValue(true)
-
-      const result = isClipboardUrl('https://example.com')
-
-      expect(result).toBe(true)
-      expect(mockIsValidUrl).toHaveBeenCalledWith('https://example.com')
-    })
-
-    it('should return false for invalid URL', () => {
-      mockIsValidUrl.mockReturnValue(false)
-
-      const result = isClipboardUrl('not a url')
-
-      expect(result).toBe(false)
-      expect(mockIsValidUrl).toHaveBeenCalledWith('not a url')
-    })
-
-    it('should return false for null clipboard text', () => {
-      const result = isClipboardUrl(null)
-
-      expect(result).toBe(false)
-      expect(mockIsValidUrl).not.toHaveBeenCalled()
-    })
-
-    it('should return false for empty clipboard text', () => {
-      const result = isClipboardUrl('')
-
-      expect(result).toBe(false)
-      expect(mockIsValidUrl).toHaveBeenCalledWith('')
+    it.each([
+      ['https://example.com', true],
+      ['  https://example.com  ', true],
+      ['not a url', false],
+      ['', false],
+      [null, false],
+    ])('%j: %s', (text, expected) => {
+      expect(isClipboardUrl(text)).toBe(expected)
     })
   })
 
@@ -97,8 +68,6 @@ describe('Paste Handlers', () => {
       const view = createMockView('Hello world', { from: 0, to: 5 })
       const event = createMockClipboardEvent('just text')
 
-      mockIsValidUrl.mockReturnValue(false)
-
       const result = handlePaste(view, event)
 
       expect(result).toBe(false)
@@ -108,8 +77,6 @@ describe('Paste Handlers', () => {
     it('should return false when no text is selected', () => {
       const view = createMockView('Hello world', { from: 5, to: 5 })
       const event = createMockClipboardEvent('https://example.com')
-
-      mockIsValidUrl.mockReturnValue(true)
 
       const result = handlePaste(view, event)
 
@@ -121,8 +88,6 @@ describe('Paste Handlers', () => {
       const view = createMockView('Hello   world', { from: 5, to: 8 })
       const event = createMockClipboardEvent('https://example.com')
 
-      mockIsValidUrl.mockReturnValue(true)
-
       const result = handlePaste(view, event)
 
       expect(result).toBe(false)
@@ -132,8 +97,6 @@ describe('Paste Handlers', () => {
     it('should create markdown link when pasting URL over selected text', () => {
       const view = createMockView('Hello world', { from: 0, to: 5 })
       const event = createMockClipboardEvent('https://example.com')
-
-      mockIsValidUrl.mockReturnValue(true)
 
       const result = handlePaste(view, event)
 
@@ -147,8 +110,6 @@ describe('Paste Handlers', () => {
     it('should handle URLs with whitespace', () => {
       const view = createMockView('Hello world', { from: 0, to: 5 })
       const event = createMockClipboardEvent('  https://example.com  ')
-
-      mockIsValidUrl.mockReturnValue(true)
 
       const result = handlePaste(view, event)
 
@@ -165,8 +126,6 @@ describe('Paste Handlers', () => {
         to: 20,
       })
       const event = createMockClipboardEvent('https://example.com')
-
-      mockIsValidUrl.mockReturnValue(true)
 
       const result = handlePaste(view, event)
 
@@ -187,8 +146,6 @@ describe('Paste Handlers', () => {
         'https://very-long-domain.example.com/path/to/resource?param1=value1&param2=value2#section'
       const event = createMockClipboardEvent(longUrl)
 
-      mockIsValidUrl.mockReturnValue(true)
-
       const result = handlePaste(view, event)
 
       expect(result).toBe(true)
@@ -202,8 +159,6 @@ describe('Paste Handlers', () => {
       const view = createMockView('Hello world', { from: 0, to: 0 })
       const event = createMockClipboardEvent('https://example.com')
 
-      mockIsValidUrl.mockReturnValue(true)
-
       const result = handlePaste(view, event)
 
       expect(result).toBe(false)
@@ -216,8 +171,6 @@ describe('Paste Handlers', () => {
         to: 23,
       })
       const event = createMockClipboardEvent('https://example.com')
-
-      mockIsValidUrl.mockReturnValue(true)
 
       const result = handlePaste(view, event)
 
@@ -236,8 +189,6 @@ describe('Paste Handlers', () => {
       const view = createMockView('Hello', { from: 0, to: 5 })
       const event = createMockClipboardEvent('https://example.com')
 
-      mockIsValidUrl.mockReturnValue(true)
-
       const result = handlePaste(view, event)
 
       expect(result).toBe(true)
@@ -250,8 +201,6 @@ describe('Paste Handlers', () => {
     it('should handle selection with newlines', () => {
       const view = createMockView('Hello\nworld', { from: 0, to: 11 })
       const event = createMockClipboardEvent('https://example.com')
-
-      mockIsValidUrl.mockReturnValue(true)
 
       const result = handlePaste(view, event)
 
@@ -270,11 +219,7 @@ describe('Paste Handlers', () => {
       const view = createMockView('Hello world', { from: 0, to: 5 })
       const event = createMockClipboardEvent('  https://example.com  ')
 
-      mockIsValidUrl.mockReturnValue(true)
-
       handlePaste(view, event)
-
-      expect(mockIsValidUrl).toHaveBeenCalledWith('https://example.com')
     })
 
     it('should handle clipboard data with different MIME types', () => {
@@ -287,8 +232,6 @@ describe('Paste Handlers', () => {
           }),
         },
       } as unknown as ClipboardEvent
-
-      mockIsValidUrl.mockReturnValue(true)
 
       const result = handlePaste(view, event)
 

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FileEntry } from '@/lib/bindings'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
-import { makeCollection, makeScan } from '../../test/fixtures'
+import { makeCollection, makeFileEntry, makeScan } from '../../test/fixtures'
+import { mockCommands, type CommandHandlers } from '../../test/ipc'
 import { mockToast, resetToastMocks } from '../../test/mocks/toast'
 import { queryClient } from '../query-client'
 import { queryKeys } from '../query-keys'
@@ -17,20 +17,15 @@ import {
 
 const blog = makeCollection({ name: 'blog' })
 
-const entry = (name: string): FileEntry => ({
-  id: `blog/${name}`,
-  name,
-  path: `${blog.path}/${name}.md`,
-  extension: 'md',
-  collection: 'blog',
-  last_modified: null,
-  frontmatter: null,
-  is_entry: true,
-})
+type RenameEntry = NonNullable<CommandHandlers['renameEntry']>
+
+const entry = (name: string) => makeFileEntry(`blog/${name}`)
 
 describe('renameOpenFile', () => {
+  const renameEntry = vi.fn<RenameEntry>(() => entry('trip-lake').path)
+
   beforeEach(() => {
-    globalThis.mockTauri.reset()
+    mockCommands({ renameEntry, resolveFileEntry: () => entry('trip-lake') })
     resetToastMocks()
     useProjectStore.setState({ projectPath: '/site' })
     queryClient.setQueryData(queryKeys.collections('/site'), makeScan([blog]))
@@ -42,16 +37,12 @@ describe('renameOpenFile', () => {
 
   it('points saves of the old path at the new one until the store follows', async () => {
     let finishRename = () => {}
-    globalThis.mockTauri.invoke.mockImplementation((cmd: string) => {
-      if (cmd === 'rename_entry') {
-        return new Promise(resolve => {
+    renameEntry.mockImplementation(
+      () =>
+        new Promise(resolve => {
           finishRename = () => resolve(entry('trip-lake').path)
         })
-      }
-      if (cmd === 'resolve_file_entry')
-        return Promise.resolve(entry('trip-lake'))
-      return Promise.resolve(null)
-    })
+    )
 
     const renaming = renameOpenFile('trip-lake')
     const saveTo = renameUnderWay(entry('2026-01-05').path)
@@ -70,8 +61,7 @@ describe('renameOpenFile', () => {
     })
 
     await renameOpenFile('trip-lake')
-    const commands = globalThis.mockTauri.invoke.mock.calls.map(([cmd]) => cmd)
-    expect(commands).not.toContain('rename_entry')
+    expect(renameEntry).not.toHaveBeenCalled()
     expect(mockToast.info).toHaveBeenCalled()
   })
 })
@@ -85,10 +75,11 @@ describe('renameNewFileFromTitle', () => {
         fileNamePattern: { value: pattern, source: 'set' },
       },
     })
-  const renames = () =>
-    globalThis.mockTauri.invoke.mock.calls.filter(
-      ([cmd]) => cmd === 'rename_entry'
-    ).length
+  const renameEntry = vi.fn<RenameEntry>(() => entry('trip-lake').path)
+  const scanDirectory = vi.fn<NonNullable<CommandHandlers['scanDirectory']>>(
+    () => ({ subdirectories: [], files: [] })
+  )
+  const renames = () => renameEntry.mock.calls.length
 
   const start = (pattern: string, title: string) => {
     queryClient.setQueryData(
@@ -104,14 +95,11 @@ describe('renameNewFileFromTitle', () => {
   }
 
   beforeEach(() => {
-    globalThis.mockTauri.reset()
     useProjectStore.setState({ projectPath: '/site' })
-    globalThis.mockTauri.invoke.mockImplementation((cmd: string) => {
-      if (cmd === 'rename_entry')
-        return Promise.resolve(entry('trip-lake').path)
-      if (cmd === 'resolve_file_entry')
-        return Promise.resolve(entry('trip-lake'))
-      return Promise.resolve(null)
+    mockCommands({
+      renameEntry,
+      scanDirectory,
+      resolveFileEntry: () => entry('trip-lake'),
     })
   })
 
@@ -158,11 +146,8 @@ describe('renameNewFileFromTitle', () => {
     rememberNewFile(entry('03').path, 'Untitled')
 
     await renameNewFileFromTitle()
-    const calls = globalThis.mockTauri.invoke.mock.calls
-    expect(calls.map(([cmd]) => cmd)).not.toContain('scan_directory')
-    expect(calls.find(([cmd]) => cmd === 'rename_entry')?.[1]).toMatchObject({
-      stem: '03-my-trip-to-the-lake',
-    })
+    expect(scanDirectory).not.toHaveBeenCalled()
+    expect(renameEntry.mock.calls[0]![2]).toBe('03-my-trip-to-the-lake')
   })
 
   it('doesn’t rename another file opened while it reads the folder', async () => {
@@ -170,21 +155,15 @@ describe('renameNewFileFromTitle', () => {
     useEditorStore.setState({ currentFile: entry('trip') })
     rememberNewFile(entry('trip').path, 'Untitled')
     let finishScan = () => {}
-    globalThis.mockTauri.invoke.mockImplementation((cmd: string) =>
-      cmd === 'scan_directory'
-        ? new Promise(resolve => {
-            finishScan = () => resolve({ subdirectories: [], files: [] })
-          })
-        : Promise.resolve(null)
+    scanDirectory.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finishScan = () => resolve({ subdirectories: [], files: [] })
+        })
     )
 
     const renaming = renameNewFileFromTitle()
-    await vi.waitFor(() =>
-      expect(globalThis.mockTauri.invoke).toHaveBeenCalledWith(
-        'scan_directory',
-        expect.anything()
-      )
-    )
+    await vi.waitFor(() => expect(scanDirectory).toHaveBeenCalled())
     useEditorStore.setState({ currentFile: entry('other') })
     finishScan()
     await renaming
@@ -205,8 +184,7 @@ describe('renameFile', () => {
   const to = entry('new-name').path
 
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    globalThis.mockTauri.invoke.mockResolvedValue(entry('new-name'))
+    mockCommands({ resolveFileEntry: () => entry('new-name') })
     useEditorStore.setState({
       currentFile: entry('old-name'),
       isDirty: true,

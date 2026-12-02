@@ -3,35 +3,24 @@ import { ask } from '@tauri-apps/plugin-dialog'
 import { deleteFile } from './delete'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
-import type { GlobalSettings } from '@/lib/bindings'
-import type { FileEntry } from '@/types'
+import { makeFileEntry, makeGlobalSettings } from '@/test/fixtures'
+import { commandError, mockCommands } from '@/test/ipc'
 
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask: vi.fn() }))
 
-const open: FileEntry = {
-  id: 'blog/post',
-  name: 'post',
-  path: '/site/src/content/blog/post.md',
-  extension: 'md',
-  collection: 'blog',
-  last_modified: null,
-  frontmatter: null,
-  is_entry: true,
-}
+const open = makeFileEntry('blog/post')
 
 function setPermanentlyDelete(on: boolean) {
   useProjectStore.setState({
-    globalSettings: {
-      general: { permanentlyDeleteFiles: on },
-    } as GlobalSettings,
+    globalSettings: makeGlobalSettings({ permanentlyDeleteFiles: on }),
   })
 }
 
 describe('deleteFile', () => {
+  const deleteCommand = vi.fn(() => null)
+
   beforeEach(() => {
-    vi.clearAllMocks()
-    globalThis.mockTauri.reset()
-    globalThis.mockTauri.invoke.mockResolvedValue(null)
+    mockCommands({ deleteFile: deleteCommand })
     setPermanentlyDelete(false)
     useEditorStore.setState({
       currentFile: open,
@@ -44,11 +33,7 @@ describe('deleteFile', () => {
     expect(await deleteFile(open.path, '/site', 'Post')).toBe(true)
 
     expect(ask).not.toHaveBeenCalled()
-    expect(globalThis.mockTauri.invoke).toHaveBeenCalledWith('delete_file', {
-      filePath: open.path,
-      projectRoot: '/site',
-      permanent: false,
-    })
+    expect(deleteCommand).toHaveBeenCalledWith(open.path, '/site', false)
   })
 
   it('asks before deleting permanently, when the preference is on', async () => {
@@ -58,11 +43,7 @@ describe('deleteFile', () => {
     expect(await deleteFile(open.path, '/site', 'Post')).toBe(true)
 
     expect(ask).toHaveBeenCalledOnce()
-    expect(globalThis.mockTauri.invoke).toHaveBeenCalledWith('delete_file', {
-      filePath: open.path,
-      projectRoot: '/site',
-      permanent: true,
-    })
+    expect(deleteCommand).toHaveBeenCalledWith(open.path, '/site', true)
   })
 
   it('leaves the file when a permanent delete is declined', async () => {
@@ -71,7 +52,7 @@ describe('deleteFile', () => {
 
     expect(await deleteFile(open.path, '/site', 'Post')).toBe(false)
 
-    expect(globalThis.mockTauri.invoke).not.toHaveBeenCalled()
+    expect(deleteCommand).not.toHaveBeenCalled()
     expect(useEditorStore.getState().currentFile).toEqual(open)
   })
 
@@ -89,7 +70,7 @@ describe('deleteFile', () => {
   })
 
   it('throws and keeps the file open when the delete fails', async () => {
-    globalThis.mockTauri.invoke.mockRejectedValue('Permission denied')
+    mockCommands({ deleteFile: () => commandError('Permission denied') })
 
     await expect(deleteFile(open.path, '/site', 'Post')).rejects.toThrow(
       'Permission denied'

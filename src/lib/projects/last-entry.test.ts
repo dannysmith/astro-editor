@@ -2,18 +2,22 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushLastEntry, rememberLastEntry } from './last-entry'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
+import { mockCommands } from '@/test/ipc'
 
+const setLastEntry = vi.fn<
+  (projectId: string, filePath: string | null) => null | Promise<null>
+>(() => null)
 const writes = () =>
-  globalThis.mockTauri.invoke.mock.calls
-    .filter(([cmd]) => cmd === 'set_last_entry')
-    .map(([, args]) => args as { projectId: string; filePath: string | null })
+  setLastEntry.mock.calls.map(([projectId, filePath]) => ({
+    projectId,
+    filePath,
+  }))
 
 describe('remembering the last entry', () => {
   beforeEach(async () => {
-    globalThis.mockTauri.reset()
-    globalThis.mockTauri.invoke.mockResolvedValue(null)
+    mockCommands({ setLastEntry })
     await flushLastEntry()
-    globalThis.mockTauri.invoke.mockClear()
+    setLastEntry.mockClear()
     useProjectStore.setState({ currentProjectId: 'blog', projectPath: null })
     vi.useFakeTimers()
   })
@@ -45,7 +49,7 @@ describe('remembering the last entry', () => {
 
   it('waits for a write already under way when flushed', async () => {
     let finishWrite = () => {}
-    globalThis.mockTauri.invoke.mockImplementation(
+    setLastEntry.mockImplementation(
       () => new Promise(resolve => (finishWrite = () => resolve(null)))
     )
     rememberLastEntry('/sites/blog/a.md')

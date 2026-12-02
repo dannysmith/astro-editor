@@ -6,7 +6,7 @@ TypeScript tests use Vitest with React Testing Library in jsdom. Rust tests are 
 
 - **Unit tests sit next to their source:** `formatting.ts` and `formatting.test.ts` in the same folder. This covers single modules, hooks and components.
 - **`__tests__/` is only for integration tests** that span modules, like store + query + Tauri flows. For example `src/store/__tests__/`.
-- **`src/test/` is infrastructure only:** the global setup, `test-utils.tsx`, shared fixtures (`fixtures.ts`), helpers (`utils/integration-helpers.tsx`) and mocks (`mocks/toast.ts`). No tests.
+- **`src/test/` is infrastructure only:** the global setup, the fake Rust side (`ipc.ts`), `renderWithProviders` (`test-utils.tsx`), fixtures (`fixtures.ts`), a real editor view (`editor.ts`) and the toast mock (`mocks/toast.ts`). No tests.
 - **`scripts/*.test.ts` run in the same suite.** `vitest.config.ts` has no `include`, so Vitest's default pattern picks them up alongside `src/`.
 
 ## Running them
@@ -15,26 +15,35 @@ TypeScript tests use Vitest with React Testing Library in jsdom. Rust tests are 
 - **Vitest runs on Node,** through its `#!/usr/bin/env node` shebang, even when started with bun. Don't add `--bun`, which would run Vitest on bun's runtime instead; CI has a `setup-node` step for the same reason.
 - `bun run rust:test` runs the Rust tests.
 
-## Global mocks
+## What every test starts with
 
-`src/test/setup.ts` runs before every test file and mocks these globally:
+`src/test/setup.ts` and `vitest.config.ts` give every test the same start, so tests can run in any order (`--sequence.shuffle` passes):
 
-- `invoke` (`@tauri-apps/api/core`) and `listen` (`@tauri-apps/api/event`). The mocks are on `globalThis.mockTauri`, with a `reset()`.
-- `@tauri-apps/plugin-log`. Vitest loads plugin-log outside its module graph, so the `invoke` mock never reaches it and its real `invoke` throws. Mocking it once here lets app code import it directly.
+- **A fake Rust side** (`src/test/ipc.ts`), installed with Tauri's own `mockIPC`. The real bindings, event API and plugin-log run on top of it. Any command the test hasn't stubbed fails the test, even when the app code catches the error, so nothing "succeeds" by accident.
+- **Every Zustand store back at its initial state.** Setup mocks Zustand's `create` to remember each store's initial state and puts it back after each test.
+- **An empty `queryClient` singleton** (`lib/query-client`), which `projectStore` and `editorStore` use directly. Tests seed it with `setQueryData` and read it back.
+- **Mocks reset** (`mockReset`): calls cleared and implementations back to the ones each `vi.fn` was made with.
+- **New York time and US English** (`TZ` and `LC_ALL` in `vitest.config.ts`). West of UTC, `new Date('YYYY-MM-DD')` lands on the day before, so the date tests can catch it; in UTC, where CI runs, they couldn't.
 
-Because these are global, a test can pass against a mock without anyone noticing. If you're testing code that reads settings or calls Tauri, check which version you're getting.
+## Faking Tauri commands
 
-Settings are resolved in Rust and reach the frontend in the project scan, so tests that need a collection or its settings build one with `makeCollection` and `makeScan` from `src/test/fixtures.ts`.
+Stub the commands the code under test calls with `mockCommands`, named as in `commands` and given the binding's arguments in order. Handlers return what the Rust command returns, or fail with `commandError(message)`, which arrives as Rust's errors do (a string, so the binding resolves to `{ status: 'error' }`). A `vi.fn` handler records the calls:
 
-## Mocking Tauri commands
+```ts
+const saveMarkdownContent = vi.fn(() => '---\ntitle: A\n---')
+mockCommands({ saveMarkdownContent, saveRecoveryData: () => commandError('disk full') })
+// …
+expect(saveMarkdownContent.mock.calls[0]![4]).toBe(imports)
+```
 
-Mock `commands` from `@/lib/bindings` when testing code that calls them. Commands that return a Rust `Result` don't throw: they resolve to `{ status: 'ok', data }` or `{ status: 'error', error }`, so mocks must return that shape. A mock that returns a bare value or rejects makes the code under test take a path it never takes in the app. `src/lib/files/fileProcessing.test.ts` shows mocks for both the `ok` and `error` shapes.
+Don't `vi.mock` `@/lib/bindings` or other modules of our own: a hand-written stand-in for our code can drift from it and still pass. Fake only the outside world: IPC, and plugins like `@tauri-apps/plugin-dialog` that open native UI. Rust's events go through the same fake: `emit('file-changed', payload)` from `@tauri-apps/api/event` reaches the app's `listen` handlers. `src/hooks/editor/useEditorActions.test.tsx` is the model for tests of a flow.
 
-## Components and queries
+## Fixtures
 
-`renderWithProviders` in `src/test/test-utils.tsx` wraps a component in a fresh `QueryClient` with `retry: false` and `refetchOnWindowFocus: false`, so a failing query fails at once instead of retrying until the test times out. It returns the `queryClient` too. `src/components/frontmatter/FrontmatterPanel.test.tsx` uses it.
-
-`projectStore` imports the `queryClient` singleton from `lib/query-client` directly, so tests that drive the stores mock that module; otherwise `invalidateQueries` can hang. See the tests in `src/store/__tests__/`, which also show fake timers for auto-save.
+- `makeCollection` and `makeScan` build collections and a project scan as Rust resolves them, settings included (settings reach the frontend in the scan).
+- `makeFileEntry('blog/post')` is an entry as `scan_directory` lists it, and `makeGlobalSettings()` the global settings at their defaults.
+- `makeEditor(doc, { selection, extensions })` (`src/test/editor.ts`) is a real CodeMirror view, destroyed when the test ends. Test editor commands on one and assert on the resulting text and selection.
+- `renderWithProviders` (`src/test/test-utils.tsx`) wraps a component in a fresh `QueryClient` with `retry: false` and `refetchOnWindowFocus: false`, so a failing query fails at once instead of retrying until the test times out. It returns the `queryClient` too.
 
 ## Test projects
 
@@ -46,6 +55,6 @@ Mock `commands` from `@/lib/bindings` when testing code that calls them. Command
 
 ## Rust tests
 
-Rust tests are `#[cfg(test)] mod tests` blocks inside the module they test, using `tempfile` for anything that touches the filesystem.
+Rust tests are `#[cfg(test)] mod tests` blocks inside the module they test, using `tempfile` for anything that touches the filesystem. `src-tauri/src/test_support.rs` holds what tests share: `Site`, a project in a temporary folder (`Site::new(config).file(path, content)`, or `Site::copy_of` a site in `test-data/`), `test_data()`, and `check_snapshot` for text snapshots.
 
 Four tests are `#[ignore]`d on purpose. `export_bindings` in `src-tauri/src/bindings.rs` writes `src/lib/bindings.ts`, so it shouldn't run with every `cargo test`; AGENTS.md's Tauri commands section says when to run it. The three HEIC tests need macOS's HEVC decoder, which sandboxes block; `test-data/README.md` says how to run them.

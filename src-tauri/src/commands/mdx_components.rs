@@ -95,19 +95,14 @@ pub async fn project_dependencies(project_path: String) -> Result<Vec<String>, S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::Site;
 
     #[tokio::test]
     async fn scans_each_folder_listing_a_component_once() {
-        let dir = tempfile::tempdir().unwrap();
         let component = "---\ninterface Props { label: string }\n---\n<slot />\n";
-        for path in [
-            "src/components/mdx/Callout.astro",
-            "src/components/unique/Map.astro",
-        ] {
-            let path = dir.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, component).unwrap();
-        }
+        let site = Site::new("")
+            .file("src/components/mdx/Callout.astro", component)
+            .file("src/components/unique/Map.astro", component);
 
         let folders = [
             "src/components/mdx",
@@ -115,7 +110,7 @@ mod tests {
             "src/components",
         ];
         let components = scan_mdx_components(
-            dir.path().to_string_lossy().to_string(),
+            site.root().to_string_lossy().to_string(),
             folders.map(String::from).to_vec(),
         )
         .await
