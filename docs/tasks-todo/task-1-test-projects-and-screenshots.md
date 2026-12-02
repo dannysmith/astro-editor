@@ -103,7 +103,7 @@ Retake the website's screenshots from `demo`, in light and dark, and make it eas
 **The few the script doesn't take** (every other screenshot the site shows comes from it; the docs have no other kind of image):
 
 - `main-demo-image-vscode` (home page): Danny retakes it by hand, of the showcase article. Whether VS Code's Update button shows doesn't matter.
-- `ae-intro-vscode-screenshot` (introduction page): stays as it is. It shows deliberate clutter (an Update button, an uncommitted `sourceURL`), so `demo`'s `notes/one-pot-pasta-recipe.mdx` is kept exactly as it shows it, beside `ai-intro-screenshot` of the same file.
+- `ae-intro-vscode-screenshot` (introduction page): stays as it is. It shows deliberate clutter (an Update button, an uncommitted `sourceURL`), so `demo`'s `notes/one-pot-pasta-recipe.mdx` is kept exactly as it shows it, beside `ae-intro` of the same file.
 - `mdx-builder-starlight` and `mdx-builder-starlight-icons`: scripted, taken from phase 7's `starlight` project.
 
 The project list is scripted: demo and a few empty folders, one of them missing, in a smaller window like the command palette's. The script swaps them into the dev app's project registry and puts the real one back.
@@ -287,3 +287,15 @@ Still to do elsewhere: the intro video's mock title bar still says `demo-project
 ## Phase 10: Review and cleaning up
 
 This phase doesn't need to focus much on the actual content of the demo sites, but instead we should use it to take a step back and maybe have some sub-agents do a review of the code that we have written outside our demo sites in this branch for opportunities to simplify and refactor. We should also look over our docs, developer docs, and anywhere else in here for anything which is now incorrect or misleading or overcomplicated. This is really just a final pass before we call this task complete.
+
+*Settled:* three independent reviewers, each reading only what this branch changed (`git diff main...HEAD`), so anything older is left for tasks 2–4. Each writes findings to `docs/tasks-todo/temporary/review-<area>.md`, and we go through them together before changing anything.
+
+- **Scripts and the agent bridge:** `scripts/app.ts`, `app-shots.ts`, `test-projects.ts`, `git-history.sh`, `setup.ts`, `generate-icons.ts`, `icons/render-display-icon.py`, `src/lib/agent-bridge/`, and the test projects' `.git-history.sh` files
+- **App, website and config:** the sort and About panel changes in the app, the website's screenshot plugin, `Screenshot`, home page, `compose-images.mjs` and video changes, and the tooling config
+- **Docs:** every doc, README, skill and agent file the branch changed, checked against the code for anything wrong, misleading or overcomplicated
+
+*Decided with Danny:* fix every finding in the three review files except two: the zoom's lack of a fallback for browsers without invoker commands (the page works without it), and tidying the video's list of shot names. The Blender script keeps its name. Ties in the Order sort stay numeric by file name (better for `order` collections and unpadded numbers), and the comment and docs stop claiming it matches Starlight's sidebar exactly.
+
+- [x] Run the reviews
+- [x] Go through the findings with Danny and record the decisions here
+- [x] Make the changes Danny approves
