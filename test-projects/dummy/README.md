@@ -2,8 +2,6 @@
 
 Danny's personal site, in miniature: articles, notes and projects about making software. It starts from how a real site would be written, with extra files for trying things in Astro Editor (a Markdown demonstration, a long piece of prose, a scratchpad). It's for running through AE in a few minutes to check it feels right, and for general use. Files that test one awkward case belong in `kitchen-sink`.
 
-Open the copy in `temp-test-projects/dummy` (`bun run test-projects reset dummy` puts it back), not this folder.
-
 | Collection | Where | What it has |
 | --- | --- | --- |
 | `articles` | `src/content/articles`, flat | Dated file names, mostly MDX (many without components), four drafts (two from years ago), a nested `cover` object with an image, tags, `author`, `series` and `relatedArticles` references, a `slug` (`bun-cli`), a guest post on another platform, and `_a-half-finished-thought.md`, which the pattern leaves out |
@@ -30,12 +28,10 @@ Images that AE would have added are where it puts them: `src/assets/<collection>
 
 `src/components/mdx/` holds the components to insert with the component builder. Most are Astro, covering literal unions with defaults and slots (`Callout`), a slot and nothing else (`Center`), images (`Figure`), collection entries from a folder (`RelatedPost`) and from a JSON file (`AuthorCard`), numbers with defaults (`ProgressBar`), arrays (`ColorPalette`), JSDoc on props (`YouTube`, `PullQuote`), and plain optional strings (`BookmarkCard`). There's one each in React (`UpdateNote`, a date), Svelte (`Poll`) and Vue (`Spoiler`, runtime `defineProps`). `src/components/ui/` is the site's own header and footer, which aren't for inserting.
 
-`.git-history.sh` makes the history for `bun run test-projects external dummy`: commits by Danny and Sam over two months including a rename, one commit not pushed, a commit of Sam's on the remote that the copy hasn't pulled (so a push is rejected until it pulls), and an uncommitted edit.
+`.git-history.sh` makes the history for `bun run test-projects external dummy`: commits by you (your git identity) and Sam over two months including a rename, one commit not pushed, a commit of Sam's on the remote that the copy hasn't pulled (so a push is rejected until it pulls), and an uncommitted edit.
 
-Project settings live in AE's app data, so they survive a reset but not a new machine or a fork. Dummy is meant to be used with these:
+Dummy is meant to be used with these project settings:
 
 - **Project:** Add imports for components and Reorder frontmatter both on.
 - **`articles`, `notes`:** file name pattern `{YYYY-MM-DD}-{slug}`.
 - **`projects`:** file name pattern `{slug}`, description field `byline`, published date field `startDate`.
-
-After changing `src/content.config.ts`, run `bun run astro sync` here and commit the regenerated `.astro/`.

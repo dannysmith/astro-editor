@@ -7,7 +7,3 @@ The same small site as the other `version-astro-*` projects, in the content coll
 - The schema and posts are the same as `version-astro-5`'s
 
 **Never upgrade it.** Astro 6 dropped this format. Its dependencies are pinned to exact versions and its `bun.lock` is committed. Leave it out of dependency updates.
-
-Open the copy in `temp-test-projects/version-astro-5-legacy` (`bun run test-projects reset version-astro-5-legacy` puts it back), not this folder.
-
-After changing `src/content/config.ts`, run `bun run astro sync` here and commit the regenerated `.astro/`.

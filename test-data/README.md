@@ -1,6 +1,6 @@
 # Test data
 
-Everything the automated tests read, Rust and TypeScript alike. Changing anything here can fail them, so each folder's README says which tests use it and how to regenerate snapshots.
+Everything the automated tests read. Changing anything here can fail them, so each folder's README says which tests use it and how to regenerate snapshots.
 
 - `frontmatter/`: real and handwritten frontmatter, for reading frontmatter as Astro does and writing it back unchanged
 - `mdx-imports/`: real and handwritten MDX import blocks, and tiny sites for each way sites write imports

@@ -1,6 +1,6 @@
 # Kitchen sink: for agents
 
-A starting point for testing Astro Editor in the dev app. Work in the copy, `temp-test-projects/kitchen-sink`: change, add and delete files freely, and `bun run test-projects reset kitchen-sink` puts it back. Open it with `bun run app open-project <path to the copy>`.
+A starting point for testing Astro Editor in the dev app. Work in the copy, `temp-test-projects/kitchen-sink`: change, add and delete files freely, and `bun run test-projects reset kitchen-sink` puts it back. Open it with `bun run app open-project`.
 
 Most files open by saying what they're good for testing, in their first paragraph or a `> Good for testing:` line, so searching the copy for a feature usually finds a file to start from. If nothing fits, copy the closest file and change it. Any file in the copy is yours to edit for the work in hand. `articles/2026-11-30-scratchpad.mdx` and `notes/2026-11-30-playground.md`, at the top of their lists, are there for when no other file suits; there's nothing special about them.
 
@@ -17,9 +17,9 @@ Most files open by saying what they're good for testing, in their first paragrap
 | `schemaless` | `schemaless/` | No schema: AE works out the fields from the files |
 | `authors`, `links` | `authors.json`, `src/loaders/bookmarks.ts` | A JSON collection the others reference, and one from code, listed under Other Collections |
 
-Files whose names start with `_` would fail Astro's validation on purpose (missing required fields, wrong types, unreadable YAML), so Astro skips them and the site still builds. AE lists them, dimmed, when Show files Astro skips is on in the collection's settings.
+Files whose names start with `_` are invalid on purpose (missing required fields, wrong types, unreadable YAML). The collections' patterns leave out `_` files, so Astro skips them and the site still builds. AE lists them, dimmed, when Show files Astro skips is on in the collection's settings.
 
-For example: to work on the frontmatter panel's image controls, open `all-field-types/everything-filled.md`. To check what the component builder writes, insert a component into an MDX file and compare it with `articles/2026-01-09-every-component.mdx`, which imports them every way a site might.
+For example: to work on the frontmatter panel's image controls, open `all-field-types/everything-filled.md`. To check what the component builder writes, insert a component into an MDX file and compare it with `articles/2026-01-09-every-component.mdx`, which imports them in several of the ways sites write them.
 
 ## Components
 
@@ -33,7 +33,13 @@ For example: to work on the frontmatter panel's image controls, open `all-field-
 
 ## Settings
 
-Project settings live in AE's app data, not here. Use these unless you're testing a setting:
+Project settings live in AE's app data, not here, and a new worktree's dev app starts with none. Use these unless you're testing a setting:
 
 - **Project:** Add imports for components on.
 - **`articles`:** file name pattern `{YYYY-MM-DD}-{slug}`.
+
+To set both at once, with the project open:
+
+```bash
+bun run app eval "window.__agentBridge.setProjectSettings({ project: { addComponentImports: true }, collections: { articles: { fileNamePattern: '{YYYY-MM-DD}-{slug}' } } })"
+```

@@ -1,6 +1,6 @@
 # MDX import fixtures
 
-Real and handwritten MDX for testing how the editor reads the import block between an MDX file's frontmatter and its body, and how the component builder adds imports to it. None of it builds or runs. Use it for automated tests and for trying things by hand in the app.
+Real and handwritten MDX for testing how the editor reads the import block between an MDX file's frontmatter and its body, and how the component builder adds imports to it. None of it builds or runs. To try a file in the app, open a copy, not this folder: a save can change what the tests compare against.
 
 ## `files/`: finding the import block
 

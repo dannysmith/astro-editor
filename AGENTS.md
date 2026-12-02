@@ -104,7 +104,7 @@ Dev builds run as a separate app (`is.danny.astroeditor.dev`, "Astro Editor Dev"
 
 Project skills in `.claude/skills/`:
 
-- **app-control:** see and drive the running dev app: screenshots in light and dark, the UI outline, clicks and typing, the test project, the styleguide, logs. Use it whenever a change affects the UI.
+- **app-control:** see and drive the running dev app: screenshots in light and dark, the UI outline, clicks and typing, the test projects, the styleguide, logs. Use it whenever a change affects the UI.
 - **deps-update:** an interactive dependency update session across the repo, tracked in a task doc.
 - **codebase-hygiene:** find unused code and dependencies (knip) and duplication (jscpd), then clean up what Danny approves.
 
@@ -127,7 +127,7 @@ In `docs/developer/`. Read the ones for the area you're working in.
 - `optimization.md`: build and bundle settings
 - `releases.md`: cutting a release, hotfixes, test builds, CI, updates and signing
 - `agent-tooling.md`: the dev identity, agent bridge, styleguide and logs
-- `git.md`: the experimental Git panel: what it's for and what it isn't, running the user's git and its environment, which files go with an entry, staging and committing, pushing and pulling safely, and the test repositories
+- `git.md`: the experimental Git panel: what it's for and what it isn't, running the user's git and its environment, which files go with an entry, staging and committing, pushing and pulling safely, and the external test copies
 
 ## Tasks
 

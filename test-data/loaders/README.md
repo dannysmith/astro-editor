@@ -1,6 +1,6 @@
 # Loaders
 
-The personal site's collections plus the loader shapes AE can't read from the content config: custom loaders, third-party ones, inline ones, and collections imported or spread into the config. It's for comparing what AE infers about each collection with what Astro writes to its data store. To try it in the app, open a copy rather than this folder, e.g. `rsync -a --exclude node_modules test-data/loaders/ $TMPDIR/loaders/`.
+A small site's ordinary collections (`blog`, `notes`, `docs`, `authors`, `links`) plus the loader shapes AE can't read from the content config: custom loaders, third-party ones, inline ones, and collections imported or spread into the config. It's for comparing what AE infers about each collection with what Astro writes to its data store. To try it in the app, open a copy rather than this folder, e.g. `rsync -a --exclude node_modules test-data/loaders/ $TMPDIR/loaders/`.
 
 Rust tests read this project and its data store (`finds_unreadable_loaders_files_in_the_data_store` in `collections.rs`, `reads_a_store_astro_wrote` in `data_store.rs`), so changing it can fail them.
 

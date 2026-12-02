@@ -2,8 +2,6 @@
 
 An Astro site whose collections Astro Editor has to find from the content config, the loaders and Astro's data store, rather than assume `src/content/<name>`, and whose fields it can't guess. It's for trying how AE reads a project and the settings that fix what it gets wrong. Settings live in AE's app data, so trying them means setting them by hand.
 
-Open its copy, `temp-test-projects/unusual-structure` (`bun run test-projects reset unusual-structure` makes a fresh one), not this folder.
-
 | Collection | Where its files are | What it checks |
 | --- | --- | --- |
 | `posts` | `src/posts` | Content outside `src/content`. Dated file names. A draft field AE doesn't detect (`unpublished`), so it has to be set. `_idea.md` is left out by the pattern. `author` references `authors` |
@@ -20,5 +18,3 @@ Open its copy, `temp-test-projects/unusual-structure` (`bun run test-projects re
 The site icon is `public/favicon.ico`, to check AE reads ICO project icons.
 
 The home page lists every collection's entries with their files and references, and each Markdown or MDX entry has a page, so `bun run build` checks the whole site. `feed` and `bookmarks` warn that they're empty, which is expected.
-
-After changing `src/content.config.ts`, run `bun install` and `bun run astro sync` here and commit the regenerated `.astro/`.

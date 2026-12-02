@@ -4,6 +4,4 @@ The same small site as the other `version-astro-*` projects, frozen on Astro 5.1
 
 **Never upgrade it.** Its dependencies are pinned to exact versions and its `bun.lock` is committed. Leave it out of dependency updates.
 
-Open the copy in `temp-test-projects/version-astro-5` (`bun run test-projects reset version-astro-5` puts it back), not this folder.
-
-Its `src/content.config.ts` and content are kept the same as `version-astro-7`'s; its README describes them. After changing `src/content.config.ts`, run `bun run astro sync` here and commit the regenerated `.astro/`.
+Its `src/content.config.ts` and content are kept the same as `version-astro-7`'s; its README describes them.

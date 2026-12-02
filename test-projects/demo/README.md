@@ -2,7 +2,7 @@
 
 For showing Astro Editor off: the website's screenshots, live demos, screen shares and videos. It's Alex Morgan's blog about slow living, reading, travel and food, in American English. Everything in it is realistic and happy-path, with no test files or edge cases, and it changes rarely and deliberately, since public screenshots depend on its files.
 
-Open the copy in `temp-test-projects/demo` (`bun run test-projects reset demo` puts it back), not this folder. Screenshots use the external copy with its git history (`bun run test-projects external demo`).
+The website's screenshots use its external copy, with its git history (`bun run test-projects external demo`).
 
 | Collection | Where | What it shows |
 | --- | --- | --- |
@@ -29,12 +29,10 @@ Images that AE would have added are where it puts them, with dated names: `src/a
 
 `src/components/mdx/` holds the components for the component builder, with a barrel (`index.ts`) that some files import from as `@/components/mdx`. Most are Astro. `BookCard` is the one the builder screenshots fill in. `Recommendation` has as many kinds of prop as the builder reads: strings, numbers, booleans, literal unions with defaults, an array, a date, an image, entries from a content collection and from a JSON one, JSDoc and a slot. React (`UpdateNote`), Svelte (`Poll`) and Vue (`Spoiler`) have one each.
 
-`.git-history.sh` makes the external copy's history, for the Git tab: Alex Morgan's own identity with no signing or hooks, four commits over two months with the last not pushed, the Lisbon article mid-edit with two new photos in it and a third added and taken out again, an edit to a note, and the Copyedit draft never committed.
+`.git-history.sh` makes the external copy's history, for the Git tab: Alex Morgan's own identity with no signing or hooks, five commits over two months with the last not pushed, the Lisbon article mid-edit with two new photos in it and a third added and taken out again, an edit to a note, and the Copyedit draft never committed.
 
-Project settings live in AE's app data, so they survive a reset but not a new machine. Demo is meant to be used with these:
+Demo is meant to be used with these project settings, which the screenshots set for themselves:
 
 - **Project:** Add imports for components on.
 - **`articles`:** file name pattern `{YYYY-MM-DD}-{slug}`.
 - **`books`:** draft field `draftBookReview`, published date field `dateRead`.
-
-After changing `src/content.config.ts`, run `bun run astro sync` here and commit the regenerated `.astro/`.

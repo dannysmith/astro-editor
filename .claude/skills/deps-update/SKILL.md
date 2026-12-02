@@ -1,6 +1,6 @@
 ---
 name: deps-update
-description: Run an interactive dependency update session across the whole repo (main app JS + Rust, test fixtures, CI), tracked in a task doc so it can resume across sessions. Use when the user asks to update dependencies, review Dependabot PRs, or revisit held/pinned packages.
+description: Run an interactive dependency update session across the whole repo (main app JS + Rust, the test projects' Astro sites, CI), tracked in a task doc so it can resume across sessions. Use when the user asks to update dependencies, review Dependabot PRs, or revisit held/pinned packages.
 ---
 
 # Dependency Update Session
@@ -23,7 +23,7 @@ Work on a `deps-YYYY-MM-DD` branch; confirm the name with the user before creati
 
 - **Last time:** read the most recent `docs/tasks-done/*dependency-updates*` doc. Its holds table and follow-ups are the starting point: re-check each hold and say whether it still applies.
 - **Dependabot:** list the open Dependabot PRs. They are closed as superseded after merge. Note any GitHub Actions bumps; those get applied to the workflows.
-- **Outdated packages:** check JS and Cargo (`cargo update --dry-run` if `cargo-outdated` isn't installed) and the fixtures.
+- **Outdated packages:** check JS and Cargo (`cargo update --dry-run` if `cargo-outdated` isn't installed) and the Astro sites in `test-projects/` and `test-data/loaders`.
 - **Major bumps:** read the changelog for each, check whether it affects our usage by reading our code, and use Context7 before web search.
 - **Constraints:** read the documented ones in AGENTS.md and the dev docs. Know why each override and exact pin exists before touching it.
 
@@ -36,7 +36,7 @@ One commit (or a small group) per phase. Run `check:all` after each.
 1. **Hotfixes**: anything already broken on `main` or live for users goes first, so it can be cherry-picked into a patch release if the rest drags
 2. **Main app JS**: minor/patch within ranges, then majors one at a time
 3. **Rust**: `cargo update`, then major bumps. Keep every `@tauri-apps/*` JS package on the same major.minor as its Rust crate
-4. **Astro sites**: in each one in `test-data/` and each test project that isn't frozen, upgrade Astro (`@astrojs/upgrade`), run `astro sync` and `astro build`, and commit the regenerated `.astro/` (Rust tests read `test-data/`'s). Then `bun run test-projects reset` and open a few in the app. When a new Astro major comes out, freeze `version-astro-<n>` first (its README says how)
+4. **Astro sites**: in `test-data/loaders` and each test project that isn't frozen, upgrade Astro (`@astrojs/upgrade`), run `astro sync` and `astro build`, and commit the regenerated `.astro/`. In `test-data/loaders`, also run `bun run dev` briefly so `.astro/data-store.json` is rewritten (`sync` and `build` write the store to `node_modules/.astro/` instead); the Rust tests read it. Then `bun run test-projects reset` and open a few in the app. When a new Astro major comes out, freeze `version-astro-<n>` first (its README says how)
 5. **CI and scripts**: apply the Actions bumps from Dependabot and check that `scripts/` and the workflows still work with the new tools
 
 ## Known hazards

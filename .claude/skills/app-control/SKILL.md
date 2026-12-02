@@ -9,7 +9,7 @@ description: See and drive the running Astro Editor dev app with `bun run app`, 
 
 **Never start the dev server.** If `app status` says the app isn't running, ask Danny to start `bun run tauri:dev` in your checkout (the error names it). After Rust changes, `tauri dev` rebuilds and restarts the app by itself; poll `app status` until it answers.
 
-**Worktrees:** every checkout has its own dev app (a dev slot), and `bun run app` always drives the one for the checkout it runs in, so you never drive another session's app. `app status` shows the slot, port and branch. The screenshots, the test projects and the logs are this checkout's too.
+**Worktrees:** every checkout has its own dev app (a dev slot), and `bun run app` always drives the one for the checkout it runs in, so you never drive another session's app. `app status` shows the slot, port and branch. The screenshots, the copies in `temp-test-projects/` and the logs are this checkout's too. The external copies in `temp-external-test-projects-for-astro-editor/`, next to the main checkout, are shared by every worktree.
 
 ## The loop for UI work
 
@@ -28,7 +28,7 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 | `state` | Project, file, dirty flag, panels, modes, theme, editor selection, open dialogs and toasts |
 | `tree` | Outline of the visible UI. Controls get `[n]` refs for `click @n` and `fill @n` |
 | `shot [name]` | Light and dark PNGs. `--theme=light\|dark`, `--size=WxH` |
-| `shots [name...]` | Retake the website's screenshots in light and dark from `scripts/app-shots.ts`, with a contact sheet in `docs/tasks-todo/temporary/`. Needs `bun run test-projects external demo`. `--list`, `--out=<dir>`, `--setup <name>` then `--restore` for native UI |
+| `shots [name...]` | Retake the website's screenshots in light and dark from `scripts/app-shots.ts`, with a contact sheet in `docs/tasks-todo/temporary/`. Needs `bun run test-projects external demo`. `--list`, `--out=<dir>`, `--setup <name>` (add `--theme=dark` for its dark version) then `--restore` for native UI |
 | `open-project [path]` | Defaults to `temp-test-projects/kitchen-sink` |
 | `reset` | Recreates kitchen-sink's copy and reloads the project |
 | `open <file>` | Relative to the project or its `src/content`. The extension is optional |
@@ -45,7 +45,7 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 
 ## Test projects
 
-`app open-project` opens `temp-test-projects/kitchen-sink`, a gitignored copy of `test-projects/kitchen-sink` that's yours to edit freely; `app reset` puts it back. It has every field type and control, odd YAML, all the Markdown and MDX syntax, sorting cases and a big collection, and its `AGENTS.md` says what's where. The other test projects (a realistic site, a Starlight site, unusual layouts, older Astro versions) are listed in `test-projects/README.md`: open their copies in `temp-test-projects/` with `app open-project <path>`, and `bun run test-projects reset <name>` puts one back. For the Git tab, use an external copy (see `docs/developer/git.md`). Don't open or edit Danny's real projects unless he asks. The dev app has its own settings and data (`~/Library/Application Support/is.danny.astroeditor.dev`), separate from the installed app.
+`app open-project` opens `temp-test-projects/kitchen-sink`, a gitignored copy of `test-projects/kitchen-sink` that's yours to edit freely; `app reset` puts it back. It has every field type and control, odd YAML, all the Markdown and MDX syntax, sorting cases and a big collection, and its `AGENTS.md` says what's where. The other test projects (a realistic site, a Starlight site, unusual layouts, older Astro versions) are listed in `test-projects/README.md`: open their copies in `temp-test-projects/` with `app open-project <path>`, and `bun run test-projects reset <name>` puts one back. For the Git tab, use an external copy (see `docs/developer/git.md`). Project settings live in the dev app's data, so a new worktree's app starts with none; `test-projects/README.md` says how to set a project's with one command. Don't open or edit Danny's real projects unless he asks. The dev app has its own settings and data (`~/Library/Application Support/is.danny.astroeditor.dev`), separate from the installed app.
 
 ## Styleguide
 

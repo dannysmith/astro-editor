@@ -341,7 +341,8 @@ pub fn run() {
             let quit_item =
                 MenuItem::with_id(app, "quit", "Quit Astro Editor", true, Some("CmdOrCtrl+Q"))?;
 
-            // On macOS, Apple's standard About panel. It takes the icon and the
+            // Apple's standard About panel on macOS (muda's own dialog elsewhere,
+            // which ignores the credits). On macOS it takes the icon and the
             // copyright (bundle.copyright in tauri.conf.json, as NSHumanReadableCopyright)
             // from the app bundle. A dev build isn't bundled, so it has no copyright
             // there and would show a folder for the icon: give it the icon.
