@@ -144,9 +144,10 @@ async function waitForIdle(queryClient?: QueryClient, timeoutMs = 5000) {
  */
 async function settle(timeoutMs = 1000) {
   const deadline = performance.now() + timeoutMs
-  const loaded = [...document.images].filter(image => image.complete)
+  // decode() waits for an image that's still loading, too
+  const images = [...document.images]
   await Promise.race([
-    Promise.all(loaded.map(image => image.decode().catch(() => {}))),
+    Promise.all(images.map(image => image.decode().catch(() => {}))),
     sleep(timeoutMs),
   ])
   let positions = scrollPositions()

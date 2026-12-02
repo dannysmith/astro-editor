@@ -8,7 +8,7 @@
 //   bun run app tree                          # outline of the visible UI, with refs to click
 //
 // Run `bun run app help` for every command.
-import { mkdir, rm, stat } from 'node:fs/promises'
+import { mkdir, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Scene } from '../src/lib/agent-bridge/api'
@@ -37,7 +37,7 @@ import {
 } from './app-shots'
 import { devIdentity } from './dev-slot'
 import { parseDuration, parseLevel, readCrashes, readLogs } from './app-logs'
-import { HISTORY_DATE, resetCopy } from './test-projects'
+import { COPIES_DIR, exists, HISTORY_DATE, resetCopy } from './test-projects'
 
 const USAGE = `Usage: bun run app <command> [args] [flags]
 
@@ -52,7 +52,8 @@ Looking
                           dark, from the shot list in scripts/app-shots.ts, into
                           website/src/assets, and a contact sheet of them all in
                           docs/tasks-todo/temporary. Uses demo's external copy
-                          (bun run test-projects external demo)
+                          (bun run test-projects external demo), and the
+                          Starlight shots temp-test-projects/starlight
                           --list  --out=<dir>  --setup (set up one shot and stop, to
                           capture native UI by hand; --theme=dark for its dark one)
                           --restore (undo --setup)
@@ -107,7 +108,7 @@ type AppState = { project: string | null; file: { path: string } | null }
 const root = path.join(import.meta.dir, '..')
 // The project `open-project` and `reset` default to
 const DEFAULT_PROJECT = 'kitchen-sink'
-const DEFAULT_COPY = path.join(root, 'temp-test-projects', DEFAULT_PROJECT)
+const DEFAULT_COPY = path.join(COPIES_DIR, DEFAULT_PROJECT)
 const SHOT_DIR = 'docs/tasks-todo/temporary'
 // Long enough for openProject, which waits for collections to load
 const API_TIMEOUT_MS = 30_000
@@ -143,12 +144,6 @@ function print(value: unknown) {
     typeof value === 'string' ? value : JSON.stringify(value, null, 2)
   )
 }
-
-const exists = (p: string) =>
-  stat(p).then(
-    () => true,
-    () => false
-  )
 
 // The bridge writes its port and token to the dev app's data dir on startup.
 // The dev identity (from this checkout's dev slot) decides which app that is.
@@ -450,15 +445,10 @@ async function cropBox(
 }
 
 /**
- * Runs `fn` with the dev app's project list holding only demo and `others`,
- * then puts the list back. It swaps the dev build's registry file, which the
- * app reads each time the list opens. A copy stays beside it until it's
- * restored, so a killed run is undone by the next one.
+ * The dev build's project registry, which the app reads each time the project
+ * list opens, and the copy of it `withProjectList` keeps while it's swapped.
  */
-async function withProjectList<T>(
-  others: ListedProjectSpec[],
-  fn: () => Promise<T>
-): Promise<T> {
+async function projectRegistry() {
   const { identifier } = await devIdentity()
   const file = path.join(
     homedir(),
@@ -466,8 +456,29 @@ async function withProjectList<T>(
     identifier,
     'preferences/project-registry.json'
   )
-  const backup = Bun.file(`${file}.before-shot`)
-  if (await backup.exists()) await Bun.write(file, await backup.text())
+  return { file, backup: Bun.file(`${file}.before-shot`) }
+}
+
+/** Puts back a project registry that a killed `withProjectList` left swapped */
+async function restoreProjectList() {
+  const { file, backup } = await projectRegistry()
+  if (!(await backup.exists())) return
+  await Bun.write(file, await backup.text())
+  await backup.delete()
+}
+
+/**
+ * Runs `fn` with the dev app's project list holding only demo and `others`,
+ * then puts the list back. A copy of the real registry stays beside it until
+ * then, so if the run is killed, `restoreProjectList` puts it back: the next
+ * `shots` run or `shots --restore` does.
+ */
+async function withProjectList<T>(
+  others: ListedProjectSpec[],
+  fn: () => Promise<T>
+): Promise<T> {
+  await restoreProjectList()
+  const { file, backup } = await projectRegistry()
   await callApi('openProject', DEMO_PROJECT)
   const original = await Bun.file(file).text()
   const registry = JSON.parse(original) as {
@@ -479,8 +490,8 @@ async function withProjectList<T>(
   if (!demo) throw new Error(`demo isn't in the registry at ${file}`)
 
   await rm(LISTED_PROJECTS_DIR, { recursive: true, force: true })
-  // The app's clock, which the shots move, so "42 minutes ago" is exact
-  await setShotClock()
+  // Read from the app's moved clock (see setUpShot), so "42 minutes ago" is exact
+  await callApi('setClock', HISTORY_DATE)
   const now = await call<number>('POST', '/eval', { js: 'return Date.now()' })
   const listed = [demo]
   for (const { name, openedMinutesAgo, favicon, missing } of others) {
@@ -514,15 +525,6 @@ async function withProjectList<T>(
   }
 }
 
-/**
- * Sets the app's clock to the day demo's git history counts back from, so
- * relative times and today's date read the same whenever the shots are
- * retaken. Only the first call in a run moves it; after that it keeps ticking.
- */
-async function setShotClock() {
-  await callApi('setClock', HISTORY_DATE)
-}
-
 /** Gets the app into a shot's state in one theme, from whatever was showing. */
 async function setUpShot(shot: Shot, theme: Theme) {
   const project = shot.project ?? DEMO_COPY
@@ -531,7 +533,10 @@ async function setUpShot(shot: Shot, theme: Theme) {
       `${project.path} is missing. Make it with \`${project.make}\``
     )
   }
-  await setShotClock()
+  // The day demo's git history counts back from, so relative times and today's
+  // date read the same whenever the shots are retaken. Only the first call in a
+  // run moves the clock; after that it keeps ticking
+  await callApi('setClock', HISTORY_DATE)
   await callApi('openProject', project.path)
   await callApi('setProjectSettings', {
     project: {
@@ -547,12 +552,12 @@ async function setUpShot(shot: Shot, theme: Theme) {
   await callApi('setScene', DEFAULT_SCENE)
   if (shot.file) {
     await callApi('openFile', path.join(project.path, 'src/content', shot.file))
-    // A file opened again keeps its scroll position from an earlier shot
-    await call('POST', '/eval', {
-      js: `document.querySelector('.cm-scroller').scrollTop = 0`,
-    })
   }
   await callApi('setScene', { ...DEFAULT_SCENE, ...shot.scene })
+  // The editor and panels keep their scroll positions from earlier shots
+  await call('POST', '/eval', {
+    js: `document.querySelectorAll('*').forEach(el => { el.scrollTop = 0 })`,
+  })
   await callApi('solidCursor', shot.solidCursor ?? false)
   // Before the steps, because a theme change closes editor tooltips
   await call('POST', '/window', { theme })
@@ -588,27 +593,27 @@ async function captureAppState(): Promise<AppSnapshot> {
 }
 
 async function restoreAppState(before: AppSnapshot) {
-  await callApi('shotMode', false)
-  await callApi('setClock', null)
+  await restoreProjectList()
   await call('POST', '/window', { theme: 'system' })
   await callApi('setTheme', before.theme)
   await call('POST', '/window', {
     width: before.window.width,
     height: before.window.height,
   })
+  // Reloads the page, which also puts back the real clock, the blinking cursor
+  // and the transitions shot mode turned off
   await setPanelLayout(before.panelLayout)
   if (before.state.project) {
     await callApi('openProject', before.state.project)
   }
-  await callApi('solidCursor', false)
   await callApi('setScene', before.scene)
   if (before.state.file) await callApi('openFile', before.state.file.path)
   if (await savedAppState.exists()) await savedAppState.delete()
 }
 
 /**
- * Takes one shot in one theme and writes it, framed if the shot asks for it.
- * Returns the image.
+ * Takes one shot in one theme and writes it, cropped onto a mat or in a window
+ * frame. Returns the image.
  */
 async function takeListedShot(shot: Shot, theme: Theme, out: string) {
   await callApi('shotMode', true)
@@ -630,9 +635,7 @@ async function takeListedShot(shot: Shot, theme: Theme, out: string) {
   const snapshot = Buffer.from(await Bun.file(raw).arrayBuffer())
   const image = crop
     ? frameCrop(cropSnapshot(snapshot, crop), theme)
-    : shot.frame
-      ? frameWindow(snapshot)
-      : snapshot
+    : frameWindow(snapshot)
   await Bun.write(file, image)
   print(path.relative(root, file))
   return image
@@ -723,18 +726,17 @@ const commands: Record<string, () => Promise<void>> = {
     try {
       await setPanelLayout(JSON.stringify(SHOT_PANEL_LAYOUT))
       for (const shot of selected) {
-        const images: Buffer[] = []
-        for (const theme of THEMES) {
-          const take = async () => {
+        const takeBothThemes = async () => {
+          const images: Buffer[] = []
+          for (const theme of THEMES) {
             await setUpShot(shot, theme)
-            return takeListedShot(shot, theme, out)
+            images.push(await takeListedShot(shot, theme, out))
           }
-          images.push(
-            shot.otherProjects
-              ? await withProjectList(shot.otherProjects, take)
-              : await take()
-          )
+          return images
         }
+        const images = shot.otherProjects
+          ? await withProjectList(shot.otherProjects, takeBothThemes)
+          : await takeBothThemes()
         rows.push({ label: shot.name, images })
       }
     } finally {

@@ -14,10 +14,10 @@
 #                                             `git config user.name` first
 #   push                                      push main, creating the bare remote
 #                                             and setting the upstream the first time
-#   remote_commit <me|sam> <days ago> <message> <shell command>
+#   remote_commit <days ago> <message> <shell command>
 #                                             run the command in a throwaway clone,
-#                                             commit everything and push it, so this
-#                                             copy is behind the remote
+#                                             commit everything as Sam and push it, so
+#                                             this copy is behind the remote
 #
 # Setup commits are never signed and never run hooks, whatever the user's
 # config says (GIT_CONFIG_PARAMETERS, set by the caller). macOS only (BSD date).
@@ -47,15 +47,16 @@ push() {
   fi
 }
 
-remote_commit() { # remote_commit <me|sam> <days ago> <message> <shell command>
+# Always Sam: the clone doesn't have the identity a history sets for "me"
+remote_commit() { # remote_commit <days ago> <message> <shell command>
   local clone
   clone="$(mktemp -d)"
   git clone -q "$REMOTES/$NAME.git" "$clone"
   (
     cd "$clone"
-    eval "$4"
+    eval "$3"
     git add -A
-    commit_as "$1" "$2" "$3"
+    commit_as sam "$1" "$2"
     git push -q origin main
   )
   rm -rf "$clone"

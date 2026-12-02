@@ -7,6 +7,7 @@
 //
 // scripts/app.ts and scripts/setup.ts import this. scripts/tauri-dev.sh runs it
 // directly to get shell variables for launching this checkout's dev app.
+import { spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -33,16 +34,18 @@ export type DevIdentity = {
 
 /** Runs git in `cwd` and returns its trimmed output. Throws if it fails. */
 export function git(cwd: string, ...args: string[]): string {
-  const result = Bun.spawnSync(['git', ...args], { cwd })
-  if (!result.success) {
-    throw new Error(`git ${args.join(' ')} failed: ${result.stderr.toString()}`)
+  // node:child_process rather than Bun's, so Vitest (on Node) can import
+  // scripts that call this when they load
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`)
   }
-  return result.stdout.toString().trim()
+  return result.stdout.trim()
 }
 
 /** The checkout this script lives in. */
 export function checkout(): Checkout {
-  const cwd = path.join(import.meta.dir, '..')
+  const cwd = path.join(import.meta.dirname, '..')
   const gitDir = git(cwd, 'rev-parse', '--path-format=absolute', '--git-dir')
   const commonDir = git(
     cwd,

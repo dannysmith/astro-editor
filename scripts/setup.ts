@@ -11,7 +11,7 @@
 //     `tauri:dev` only rebuilds the app crate instead of every dependency
 //
 // worktrunk runs it when it creates a worktree (.config/wt.toml).
-import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import {
@@ -25,26 +25,10 @@ import {
   SLOT_FILE,
   slotIdentity,
 } from './dev-slot'
-import { copyMissing } from './test-projects'
+import { copyMissing, exists, run } from './test-projects'
 
 // Gitignored folders cloned from the main checkout when a worktree doesn't have them
 const CLONED = ['src-tauri/target', '.serena']
-
-const exists = (p: string) =>
-  stat(p).then(
-    () => true,
-    () => false
-  )
-
-function run(cmd: string[], cwd: string) {
-  console.log(`$ ${cmd.join(' ')}`)
-  const result = Bun.spawnSync(cmd, {
-    cwd,
-    stdout: 'inherit',
-    stderr: 'inherit',
-  })
-  if (!result.success) throw new Error(`${cmd.join(' ')} failed`)
-}
 
 /** Paths of the other worktrees of this repo, main checkout included. */
 function otherWorktrees(root: string): string[] {
@@ -120,7 +104,6 @@ const website = path.join(root, 'website')
 run(['bun', 'install'], website)
 run(['bun', 'run', 'astro', 'sync'], website)
 await mkdir(path.join(root, 'docs/tasks-todo/temporary'), { recursive: true })
-await copyMissing()
 
 if (!current.isMain) {
   if ((await readSlotFile(root)) === null) await claimSlot(current)
@@ -133,6 +116,9 @@ if (!current.isMain) {
     run(['cp', '-cR', from, to], root)
   }
 }
+
+// Last, so a failed install here still leaves the worktree with its slot
+await copyMissing()
 
 const identity = await devIdentity(current)
 console.log(

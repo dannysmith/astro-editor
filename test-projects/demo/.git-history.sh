@@ -3,7 +3,7 @@
 # (see it for the helpers). The website's Git screenshots use it. It leaves the copy:
 #   - with its own identity (Alex Morgan), no signing and no hooks, which
 #     Project Settings shows
-#   - with four commits over two months, three pushed and one not
+#   - with five commits over two months, four pushed and one not
 #   - with "A Weekend Guide to Lisbon" mid-edit: two photos newly in its body,
 #     and a third that was added and then taken out again
 #   - with an uncommitted edit to a note, and the Copyedit draft never committed

@@ -8,10 +8,10 @@
 //   bun run test-projects external dummy --no-git
 //
 // Copies in temp-test-projects/ (gitignored) are the everyday ones. External
-// copies go in temp-external-test-projects-for-astro-editor/ next to this
-// checkout, outside it, so the Git tab sees their own repo (or, with
-// --no-git, none) rather than astro-editor's. Worktrees sit next to the
-// checkout too, so they share it. Each is a git repo with a bare remote in `remotes/`, and
+// copies go in temp-external-test-projects-for-astro-editor/ next to the main
+// checkout, outside it, so the Git tab sees their own repo (or, with --no-git,
+// none) rather than astro-editor's. Every worktree shares that one folder.
+// Each external copy is a git repo with a bare remote in `remotes/`, and
 // history from the project's .git-history.sh (see scripts/git-history.sh).
 //
 // Every copy leaves out node_modules and .git-history.sh, then gets
@@ -19,12 +19,15 @@
 // Re-running replaces a copy; copies whose project has gone are left alone.
 import { cp, mkdir, readdir, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { checkout } from './dev-slot'
 
-const root = path.join(import.meta.dir, '..')
+const root = path.join(import.meta.dirname, '..')
 const PROJECTS_DIR = path.join(root, 'test-projects')
-const COPIES_DIR = path.join(root, 'temp-test-projects')
-const EXTERNAL_DIR = path.join(
-  root,
+/** This checkout's copies of the test projects */
+export const COPIES_DIR = path.join(root, 'temp-test-projects')
+/** The external copies, next to the main checkout so every worktree shares them */
+export const EXTERNAL_DIR = path.join(
+  checkout().mainRoot,
   '..',
   'temp-external-test-projects-for-astro-editor'
 )
@@ -51,13 +54,18 @@ const REPO_POINTERS = [
 // Not copied: installed afresh, or only for building the git history
 const LEFT_OUT = new Set(['node_modules', HISTORY_FILE, '.DS_Store'])
 
-const exists = (p: string) =>
+export const exists = (p: string) =>
   stat(p).then(
     () => true,
     () => false
   )
 
-function run(cmd: string[], cwd: string, env?: Record<string, string>) {
+/** Runs a command with its output shown, and throws if it fails */
+export function run(
+  cmd: string[],
+  cwd: string,
+  env?: Record<string, string | undefined>
+) {
   console.log(`$ ${cmd.join(' ')}  (in ${cwd})`)
   const result = Bun.spawnSync(cmd, {
     cwd,
@@ -110,13 +118,9 @@ async function copyExternal(name: string, git: boolean) {
   await copyProject(name, to)
   if (!git) return
 
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      (entry): entry is [string, string] =>
-        entry[1] !== undefined && !REPO_POINTERS.includes(entry[0])
-    )
-  )
-  run(['bash', path.join(import.meta.dir, 'git-history.sh')], to, {
+  const env = { ...process.env }
+  for (const key of REPO_POINTERS) delete env[key]
+  run(['bash', path.join(import.meta.dirname, 'git-history.sh')], to, {
     ...env,
     NAME: name,
     REMOTES: remotes,

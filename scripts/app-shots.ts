@@ -2,21 +2,16 @@
 // to get the app into the right state, so everything can be retaken after a UI
 // change. Every shot is taken in light and dark, from the external copy of the
 // `demo` test project (`bun run test-projects external demo`), whose git history
-// gives the Git tab something to show.
+// gives the Git tab something to show, unless the shot names another project.
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { PNG } from 'pngjs'
 import type { Scene } from '../src/lib/agent-bridge/api'
 import type { CollectionSettings } from '../src/lib/bindings'
+import { COPIES_DIR, EXTERNAL_DIR } from './test-projects'
 
-/** Where `bun run test-projects external demo` puts demo's copy, next to this checkout */
-export const DEMO_PROJECT = path.join(
-  import.meta.dirname,
-  '..',
-  '..',
-  'temp-external-test-projects-for-astro-editor',
-  'demo'
-)
+/** Where `bun run test-projects external demo` puts demo's copy */
+export const DEMO_PROJECT = path.join(EXTERNAL_DIR, 'demo')
 
 /** A project shots are taken in: where it is, how to make it, and the collection settings it's meant to have */
 export interface ShotProject {
@@ -38,7 +33,7 @@ export const DEMO_COPY: ShotProject = {
 
 /** Starlight's temp copy, for the shots of Starlight's components */
 const STARLIGHT_COPY: ShotProject = {
-  path: path.join(import.meta.dirname, '..', 'temp-test-projects', 'starlight'),
+  path: path.join(COPIES_DIR, 'starlight'),
   make: 'bun run test-projects reset starlight',
   collections: {},
 }
@@ -115,13 +110,12 @@ export interface Shot {
   name: string
   /** The window's size in logical pixels, `DEFAULT_SIZE` unless the shot is of an overlay */
   size?: [width: number, height: number]
-  /** Adds the macOS window's rounded corners and shadow */
-  frame: boolean
   /** Shows the editor's cursor, solid, in the shots of the writing view */
   solidCursor?: boolean
   /**
    * Keeps only this part of the window, in logical pixels, mounted on
-   * `frameCrop`'s mat instead of in a window frame
+   * `frameCrop`'s mat. Without `crop` or `cropTo`, a shot is the whole window
+   * in a macOS window frame (`frameWindow`)
    */
   crop?: [x: number, y: number, width: number, height: number]
   /**
@@ -148,7 +142,7 @@ export interface Shot {
   /** The component builder adding imports (on, as demo is meant to be used) */
   addComponentImports?: boolean
   steps?: ShotStep[]
-  /** Undoes anything the steps changed in the demo repo */
+  /** Undoes what the steps opened or changed in the app, after each capture */
   after?: ShotStep[]
 }
 
@@ -245,7 +239,6 @@ const centredIn = (
 
 const gitShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
   name,
-  frame: true,
   file: LISBON,
   gitPanel: true,
   scene: { left: false, tab: 'git' },
@@ -255,7 +248,6 @@ const gitShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
 
 const checksShot = (name: string): Shot => ({
   name,
-  frame: true,
   file: DRAFT,
   scene: { left: false, tab: 'copyedit', checks: ALL_CHECKS },
   steps: [{ waitForIssues: true }],
@@ -268,20 +260,16 @@ const nestedFieldShot = (
   cropTo: { text: string; contains: string }
 ): Shot => ({
   name,
-  frame: false,
   file,
   scene: { left: false },
   steps: [{ scrollTo: cropTo.text }],
   cropTo,
 })
 
-/** Scrolls everything inside the elements matching `selector` back to the top */
-const scrollToTop = (selector: string): ShotStep => ({
-  js: `document.querySelectorAll('${selector} *').forEach(el => { el.scrollTop = 0 })`,
-})
-
 // Clicking a control scrolls it into view, which can leave a dialog scrolled
-const SCROLL_DIALOG_TO_TOP = scrollToTop('[role="dialog"]')
+const SCROLL_DIALOG_TO_TOP: ShotStep = {
+  js: `document.querySelectorAll('[role="dialog"] *').forEach(el => { el.scrollTop = 0 })`,
+}
 
 // Opens BookCard in the builder and fills its form in for Atomic Habits
 const FILL_BOOK_CARD: ShotStep[] = [
@@ -299,7 +287,6 @@ const FILL_BOOK_CARD: ShotStep[] = [
 const builderShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
   name,
   size: [BUILDER_WIDTH, 700],
-  frame: true,
   file: COOKBOOKS,
   scene: NO_SIDEBARS,
   ...extra,
@@ -317,14 +304,12 @@ const builderShot = (name: string, extra: Partial<Shot> = {}): Shot => ({
 const projectSettingsShot = (name: string, steps: ShotStep[]): Shot => ({
   name,
   size: PROJECT_SETTINGS_SIZE,
-  frame: true,
   steps: [{ run: 'project-settings' }, ...steps],
 })
 
 const preferencesShot = (name: string, steps: ShotStep[]): Shot => ({
   name,
   size: PREFERENCES_SIZE,
-  frame: true,
   file: HABITS,
   scene: NO_SIDEBARS,
   steps: [{ run: 'open-preferences' }, ...steps],
@@ -361,7 +346,6 @@ export const SHOTS: Shot[] = [
   // The showcase article: the home page's main image and the editor's modes
   {
     name: 'main-demo-image',
-    frame: true,
     solidCursor: true,
     file: SHOWCASE,
     steps: [{ cursor: FIRST_PARAGRAPH_END }],
@@ -369,7 +353,6 @@ export const SHOTS: Shot[] = [
   // The main image with Copyedit's marks showing too, for the README header
   {
     name: 'main-demo-image-alternate',
-    frame: true,
     solidCursor: true,
     file: SHOWCASE,
     scene: {
@@ -380,7 +363,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'main-demo-image-distractionless',
-    frame: true,
     solidCursor: true,
     file: SHOWCASE,
     scene: { ...NO_SIDEBARS, focus: true },
@@ -388,7 +370,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'focus-mode',
-    frame: true,
     solidCursor: true,
     file: SHOWCASE,
     scene: { focus: true },
@@ -396,7 +377,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'typewriter-mode',
-    frame: true,
     solidCursor: true,
     file: SHOWCASE,
     scene: { ...NO_SIDEBARS, focus: true, typewriter: true },
@@ -404,19 +384,16 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'copyedit-highlights',
-    frame: true,
     file: SHOWCASE,
     scene: { ...NO_SIDEBARS, highlights: ALL_HIGHLIGHTS },
   },
   {
     name: 'frontmatter-sidebar-overview',
-    frame: true,
     file: PASTA,
     scene: { left: false },
   },
   {
-    name: 'ai-intro-screenshot',
-    frame: true,
+    name: 'ae-intro',
     file: PASTA,
     scene: {
       left: false,
@@ -425,7 +402,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'pane-overview',
-    frame: true,
     file: LISBON,
     steps: [{ js: LABEL_PANES }],
     after: [{ js: `document.getElementById('shot-pane-labels').remove()` }],
@@ -433,7 +409,6 @@ export const SHOTS: Shot[] = [
   // The editor alone, for the editor overview
   {
     name: 'editor-full',
-    frame: false,
     solidCursor: true,
     file: SOCIAL,
     scene: NO_SIDEBARS,
@@ -443,7 +418,6 @@ export const SHOTS: Shot[] = [
   {
     name: 'editor-narrow',
     size: [1000, 800],
-    frame: false,
     solidCursor: true,
     file: SOCIAL,
     steps: [{ cursor: 'what happened next.' }],
@@ -451,7 +425,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'clean-editor-view',
-    frame: true,
     solidCursor: true,
     file: SOCIAL,
     scene: { ...NO_SIDEBARS, focus: true },
@@ -459,7 +432,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'image-preview-demo',
-    frame: true,
     file: COOKBOOKS,
     scene: { left: false },
     steps: [{ cursor: 'cookbooks.jpg' }, { hoverImage: 'cookbooks.jpg' }],
@@ -472,7 +444,6 @@ export const SHOTS: Shot[] = [
   {
     name: 'content-linker',
     size: SMALL_SIZE,
-    frame: true,
     file: LISBON,
     scene: NO_SIDEBARS,
     steps: [
@@ -485,34 +456,29 @@ export const SHOTS: Shot[] = [
   // leaves that showing, and going back shows the list of collections.
   {
     name: 'file-manager-1',
-    frame: true,
     file: LISBON,
     scene: { right: false },
     steps: [{ run: 'close-file' }, { click: 'Back' }],
   },
   {
     name: 'file-manager-2',
-    frame: true,
     file: LISBON,
     scene: { right: false },
     steps: [{ run: 'close-file' }],
   },
   {
     name: 'file-manager-3',
-    frame: true,
     file: PODCAST,
     scene: { right: false },
   },
   {
     name: 'file-manager-drafts-filter',
-    frame: true,
     file: PODCAST,
     scene: { right: false },
     steps: [{ click: 'Show Drafts Only' }],
   },
   {
     name: 'file-manager-filter',
-    frame: false,
     crop: [0, 44, LEFT_SIDEBAR_WIDTH, 380],
     file: PODCAST,
     scene: { right: false },
@@ -520,7 +486,6 @@ export const SHOTS: Shot[] = [
   },
   {
     name: 'file-manager-sort',
-    frame: false,
     crop: [0, 44, LEFT_SIDEBAR_WIDTH, 520],
     file: PODCAST,
     scene: { right: false },
@@ -530,7 +495,6 @@ export const SHOTS: Shot[] = [
   {
     name: 'command-palette',
     size: SMALL_SIZE,
-    frame: true,
     file: LISBON,
     scene: NO_SIDEBARS,
     steps: [{ key: 'mod+p' }],
@@ -539,7 +503,6 @@ export const SHOTS: Shot[] = [
   {
     name: 'project-list',
     size: SMALL_SIZE,
-    frame: true,
     file: LISBON,
     scene: NO_SIDEBARS,
     otherProjects: OTHER_PROJECTS,
@@ -573,7 +536,6 @@ export const SHOTS: Shot[] = [
   {
     name: 'og-window',
     size: [1320, 860],
-    frame: true,
     solidCursor: true,
     file: SHOWCASE,
     steps: [
@@ -591,7 +553,6 @@ export const SHOTS: Shot[] = [
   // The panel before any checks are turned on
   {
     name: 'copyedit-panel',
-    frame: true,
     file: SHOWCASE,
     scene: {
       left: false,
@@ -653,25 +614,17 @@ export const SHOTS: Shot[] = [
   // date picker and an image field
   {
     name: 'home-frontmatter',
-    frame: false,
     crop: rightOfWindow(870, 882),
     file: SHOWCASE,
     scene: { left: false },
-    // The panel keeps its scroll position from earlier shots
-    steps: [scrollToTop('#right-sidebar')],
   },
   {
     ...checksShot('home-copyedit'),
-    frame: false,
     crop: rightOfWindow(870, 760),
   },
-  gitShot('home-git', {
-    frame: false,
-    crop: rightOfWindow(870, 560),
-  }),
+  gitShot('home-git', { crop: rightOfWindow(870, 560) }),
   builderShot('home-mdx-builder', {
     size: [BUILDER_WIDTH, 1300],
-    frame: false,
     cropTo: { text: '<BookCard>', contains: 'Insert', margin: 40 },
     steps: [...FILL_BOOK_CARD, SCROLL_DIALOG_TO_TOP],
   }),
@@ -679,7 +632,6 @@ export const SHOTS: Shot[] = [
   // size: around the palettes, and the drafts list beside the editor's margin
   {
     name: 'home-drafts',
-    frame: false,
     crop: [0, 41, ...CARD_CROP_SIZE],
     file: PODCAST,
     scene: { right: false },
@@ -688,7 +640,6 @@ export const SHOTS: Shot[] = [
   {
     name: 'home-content-finder',
     size: SMALL_SIZE,
-    frame: false,
     crop: centredIn(SMALL_SIZE, CARD_CROP_SIZE),
     file: LISBON,
     scene: NO_SIDEBARS,
@@ -701,7 +652,6 @@ export const SHOTS: Shot[] = [
   {
     name: 'home-command-palette',
     size: SMALL_SIZE,
-    frame: false,
     crop: centredIn(SMALL_SIZE, CARD_CROP_SIZE),
     file: LISBON,
     scene: NO_SIDEBARS,
@@ -714,11 +664,9 @@ export const SHOTS: Shot[] = [
     after: [{ click: 'Cancel' }],
   }),
   gitShot('git-repository-strip', {
-    frame: false,
     cropTo: { text: 'origin/main', contains: 'Push' },
   }),
   gitShot('git-files', {
-    frame: false,
     cropTo: { text: 'Files it uses', contains: 'No longer used in the entry' },
   }),
 ]

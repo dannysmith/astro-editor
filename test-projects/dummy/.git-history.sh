@@ -35,7 +35,7 @@ push
 git add "$articles/2025-11-18-keyboard-shortcuts-worth-learning.md"
 commit_as me 1 "Draft an article on keyboard shortcuts"
 
-remote_commit sam 0 "Tag the defaults note with ux" \
+remote_commit 0 "Tag the defaults note with ux" \
   "sed -i '' 's/^tags: \[design\]$/tags: [design, ux]/' $notes/2025-01-20-defaults-matter.md"
 
 cat >>"$articles/2025-02-14-the-tools-i-use.mdx" <<'EOF'

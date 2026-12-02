@@ -55,6 +55,15 @@ export interface Scene {
   collectionViews?: Record<string, CollectionViewState>
 }
 
+/** The editor and where the first match of `text` starts in the open file */
+function findInOpenFile(text: string) {
+  const view = getCurrentEditorView()
+  if (!view) throw new Error('No file is open in the editor')
+  const at = view.state.doc.toString().indexOf(text)
+  if (at === -1) throw new Error(`The open file doesn't contain "${text}"`)
+  return { view, at }
+}
+
 export function createAgentApi(deps: AgentApiDeps) {
   const page = createPageApi(deps)
   const { idle } = page
@@ -293,10 +302,7 @@ export function createAgentApi(deps: AgentApiDeps) {
 
     /** Puts the cursor just after the first match of `text` in the open file, scrolled to the middle. */
     async placeCursor(text: string) {
-      const view = getCurrentEditorView()
-      if (!view) throw new Error('No file is open in the editor')
-      const at = view.state.doc.toString().indexOf(text)
-      if (at === -1) throw new Error(`The open file doesn't contain "${text}"`)
+      const { view, at } = findInOpenFile(text)
       view.dispatch({
         selection: { anchor: at + text.length },
         effects: EditorView.scrollIntoView(at, { y: 'center' }),
@@ -310,10 +316,7 @@ export function createAgentApi(deps: AgentApiDeps) {
      * as holding Alt with the mouse over an image path does.
      */
     async hoverImage(text: string) {
-      const view = getCurrentEditorView()
-      if (!view) throw new Error('No file is open in the editor')
-      const at = view.state.doc.toString().indexOf(text)
-      if (at === -1) throw new Error(`The open file doesn't contain "${text}"`)
+      const { view, at } = findInOpenFile(text)
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Alt', altKey: true })
       )
