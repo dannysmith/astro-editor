@@ -326,6 +326,19 @@ describe('the Order sort', () => {
     expect(orderOption(schemaWith('position'))).toBeUndefined()
   })
 
+  it('names sidebar.order when a schema has both, as the default sort does', () => {
+    const both: CompleteSchema = {
+      collectionName: 'docs',
+      fields: ['order', 'sidebar.order'].map(name => ({
+        name,
+        label: name,
+        type: FieldType.Number,
+        required: false,
+      })),
+    }
+    expect(orderOption(both)?.field).toBe('sidebar.order')
+  })
+
   it('sorts by either field, then by file name, with numbers in names compared as numbers', () => {
     const file = (
       name: string,

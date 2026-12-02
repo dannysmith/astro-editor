@@ -163,17 +163,18 @@ export function CollectionPage({
     collection.patterns.every(p => /(^|\/)index\.[^/]+$/.test(p))
   )
 
-  const sortChoices = defaultSortChoices(getSortOptionsForCollection(schema))
+  const sortOptions = getSortOptionsForCollection(schema)
+  const sortChoices = defaultSortChoices(sortOptions)
   const sortValue = stored.defaultSort
     ? `${stored.defaultSort.mode}:${stored.defaultSort.direction}`
     : AUTOMATIC
-  // Without one set, Starlight's docs sort by `sidebar.order`, detected in the schema
-  const detected =
-    resolved.defaultSort.source === 'schema' ? resolved.defaultSort.value : null
-  const detectedSort = detected
-    ? sortChoices.find(
-        c => c.value === `${detected.mode}:${detected.direction}`
-      )?.label
+  // Without one set, Starlight's docs sort by `sidebar.order`, lowest first,
+  // as Rust's `default_sort` decides from the schema. Worked out here rather
+  // than read from the resolved setting, which is the user's once they set one
+  const detectedSort = sortOptions.some(
+    o => o.id === 'order' && o.field === 'sidebar.order'
+  )
+    ? sortChoices.find(c => c.value === 'order:asc')?.label
     : undefined
 
   const globalFileType = globalSettings?.general.defaultFileType ?? 'md'

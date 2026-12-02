@@ -135,12 +135,9 @@ export function sortFilesByPublishedDate(
 }
 
 /**
- * The fields the Order sort uses: `order`, or Starlight's `sidebar.order`, which
- * orders the pages in its docs' sidebar
+ * A file's position for the Order sort: its `order`, or Starlight's
+ * `sidebar.order`, which orders the pages in its docs' sidebar
  */
-const ORDER_FIELDS = ['order', 'sidebar.order']
-
-/** A file's position from its `order`, or its `sidebar.order` */
 function getOrder(frontmatter: Record<string, unknown> | null): number | null {
   if (typeof frontmatter?.order === 'number') return frontmatter.order
   const sidebar = frontmatter?.sidebar
@@ -195,18 +192,22 @@ export function getSortOptionsForCollection(
       }
     }
 
-    // An Order sort, if the schema has a numeric order field
-    const orderField = schema.fields.find(
-      f =>
-        ORDER_FIELDS.includes(f.name) &&
-        (f.type === FieldType.Number || f.type === FieldType.Integer)
+    // An Order sort, if the schema has a numeric order field. Its `field`
+    // names `sidebar.order` whenever the schema has one, since that's what
+    // makes Order a collection's default sort (`default_sort` in Rust)
+    const orderField = ['sidebar.order', 'order'].find(name =>
+      schema.fields.some(
+        f =>
+          f.name === name &&
+          (f.type === FieldType.Number || f.type === FieldType.Integer)
+      )
     )
     if (orderField) {
       options.push({
         id: 'order',
         label: 'Order',
         type: 'numeric',
-        field: orderField.name,
+        field: orderField,
       })
     }
   }
@@ -267,8 +268,9 @@ export function sortFiles(
       case 'order':
         valueA = getOrder(a.frontmatter)
         valueB = getOrder(b.frontmatter)
-        // Ties and files without one go by file name, as Starlight's sidebar
-        // does, so numbered file names come out in order too
+        // Ties and files without one go by file name, so numbered file names
+        // come out in order too. Starlight's sidebar compares names as plain
+        // text instead, so `10-…` can come before `2-…` there
         if (valueA === valueB) return byFileName(a, b)
         break
       default:
