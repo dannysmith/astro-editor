@@ -17,7 +17,6 @@
     "website",
     "test-data",
     "test-projects",
-    "temp-test-projects",
     "src-tauri/tauri.conf.json",
     "src-tauri/src/test_fixtures/enhanced_config.ts",
     "src/lib/bindings.ts",

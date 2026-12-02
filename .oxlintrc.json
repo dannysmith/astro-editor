@@ -13,7 +13,6 @@
   "ignorePatterns": [
     "test-data/**",
     "test-projects/**",
-    "temp-test-projects/**",
     "src-tauri/src/test_fixtures/**",
     "*.config.{js,ts}",
     "scripts/**",
