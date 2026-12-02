@@ -38,7 +38,7 @@ Mock `commands` from `@/lib/bindings` when testing code that calls them. Command
 
 ## Test projects
 
-`test-projects/` holds Astro sites for trying the app by hand, and for agents driving the dev app; its README says what each is for. No automated test uses them, so they can change whenever it's useful. Everything the automated tests read is in `test-data/` (see its README): the frontmatter, MDX import and MDX component corpora, a HEIC photo, and the `loaders` site.
+`test-projects/` holds Astro sites for trying the app by hand, and for agents driving the dev app; its README says what each is for. No automated test uses them, so they can change whenever it's useful. Everything the automated tests read is in `test-data/` (see its README): the frontmatter, MDX import and MDX component corpora, a HEIC photo, and the `project-scan` site.
 
 - **Work in the copies, never the originals.** `bun run test-projects reset [name…]` (`scripts/test-projects.ts`) replaces the gitignored copies in `temp-test-projects/` with fresh ones from `test-projects/`, installed and synced; `missing` copies only projects without a copy, and `setup` runs it. `bun run app open-project` and `app reset` use `kitchen-sink`'s copy.
 - **For the Git tab,** `external <name> [--no-git]` makes a copy in `temp-external-test-projects-for-astro-editor/`, next to the main checkout and shared by every worktree, as a git repo with a bare remote. See `git.md`.
@@ -48,4 +48,4 @@ Mock `commands` from `@/lib/bindings` when testing code that calls them. Command
 
 Rust tests are `#[cfg(test)] mod tests` blocks inside the module they test, using `tempfile` for anything that touches the filesystem.
 
-One test is `#[ignore]`d on purpose: `export_bindings` in `src-tauri/src/bindings.rs` writes `src/lib/bindings.ts`, so it shouldn't run with every `cargo test`. AGENTS.md's Tauri commands section says when to run it.
+Four tests are `#[ignore]`d on purpose. `export_bindings` in `src-tauri/src/bindings.rs` writes `src/lib/bindings.ts`, so it shouldn't run with every `cargo test`; AGENTS.md's Tauri commands section says when to run it. The three HEIC tests need macOS's HEVC decoder, which sandboxes block; `test-data/README.md` says how to run them.

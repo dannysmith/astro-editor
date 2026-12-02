@@ -1,4 +1,4 @@
-// The personal site's collections plus loaders AE can't read from the config,
+// A site's ordinary collections plus loaders AE can't read from the config,
 // for comparing what AE infers with Astro's data store. See README.md.
 import { defineCollection, reference } from 'astro:content'
 import { file, glob } from 'astro/loaders'

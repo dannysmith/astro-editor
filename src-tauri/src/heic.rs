@@ -84,7 +84,7 @@ mod tests {
     #[ignore = "needs macOS's HEVC decoder"]
     fn converts_a_heic_photo() {
         let dir = tempfile::TempDir::new().unwrap();
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/images/photo.heic");
+        let source = crate::test_support::test_data().join("images/photo.heic");
         let dest = dir.path().join("photo.jpg");
         convert_to_jpeg(&source, &dest).unwrap();
         let jpeg = std::fs::read(&dest).unwrap();

@@ -17,6 +17,8 @@ mod process;
 mod schema_merger;
 mod shell_env;
 mod telemetry;
+#[cfg(test)]
+mod test_support;
 mod utils;
 mod window_state;
 mod yaml;

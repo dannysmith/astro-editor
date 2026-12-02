@@ -1,0 +1,146 @@
+# What AE reads from each collection in this site. Checked by
+# `project_scan_site_matches_the_snapshot` in `src-tauri/src/collections.rs`.
+
+=== blog
+kind: Glob (glob())
+folder: src/content/blog (Config, Ok), base src/content/blog
+patterns: **/[^_]*.{md,mdx}
+fields: title Some("title") (Schema), description Some("description") (Schema), date ["pubDate"] (Schema), draft Some("draft") (Schema)
+schema: Complete
+  title: string, required
+  description: string
+  pubDate: date, required, constraints {"format":"date-time"}
+  updatedDate: date, constraints {"format":"date-time"}
+  draft: boolean, default false
+  cover: image
+  coverAlt: string
+  tags: array of string
+  slug: string
+  author: reference → authors
+
+=== notes
+kind: Glob (glob())
+folder: src/content/notes (Config, Ok), base src/content/notes
+patterns: *.md
+fields: title None (Missing), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  name: string, required
+  summary: string
+  created: date, required, constraints {"format":"date-time"}
+  updated: date, constraints {"format":"date-time"}
+  hidden: boolean, default false
+  tags: array of string
+
+=== docs
+kind: Glob (glob())
+folder: src/docs (Config, Ok), base src/docs
+patterns: **/index.mdx
+fields: title Some("title") (Schema), description Some("description") (Schema), date [] (Missing), draft None (Missing)
+schema: Complete
+  title: string, required
+  description: string, required
+  order: number, required
+
+=== journal
+kind: Unknown (inline loader)
+folder: writing/journal (DataStore, Ok), base writing/journal
+fields: title Some("title") (Schema), description None (Missing), date ["date"] (Schema), draft None (Missing)
+schema: Complete
+  title: string
+  date: date, required, constraints {"format":"date-time"}
+  mood: enum ["good","okay","rough"]
+
+=== bookmarks
+kind: Unknown (bookmarksLoader())
+folder: src/content/bookmarks (Convention, Missing), base src/content/bookmarks
+fields: title Some("title") (Schema), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  title: string, required
+  url: url, required, constraints {"format":"uri"}
+
+=== recipes
+kind: Unknown (markdownFolder())
+folder: src/content/recipes (DataStore, Ok), base src/content/recipes
+fields: title Some("title") (Schema), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  title: string, required
+  serves: number
+
+=== talks
+kind: Unknown (markdownFolder())
+folder: talks (DataStore, Ok), base talks
+fields: title Some("title") (Schema), description None (Missing), date ["date"] (Schema), draft None (Missing)
+schema: Complete
+  title: string, required
+  date: date, required, constraints {"format":"date-time"}
+  event: string, required
+
+=== pages
+kind: Glob (i18nLoader())
+folder: src/i18n-pages (Config, Ok), base src/i18n-pages
+patterns: **/[^_]*.{md,mdx}
+fields: title Some("title") (Schema), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  translationId: string, required
+  locale: string, required
+  contentPath: string, required
+  basePath: string, required
+  title: string, required
+
+=== garden
+kind: Unknown (ObsidianMdLoader())
+folder: vault (DataStore, Ok), base vault
+fields: title Some("title") (Convention), description Some("description") (Convention), date ["pubDate", "date", "publishedDate"] (Convention), draft Some("draft") (Convention)
+schema: NotGenerated
+
+=== podcasts
+kind: Unknown
+folder: src/podcasts (DataStore, Ok), base src/podcasts
+fields: title Some("title") (Schema), description None (Missing), date ["pubDate"] (Schema), draft None (Missing)
+schema: Complete
+  title: string, required
+  pubDate: date, required, constraints {"format":"date-time"}
+  host: reference, required
+
+=== scrobbles
+kind: Unknown (apiRecords())
+folder: src/content/scrobbles (Convention, Missing), base src/content/scrobbles
+fields: title Some("title") (Schema), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  title: string, required
+  artist: string, required
+  createdAt: date, required, constraints {"format":"date-time"}
+
+=== guides
+kind: Unknown
+folder: src/guides (DataStore, Ok), base src/guides
+fields: title Some("title") (Schema), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  title: string, required
+  order: number
+
+=== authors
+kind: Data (file())
+folder: src/data/authors.json (Config, Missing), base src/data/authors.json
+fields: title None (Missing), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  id: string, required
+  name: string, required
+
+=== links
+kind: Data (glob())
+folder: src/data/links (Config, Ok), base src/data/links
+patterns: *.yaml
+fields: title Some("title") (Schema), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  title: string, required
+  url: url, required, constraints {"format":"uri"}
+
+=== team
+kind: Data (jsonRecords())
+folder: src/data/team.json (DataStore, Missing), base src/data/team.json
+fields: title None (Missing), description None (Missing), date [] (Missing), draft None (Missing)
+schema: Complete
+  id: string, required
+  name: string, required
+  role: string, required

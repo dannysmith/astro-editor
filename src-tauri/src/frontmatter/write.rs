@@ -185,7 +185,11 @@ fn splice(
         }
         out.extend(rendered);
         // And the blank lines that separated it from the next key
-        out.extend(std::iter::repeat_n(String::new(), blank));
+        out.extend(
+            entry.lines[entry.lines.len() - blank..]
+                .iter()
+                .map(|l| l.to_string()),
+        );
     }
     // Blank lines that separated a key that's been moved or deleted from the
     // next don't end up at the end of the block

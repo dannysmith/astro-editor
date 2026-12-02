@@ -1509,7 +1509,7 @@ mod fixture_tests {
     use std::path::PathBuf;
 
     fn fixtures() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/mdx-components")
+        crate::test_support::test_data().join("mdx-components")
     }
 
     fn scan_fixture(root: &str, dir: &str) -> Vec<MdxComponent> {
@@ -1532,7 +1532,6 @@ mod fixture_tests {
     #[test]
     fn reads_handwritten_components() {
         let components = scan_fixture("handwritten", ".");
-        dump(&components);
 
         assert_eq!(
             prop(&components, "Pricing", "plan").kind,
@@ -1580,38 +1579,50 @@ mod fixture_tests {
         );
     }
 
-    /// Prints what every fixture folder reads as, for eyeballing. Each folder is
-    /// scanned as its own project, so imports resolve within it:
-    /// `cargo test --lib dump_all_fixtures -- --ignored --nocapture`
+    /// What every component in every fixture folder reads as is kept in
+    /// `test-data/mdx-components/components.txt`, so a change in what the
+    /// parser reads from real components shows up as a diff. Each folder is
+    /// scanned as its own project, so imports resolve within it. After a
+    /// deliberate change, regenerate it with `UPDATE_SNAPSHOTS=1` and review
+    /// the diff.
     #[test]
-    #[ignore]
-    fn dump_all_fixtures() {
+    fn fixtures_match_the_snapshot() {
         let mut dirs: Vec<_> = fs::read_dir(fixtures())
             .unwrap()
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .filter(|p| p.is_dir())
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_dir() && !p.file_name().unwrap().to_string_lossy().starts_with('.'))
             .collect();
         dirs.sort();
+        let mut out = String::from(
+            "# What the component builder reads from each component here. Checked by\n\
+             # `fixtures_match_the_snapshot` in `src-tauri/src/mdx_components/mod.rs`.\n",
+        );
         for dir in dirs {
-            println!("\n===== {}", dir.file_name().unwrap().to_string_lossy());
-            dump(&scan(&dir, "."));
+            out.push_str(&format!(
+                "\n=== {}\n",
+                dir.file_name().unwrap().to_string_lossy()
+            ));
+            out.push_str(&describe(&scan(&dir, ".")));
         }
+        crate::test_support::check_snapshot(&fixtures().join("components.txt"), out);
     }
 
-    fn dump(components: &[MdxComponent]) {
+    /// One line per component, then one per prop
+    fn describe(components: &[MdxComponent]) -> String {
         let mut components: Vec<_> = components.iter().collect();
-        components.sort_by(|a, b| a.name.cmp(&b.name));
+        components.sort_by(|a, b| (&a.name, &a.file_path).cmp(&(&b.name, &b.file_path)));
+        let mut out = String::new();
         for c in components {
-            println!(
-                "{}{}{}",
+            out.push_str(&format!(
+                "{} ({}){}{}\n",
                 c.name,
+                c.file_path,
                 if c.has_slot { " [slot]" } else { "" },
                 c.description
                     .as_ref()
                     .map(|d| format!("  — {d}"))
                     .unwrap_or_default()
-            );
+            ));
             for p in &c.props {
                 let kind = match &p.kind {
                     PropKind::Literals { values } if values.len() > 6 => {
@@ -1619,8 +1630,8 @@ mod fixture_tests {
                     }
                     other => format!("{other:?}"),
                 };
-                println!(
-                    "    {}{}: {}  →  {}{}{}",
+                out.push_str(&format!(
+                    "    {}{}: {}  →  {}{}{}\n",
                     p.name,
                     if p.is_optional { "?" } else { "" },
                     p.prop_type,
@@ -1633,15 +1644,15 @@ mod fixture_tests {
                         .as_ref()
                         .map(|d| format!("  // {d}"))
                         .unwrap_or_default()
-                );
+                ));
             }
         }
+        out
     }
 
     #[test]
     fn reads_dannyis_components() {
         let components = scan_fixture("dannyis", ".");
-        dump(&components);
 
         let spacer = prop(&components, "Spacer", "size");
         assert!(matches!(&spacer.kind, PropKind::Literals { values } if values.len() == 9));
@@ -1670,7 +1681,6 @@ mod fixture_tests {
     #[test]
     fn reads_starlight_components_through_imports() {
         let components = scan_fixture("starlight", "user-components");
-        dump(&components);
 
         let aside_type = prop(&components, "Aside", "type");
         assert_eq!(

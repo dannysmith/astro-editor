@@ -43,25 +43,3 @@ export const transformLineToHeading = (
 
   return true
 }
-
-/**
- * Get the current heading level of a line
- * @param lineText - Text content of the line
- * @returns Heading level (0 for plain text, 1-6 for headings)
- */
-export const getHeadingLevel = (lineText: string): HeadingLevel => {
-  const match = lineText.match(/^(#+)\s/)
-  if (!match || !match[1]) return 0
-
-  const level = match[1].length
-  return level >= 1 && level <= 4 ? (level as HeadingLevel) : 0
-}
-
-/**
- * Check if a line is a heading
- * @param lineText - Text content of the line
- * @returns true if the line is a heading
- */
-export const isHeading = (lineText: string): boolean => {
-  return getHeadingLevel(lineText) > 0
-}

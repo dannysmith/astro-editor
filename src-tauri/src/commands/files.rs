@@ -9,7 +9,7 @@ use tauri::{path::BaseDirectory, Manager};
 
 use crate::commands::run_blocking;
 use crate::frontmatter::{
-    assemble, parse_frontmatter, write_block, FrontmatterSchema, MarkdownContent,
+    assemble, is_mdx, parse_frontmatter, write_block, FrontmatterSchema, MarkdownContent,
 };
 use crate::heic;
 use crate::utils::{normalize_path_for_serialization, validate_project_path};
@@ -114,16 +114,24 @@ pub async fn create_file(
     let final_path_str = path.to_string_lossy().to_string();
     let validated_final_path = validate_project_path(&final_path_str, &project_root)?;
 
-    if validated_final_path.exists() {
-        return Err("File already exists".to_string());
-    }
-
     let content = match frontmatter {
         Some(values) => assemble(&write_block("", &values, &schema, true)?, "", &content),
         None => content,
     };
-    std::fs::write(&validated_final_path, content)
-        .map_err(|e| format!("Failed to create file: {e}"))?;
+    // Created only if nothing's there, checked and created in one step, so a
+    // file written since can never be replaced
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&validated_final_path)
+        .map_err(|e| match e.kind() {
+            std::io::ErrorKind::AlreadyExists => "File already exists".to_string(),
+            _ => format!("Failed to create file: {e}"),
+        })?;
+    if let Err(e) = std::io::Write::write_all(&mut file, content.as_bytes()) {
+        let _ = std::fs::remove_file(&validated_final_path);
+        return Err(format!("Failed to create file: {e}"));
+    }
 
     Ok(normalize_path_for_serialization(&validated_final_path))
 }
@@ -468,7 +476,7 @@ pub async fn parse_markdown_content(
     let validated_path = validate_project_path(&file_path, &project_root)?;
     let content = read_entry(&validated_path).map_err(|e| format!("Failed to read file: {e}"))?;
 
-    Ok(parse_frontmatter(&content))
+    Ok(parse_frontmatter(&content, is_mdx(&validated_path)))
 }
 
 /// Saves a file from its parts. `raw_frontmatter` is a frontmatter block as
@@ -885,6 +893,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn creating_a_file_never_replaces_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dunce::canonicalize(dir.path()).unwrap();
+        fs::write(root.join("taken.md"), "Written first").unwrap();
+
+        let result = create_file(
+            root.to_string_lossy().to_string(),
+            "taken.md".to_string(),
+            "Written second".to_string(),
+            None,
+            FrontmatterSchema::default(),
+            root.to_string_lossy().to_string(),
+        )
+        .await;
+
+        assert_eq!(result, Err("File already exists".to_string()));
+        assert_eq!(
+            fs::read_to_string(root.join("taken.md")).unwrap(),
+            "Written first"
+        );
+    }
+
+    #[tokio::test]
     async fn test_create_file_with_frontmatter() {
         let dir = tempfile::tempdir().unwrap();
         let project_root = dir.path().to_string_lossy().to_string();
@@ -921,7 +952,7 @@ mod tests {
             written,
             "---\ntitle: \"Say \\\"hi\\\": now\"\npubDate: 2026-11-10\nsponsor:\n  name: Acme\ntags: []\nfeatured: false\n---\n"
         );
-        let parsed = parse_frontmatter(&written);
+        let parsed = parse_frontmatter(&written, false);
         assert_eq!(parsed.frontmatter, frontmatter);
         assert_eq!(parsed.content, "");
         let expected = dunce::canonicalize(dir.path()).unwrap().join("new.md");
@@ -1364,7 +1395,7 @@ mod tests {
         let project_dir = tempfile::TempDir::new().unwrap();
         let source = source_dir.path().join("IMG_1234.HEIC");
         fs::copy(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/images/photo.heic"),
+            crate::test_support::test_data().join("images/photo.heic"),
             &source,
         )
         .unwrap();
@@ -1422,9 +1453,7 @@ mod tests {
     async fn a_pasted_heic_is_saved_as_a_jpeg() {
         let project_dir = tempfile::TempDir::new().unwrap();
         use base64::Engine;
-        let heic =
-            fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/images/photo.heic"))
-                .unwrap();
+        let heic = fs::read(crate::test_support::test_data().join("images/photo.heic")).unwrap();
         let saved = save_image_to_assets(
             base64::engine::general_purpose::STANDARD.encode(heic),
             "Photo From iPhone.HEIC".to_string(),
@@ -1526,7 +1555,7 @@ This is the main content."#;
 
         // Save as the editor does after a frontmatter edit: the imports and body
         // come separately from the parsed file
-        let parsed = parse_frontmatter(original_content);
+        let parsed = parse_frontmatter(original_content, true);
         let result = save_markdown_content(
             test_file.to_string_lossy().to_string(),
             Some(new_frontmatter),

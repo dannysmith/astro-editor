@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { EditorView } from '@codemirror/view'
 import { EditorState, EditorSelection } from '@codemirror/state'
-import { transformLineToHeading, getHeadingLevel, isHeading } from './headings'
+import { transformLineToHeading } from './headings'
 
 // Mock dispatch function
 const mockDispatch = vi.fn()
@@ -214,102 +214,6 @@ describe('Markdown Headings', () => {
         },
         selection: EditorSelection.cursor(16),
       })
-    })
-  })
-
-  describe('getHeadingLevel', () => {
-    it('should return 0 for plain text', () => {
-      expect(getHeadingLevel('Hello world')).toBe(0)
-    })
-
-    it('should return 1 for H1', () => {
-      expect(getHeadingLevel('# Hello world')).toBe(1)
-    })
-
-    it('should return 2 for H2', () => {
-      expect(getHeadingLevel('## Hello world')).toBe(2)
-    })
-
-    it('should return 3 for H3', () => {
-      expect(getHeadingLevel('### Hello world')).toBe(3)
-    })
-
-    it('should return 4 for H4', () => {
-      expect(getHeadingLevel('#### Hello world')).toBe(4)
-    })
-
-    it('should return 0 for H5 (unsupported)', () => {
-      expect(getHeadingLevel('##### Hello world')).toBe(0)
-    })
-
-    it('should return 0 for H6 (unsupported)', () => {
-      expect(getHeadingLevel('###### Hello world')).toBe(0)
-    })
-
-    it('should return 0 for hash without space', () => {
-      expect(getHeadingLevel('#Hello world')).toBe(0)
-    })
-
-    it('should return 0 for hash in middle of text', () => {
-      expect(getHeadingLevel('Hello # world')).toBe(0)
-    })
-
-    it('should return 0 for empty string', () => {
-      expect(getHeadingLevel('')).toBe(0)
-    })
-
-    it('should return 0 for whitespace only', () => {
-      expect(getHeadingLevel('   ')).toBe(0)
-    })
-
-    it('should handle heading with extra whitespace', () => {
-      expect(getHeadingLevel('##   Hello world')).toBe(2)
-    })
-  })
-
-  describe('isHeading', () => {
-    it('should return false for plain text', () => {
-      expect(isHeading('Hello world')).toBe(false)
-    })
-
-    it('should return true for H1', () => {
-      expect(isHeading('# Hello world')).toBe(true)
-    })
-
-    it('should return true for H2', () => {
-      expect(isHeading('## Hello world')).toBe(true)
-    })
-
-    it('should return true for H3', () => {
-      expect(isHeading('### Hello world')).toBe(true)
-    })
-
-    it('should return true for H4', () => {
-      expect(isHeading('#### Hello world')).toBe(true)
-    })
-
-    it('should return false for H5 (unsupported)', () => {
-      expect(isHeading('##### Hello world')).toBe(false)
-    })
-
-    it('should return false for H6 (unsupported)', () => {
-      expect(isHeading('###### Hello world')).toBe(false)
-    })
-
-    it('should return false for hash without space', () => {
-      expect(isHeading('#Hello world')).toBe(false)
-    })
-
-    it('should return false for hash in middle of text', () => {
-      expect(isHeading('Hello # world')).toBe(false)
-    })
-
-    it('should return false for empty string', () => {
-      expect(isHeading('')).toBe(false)
-    })
-
-    it('should return true for heading with extra whitespace', () => {
-      expect(isHeading('##   Hello world')).toBe(true)
     })
   })
 })

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "personal-site",
+      "name": "project-scan",
       "dependencies": {
         "@astrojs/mdx": "^8.1.6",
         "astro": "^7.4.13",

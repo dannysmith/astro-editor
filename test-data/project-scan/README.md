@@ -1,8 +1,14 @@
-# Loaders
+# Project scan
 
-A small site's ordinary collections (`blog`, `notes`, `docs`, `authors`, `links`) plus the loader shapes AE can't read from the content config: custom loaders, third-party ones, inline ones, and collections imported or spread into the config. It's for comparing what AE infers about each collection with what Astro writes to its data store. To try it in the app, open a copy rather than this folder, e.g. `rsync -a --exclude node_modules test-data/loaders/ $TMPDIR/loaders/`.
+A small site's ordinary collections (`blog`, `notes`, `docs`, `authors`, `links`) plus the loader shapes AE can't read from the content config: custom loaders, third-party ones, inline ones, and collections imported or spread into the config. It's for comparing what AE infers about each collection with what Astro writes to its data store. To try it in the app, open a copy rather than this folder, e.g. `rsync -a --exclude node_modules test-data/project-scan/ $TMPDIR/project-scan/`.
 
-Rust tests read this project and its data store (`finds_unreadable_loaders_files_in_the_data_store` in `collections.rs`, `reads_a_store_astro_wrote` in `data_store.rs`), so changing it can fail them.
+Rust tests read this project and its data store, so changing it can fail them:
+
+- `project_scan_site_matches_the_snapshot` in `collections.rs` keeps what AE reads from every collection (its kind, folder, detected fields and schema) in `scan.txt`. After a deliberate change, or regenerating `.astro/`, rerun it with `UPDATE_SNAPSHOTS=1` and review the diff.
+- `finds_unreadable_loaders_files_in_the_data_store` in `collections.rs` asserts the folders AE finds for the loaders it can't read.
+- `reads_a_store_astro_wrote` in `data_store.rs` reads the committed store.
+
+The tests scan a copy without `node_modules`, so they read the committed store even when `astro sync` or `astro build` has written a newer one to `node_modules/.astro/`.
 
 `.astro/data-store.json` is committed with the other generated files, so the copy and the tests have a data store without anyone running Astro. After changing the content config or the content, run `bun run dev` here briefly to regenerate it, and commit what changes.
 
@@ -29,6 +35,6 @@ Three warnings are expected:
 | `scrobbles` | `apiRecords()`, a stand-in for an AT Protocol or Notion loader | None | Unknown. In the store with ids and data, no files |
 | `guides` | `glob()`, spread in from `src/collections/extra.ts` | `src/guides` | Missing entirely |
 
-AE then looks in the data store for the unknown ones and finds every collection's files, except `bookmarks` and `scrobbles`, which have none. It adds `guides`, and `team` becomes a data collection. The Rust tests check this against the committed store.
+AE then looks in the data store for the unknown ones and finds every collection's files, except `bookmarks` and `scrobbles`, which have none. It adds `guides`, and `team` becomes a data collection.
 
 `astro-loader-obsidian` 0.10.0 needs `hast-util-from-html` installed alongside it on Astro 7. The MDX files use their components without importing them, so the entry page passes them to `<Content components>`.

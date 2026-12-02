@@ -945,7 +945,7 @@ mod tests {
     /// Runs every case in `test-data/mdx-imports/sites/*/cases.toml`
     #[test]
     fn cases_in_test_sites() {
-        let sites = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/mdx-imports/sites");
+        let sites = crate::test_support::test_data().join("mdx-imports/sites");
         let mut site_dirs: Vec<_> = fs::read_dir(&sites)
             .unwrap()
             .map(|entry| dunce::canonicalize(entry.unwrap().path()).unwrap())
@@ -973,7 +973,7 @@ mod tests {
                     .find(|c| c.name == case.component && c.import_source == case.package)
                     .unwrap_or_else(|| panic!("{label}: no component {}", case.component));
                 let file = site.join(&case.file);
-                let parsed = parse_frontmatter(&fs::read_to_string(&file).unwrap());
+                let parsed = parse_frontmatter(&fs::read_to_string(&file).unwrap(), true);
                 // src/content/<collection>/…
                 let collection = file
                     .ancestors()

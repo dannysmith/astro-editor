@@ -12,6 +12,10 @@ overLines: [
     first,
     second
   ]
+closedAtTheStart: [
+  first,
+  second
+]
 ---
 
 Body.

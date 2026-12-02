@@ -2,6 +2,8 @@
 
 Real-world MDX components for testing how the component builder reads props, plus a handwritten set. They aren't an Astro project; nothing here builds or runs.
 
+`components.txt` is what the builder reads from every component here, each folder scanned as its own project, checked by `fixtures_match_the_snapshot` in `src-tauri/src/mdx_components/mod.rs`. It says what's read now, not what's right: the tests below assert what's right for some of them. After a deliberate change to the parser, or to the components here, rerun it with `UPDATE_SNAPSHOTS=1` and review the diff.
+
 - `handwritten/`: a component for each prop kind and framework pattern (Astro, React, Svelte and Vue), written for these tests. `reads_handwritten_components` checks what they read as. Some import files that aren't here (`../embeds/`, `../icons/`), which doesn't affect their props.
 
 - `dannyis/`: the MDX components from danny.is (`src/components/mdx/`), copied as they were on 2026-10-28.

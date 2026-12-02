@@ -66,8 +66,8 @@ What follows from that:
 
 - **`io: 'input'` describes what the file may contain, not what Astro outputs.** Fields with `.default()` aren't in `required` (Rust also marks any field with a default as not required), and transforms and refinements leave no trace, so the form's validation is looser than Astro's.
 - **Images** are `{ "type": "string" }` because of the `image: () => z.string()` stub.
-- **References** are an `anyOf` of `{ "type": "number" }` (Astro 7), `{ "type": "string" }`, `{ id, collection }` and `{ slug, collection }`. `is_reference_field` detects them by the object branch.
-- **`$schema`:** Astro 7 adds an optional `$schema` property to object schemas so editors can validate data files. `parse_entry_schema` skips it.
+- **References** are an `anyOf` of `{ "type": "number" }` (Astro 6.4.8 and 7 have it; Astro 5 doesn't), `{ "type": "string" }`, `{ id, collection }` and `{ slug, collection }`. `is_reference_field` detects them by the object branch.
+- **`$schema`:** Astro adds an optional `$schema` property (6.4.8 and 7 both do) to object schemas so editors can validate data files. `parse_entry_schema` skips it.
 
 To see current output, read `.astro/collections/` in any of the `test-projects/` sites (regenerating them is in `testing.md`). The `version-astro-*` projects have the same schemas (the legacy one in the older config format), so diffing theirs shows what changed between Astro majors. The Rust tests in `schema_merger.rs` hold samples of each shape the parser handles, and the `allFieldTypes` collection in `test-projects/kitchen-sink` has one field of each.
 

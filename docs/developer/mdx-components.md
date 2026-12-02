@@ -56,4 +56,4 @@ To update for a new Starlight release, run `bun scripts/starlight-components/gen
 ## Testing against real components
 
 - `test-data/mdx-components/handwritten/` has a component for each prop kind and framework pattern, and `reads_handwritten_components` asserts what's read from them. `test-projects/kitchen-sink/src/components/mdx/` has a smaller set in a real project, a starting point for each prop kind and two components each in React, Svelte and Vue. Its every-component article uses them all, so the project's build checks them, and it has the MDX, React, Vue and Svelte integrations.
-- `test-data/mdx-components/` also holds real components from open source sites (see its README). `cargo test --lib dump_all_fixtures -- --ignored --nocapture` in `src-tauri` prints what each reads as; use it when changing the parser.
+- `test-data/mdx-components/` also holds real components from open source sites (see its README). `components.txt` there is a snapshot of what every component in it reads as, so a parser change shows up as a diff to review (rerun with `UPDATE_SNAPSHOTS=1` to accept it).

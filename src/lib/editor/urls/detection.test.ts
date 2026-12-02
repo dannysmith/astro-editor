@@ -142,16 +142,34 @@ describe('URL Detection', () => {
       })
     })
 
-    it('should handle URLs with parentheses in query params', () => {
-      const text = 'Search at https://example.com/search?q=test(1) for results'
-      const urls = findUrlsInText(text)
+    // As GitHub autolinks them
+    it.each([
+      ['Search https://a.com/q=test(1) now', 'https://a.com/q=test(1)'],
+      [
+        'See https://en.wikipedia.org/wiki/Mercury_(planet).',
+        'https://en.wikipedia.org/wiki/Mercury_(planet)',
+      ],
+      ['Visit https://a.com, it is great!', 'https://a.com'],
+      ['Is it https://a.com/x?', 'https://a.com/x'],
+      ['It is https://a.com/x.', 'https://a.com/x'],
+      ['(see https://a.com/x)', 'https://a.com/x'],
+      ['"https://a.com/x"', 'https://a.com/x'],
+      ['<a href="https://a.com/x">', 'https://a.com/x'],
+      ['Read https://a.com/x?y=1&z=2 today', 'https://a.com/x?y=1&z=2'],
+    ])('finds the URL in %j', (text, url) => {
+      expect(findUrlsInText(text)).toEqual([
+        { url, from: text.indexOf(url), to: text.indexOf(url) + url.length },
+      ])
+    })
 
-      expect(urls).toHaveLength(1)
-      expect(urls[0]).toEqual({
-        url: 'https://example.com/search?q=test(1',
-        from: 10,
-        to: 45,
-      })
+    it.each([
+      ['[a](https://a.com/f(1))', 'https://a.com/f(1)'],
+      ['[a](https://a.com/x "A title")', 'https://a.com/x'],
+      ['[a](https://a.com/x).', 'https://a.com/x'],
+    ])('finds the destination of %j', (text, url) => {
+      expect(findUrlsInText(text)).toEqual([
+        { url, from: text.indexOf(url), to: text.indexOf(url) + url.length },
+      ])
     })
 
     it('should handle markdown links with empty alt text', () => {
@@ -194,18 +212,6 @@ describe('URL Detection', () => {
         url: 'https://example.com',
         from: 0,
         to: 19,
-      })
-    })
-
-    it('should handle URLs followed by punctuation', () => {
-      const text = 'Visit https://example.com, it is great!'
-      const urls = findUrlsInText(text)
-
-      expect(urls).toHaveLength(1)
-      expect(urls[0]).toEqual({
-        url: 'https://example.com,',
-        from: 6,
-        to: 26,
       })
     })
 

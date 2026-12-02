@@ -549,6 +549,25 @@ mod tests {
             Self(dir)
         }
 
+        /// A copy of a site in `test-data/`, without its `node_modules`, so the
+        /// scan reads only the committed files: Astro also writes a data store
+        /// to `node_modules/.astro/`, and the newer store wins
+        fn copy_of(name: &str) -> Self {
+            let source = crate::test_support::test_data().join(name);
+            let dir = tempfile::tempdir().unwrap();
+            let files = walkdir::WalkDir::new(&source)
+                .into_iter()
+                .filter_entry(|entry| entry.file_name() != "node_modules")
+                .map(Result::unwrap)
+                .filter(|entry| entry.file_type().is_file());
+            for entry in files {
+                let to = dir.path().join(entry.path().strip_prefix(&source).unwrap());
+                std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+                std::fs::copy(entry.path(), to).unwrap();
+            }
+            Self(dir)
+        }
+
         fn dir(self, path: &str) -> Self {
             std::fs::create_dir_all(self.0.path().join(path)).unwrap();
             self
@@ -673,14 +692,9 @@ mod tests {
 
     #[test]
     fn finds_unreadable_loaders_files_in_the_data_store() {
-        let project =
-            dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-data/loaders"))
-                .unwrap();
-        let scan = scan_project(
-            &project,
-            &ProjectSettingsData::default(),
-            &GlobalSettings::default(),
-        );
+        let site = Site::copy_of("project-scan");
+        let project = site.root();
+        let scan = site.scan();
         let folder = |name: &str| {
             let collection = named(&scan, name);
             (
@@ -716,6 +730,98 @@ mod tests {
         for name in ["scrobbles", "bookmarks"] {
             assert_eq!(named(&scan, name).folder_source, SettingSource::Convention);
         }
+    }
+
+    /// What AE makes of every collection in `test-data/project-scan`, a site
+    /// with Astro's real output, is kept in its `scan.txt`. After a deliberate
+    /// change, or regenerating the site's `.astro/`, regenerate it with
+    /// `UPDATE_SNAPSHOTS=1` and review the diff.
+    #[test]
+    fn project_scan_site_matches_the_snapshot() {
+        let site = Site::copy_of("project-scan");
+        let project = site.root();
+        let scan = site.scan();
+        let relative = |path: &Path| relative_to(path, &project);
+        let mut out = String::from(
+            "# What AE reads from each collection in this site. Checked by\n\
+             # `project_scan_site_matches_the_snapshot` in `src-tauri/src/collections.rs`.\n",
+        );
+        if let Some(error) = &scan.config_error {
+            out.push_str(&format!("config error: {error}\n"));
+        }
+        for c in &scan.collections {
+            out.push_str(&format!("\n=== {}\n", c.name));
+            let loader = match (&c.loader_name, c.inline_loader) {
+                (_, true) => " (inline loader)".to_string(),
+                (Some(name), _) => format!(" ({name}())"),
+                (None, _) => String::new(),
+            };
+            out.push_str(&format!("kind: {:?}{loader}\n", c.kind));
+            out.push_str(&format!(
+                "folder: {} ({:?}, {:?}), base {}\n",
+                relative(&c.path),
+                c.folder_source,
+                c.folder_status,
+                relative(&c.base),
+            ));
+            if let Some(patterns) = &c.patterns {
+                out.push_str(&format!("patterns: {}\n", patterns.join(", ")));
+            }
+            if let Some(error) = &c.pattern_error {
+                out.push_str(&format!("pattern error: {error}\n"));
+            }
+            let s = &c.settings;
+            out.push_str(&format!(
+                "fields: title {:?} ({:?}), description {:?} ({:?}), date {:?} ({:?}), draft {:?} ({:?})\n",
+                s.title_field.value,
+                s.title_field.source,
+                s.description_field.value,
+                s.description_field.source,
+                s.published_date_field.value,
+                s.published_date_field.source,
+                s.draft_field.value,
+                s.draft_field.source,
+            ));
+            out.push_str(&format!("schema: {:?}\n", c.schema_status));
+            if let Some(error) = &c.schema_error {
+                out.push_str(&format!("schema error: {error}\n"));
+            }
+            // As the frontend gets it
+            let schema: serde_json::Value = c
+                .complete_schema
+                .as_ref()
+                .map(|json| serde_json::from_str(json).unwrap())
+                .unwrap_or_default();
+            let fields = schema["fields"].as_array().into_iter().flatten();
+            for field in fields {
+                let text = |key: &str| field[key].as_str().unwrap_or_default().to_string();
+                let mut line = format!("  {}: {}", text("name"), text("fieldType"));
+                if field["subType"].is_string() {
+                    line.push_str(&format!(" of {}", text("subType")));
+                }
+                for key in ["referenceCollection", "arrayReferenceCollection"] {
+                    if field[key].is_string() {
+                        line.push_str(&format!(" → {}", text(key)));
+                    }
+                }
+                if let Some(values) = field["enumValues"].as_array() {
+                    line.push_str(&format!(" {}", serde_json::Value::from(values.clone())));
+                }
+                if field["required"] == true {
+                    line.push_str(", required");
+                }
+                for key in ["default", "constraints"] {
+                    if !field[key].is_null() {
+                        line.push_str(&format!(", {key} {}", field[key]));
+                    }
+                }
+                out.push_str(&format!("{line}\n"));
+            }
+        }
+        crate::test_support::check_snapshot(
+            &crate::test_support::test_data().join("project-scan/scan.txt"),
+            out,
+        );
     }
 
     #[test]

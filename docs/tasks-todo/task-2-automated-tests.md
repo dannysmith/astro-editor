@@ -1,33 +1,130 @@
 # Automated tests review
 
-A review of the automated tests on both sides (Vitest and Rust) with a test engineer's mindset. We've never looked at the suite as a whole: most tests were added while building the features they cover, sometimes to check an implementation against a large corpus of realistic data, which doesn't automatically make them good regression tests. This is separate from the test projects (task 1), which are for using the app by hand or when an agent is driving the dev app.
+A review of the automated tests on both sides (Vitest and Rust) with a test engineer's mindset, and the work that follows from it. Most tests were added while building the features they cover, which doesn't automatically make them good regression tests. This is separate from the test projects (task 1), which are for using the app by hand or when an agent is driving the dev app.
 
-**How we work:** The planning of this needs Danny's input. Discuss the options, settle the approach and write it into this doc **before** doing the work. Commit only when Danny asks.
+**How we work:** Phases 2 onwards are the plan settled with Danny on 2026-12-02; items marked **(Danny to decide)** still need his OK (none open now). The per-file detail behind each phase is in the five reviews in `docs/tasks-todo/temporary/` (`review-ts-lib-tests.md`, `review-ts-ui-store-tests.md`, `review-rust-tests.md`, `review-test-data.md`, `review-test-architecture.md`). They're gitignored working notes, so anything the plan depends on is written here too.
 
 ## Where we are
 
-- About 1,185 Vitest tests in 101 files and 482 Rust tests, 5 of them `#[ignore]`d (counts from before task 1).
-- Task 1 moved everything the tests read into `test-data/` at the root: `frontmatter/` (the frontmatter corpus, `values.txt`, `astro-values.mjs`), `mdx-imports/` (import blocks, `blocks.txt`, tiny sites per import style), `mdx-components/` (real-world components, plus `handwritten/`, the old dummy project's components, which `reads_handwritten_components` reads), `images/photo.heic`, and `loaders/` (the Astro site the `data_store.rs` and `collections.rs` tests scan, with its committed `.astro/data-store.json`). `test-data/README.md` says what each is for.
-- The rule from task 1: nothing in `test-projects/` is used by automated tests.
+Both suites are fast and green: Vitest runs 1,213 tests in 101 files in about 10s, and `cargo test` runs 468 tests (plus 5 ignored) in about 6s once built. `check:all` runs both; CI runs `check:all` on Linux.
 
-## Goals
+| Layer | Where | Fixtures and mocks |
+| --- | --- | --- |
+| Rust unit | `#[cfg(test)] mod tests` in 41 files | inputs inline, no mocks |
+| Rust over real files and repos | commands, `git/` | `tempfile`; `git/test_repos.rs` builds real repos with the real `git` |
+| Corpus | `frontmatter/corpus_tests.rs`, `mdx_components`, `mdx_esm/plan.rs` | `test-data/`, text snapshots (`values.txt`, `blocks.txt`, `cases.toml`) |
+| TS logic | next to the source, mostly `src/lib/` (about 70 files) | plain inputs; CodeMirror `EditorState`/`EditorView` in jsdom |
+| TS stores and flows | `src/store/`, hooks, `src/store/__tests__/` | real stores; Tauri faked three ways (global `mockTauri`, `vi.mock('@/lib/bindings')`, mocks of our own modules) |
+| Components | mostly frontmatter fields (22 of 24 files); little elsewhere | `renderWithProviders`, `makeCollection`/`makeScan` |
+| Whole app | nothing automated; `bun run app` by hand, and a launch check on the Windows CI build | |
 
-- **Inventory:** the levels and kinds of test we have (unit tests next to their source, `__tests__/` integration tests, the `scripts/` tests, Rust module tests, corpus and snapshot tests such as `values.txt` and `blocks.txt`, the git tests against real repos, ignored tests run by hand) and how fixtures are done in each (`src/test/fixtures.ts`, `tempfile`, `test-data/`, the global mocks).
-- **Approach & Achitecture**. Based on the inventory and analysis above, let's critically think about our test architecture and setup and approach here and come up with a mental model and general way of thinking about test, it may be that we're already in a good position here.
-- **Value:** find tests that are very unlikely to catch a regression (testing a mock, restating the implementation, duplicates across levels) and slim them down as needed.
-- **Fragility:** tests depending on the date or timezone, real timers, the filesystem, ordering, data that may change, or global mocks a test can pass against unnoticed; circular dependencies between tests and setup.
-- **`test-data/`:** keep it a top-level home for realistic corpora, since running regressions against a wide corpus of real data is valuable and any level of test can use it. Decide:
-  - what `loaders` becomes: renamed and perhaps expanded into the one Astro site for testing how AE reads a project's config, data store and `.astro/` output, or partly replaced by smaller tests. The plain-file corpora (frontmatter, MDX components) stay separate from it: they come from many sites with schemas and imports we don't install, so they couldn't build inside one site. We should review the structure of each of these and also think about the value in them.
-  - whether `images/photo.heic` moves next to the Rust tests that use it. All three (`converts_a_heic_photo` in `heic.rs`, and the add and paste tests in `commands/files.rs`) are `#[ignore]`d because sandboxes block macOS's HEVC decoder, so neither `check:all` nor CI runs them
-- **Output:** a potentially slimmer, perhaps reorganised suite, and clear rules in `testing.md` for what to test at which level and how to do fixtures, and a clear mental model for how testing works in this application.
+**What the review found.** Both suites are two generations. The newer tests are good regression tests: named for a rule, driving real code, asserting outcomes (`useEditorActions`, `editorStore`, `projectSwitch`, `settingsChange`, `git/*`, `preferences`, `collections`, `frontmatter/write`, `mdx_esm`). The older ones are recognisable by name ("should …" in TS, `test_` in Rust) and test mocks, restate the code, or repeat near-identical cases: roughly 220 of 845 tests in `src/lib/` and `scripts/`, 166 of 368 in components, hooks and stores, and 140 of 473 in Rust (about 100 of those are merges into tables that keep every case). Speed is fine and no change is needed there. Verified along the way:
+
+- **A data-loss bug:** a body that starts with blank lines loses them on save (`split_esm_block` drops every blank line before the body; `assemble` writes the body as given). The reload then replaces the editor's text and the undo history goes with it. Reproduced in the dev app: deleting a note's first paragraph and pausing turned `"\n\nSecond paragraph.\n"` into `"Second paragraph.\n"`, and undo couldn't bring the paragraph back (it works on an ordinary edit). `saved_bodies_read_back_exactly` only tries eight hand-picked bodies.
+- **Related:** `parse_frontmatter` doesn't know the file's extension (`commands/files.rs:471`), so a `.md` file whose first line parses as an `import` has that line split off as an MDX import block and hidden from the editor. It's written back, so nothing is lost.
+- **"Unsaved edits win over disk" has no test.** Delete the guard at `useEditorFileContent.ts:35` and every test still passes.
+- **Unmocked commands succeed:** the global `invoke` mock returns `undefined`, which the generated `typedError` turns into `{ status: 'ok' }`, so a save nobody mocked "succeeds". A mock that rejects with an `Error` makes the bindings rethrow, a path the app only takes when IPC itself breaks (Rust errors arrive as strings).
+- **Order-dependent tests:** `paste/handlers.test.ts:75` and `quit.test.ts:61` fail under `--sequence.shuffle` (3 of 6 seeds). Nothing resets the Zustand stores or the `queryClient` singleton between tests either.
+- **Locale and timezone:** under `TZ=America/New_York` and an Arabic locale, `dates.test.ts` and `projects/display.test.ts` each fail a test. In UTC, where CI runs, the guard against the `new Date('YYYY-MM-DD')` day shift can't fail.
+- **Tests of their own mocks:** `store/__tests__/storeQueryIntegration.test.ts` and `editorStore.integration.test.ts` register a hand-written save callback that calls `invoke`, then assert `invoke` was called; neither integrates anything. `useEditorSetup.test.ts` mocks both of the hook's dependencies. `editorCommands.test.ts` checks wrappers call mocked functions.
+- **Dead code with tests:** `getHeadingLevel` and `isHeading` (`lib/editor/markdown/headings.ts`) have no users; 23 tests cover them.
+- **Tests pinning bugs:** `urls/detection.test.ts` expects `https://example.com/search?q=test(1)` to be detected as `…test(1` and `https://example.com,` to keep its comma, so Cmd+click opens the wrong URL.
+- **A test that can't fail for its reason:** `test_delete_file_path_traversal` targets a file that doesn't exist, so it gets "Invalid file path" without reaching the out-of-project check.
+- **`commands/files.rs`** makes 12 test folders in the shared system temp folder named by timestamp, which a failing test leaves behind; everything else uses `tempfile`.
+- **Never run anywhere:** 6 Windows-only tests in `commands/project.rs` (plus the Windows paths in `ide.rs`), and the 3 HEIC tests outside a Mac without a sandbox. macOS-only code is only tested by local runs, since CI's checks are on Linux. Nothing checks `bindings.ts` is up to date with the Rust (it is today), and the 20-odd event names (`quit-requested`, `file-changed`…) are untyped strings on both sides.
+- **`test-data/`:** six of the nine `mdx-components/` folders (about 55 real-world components) are read only by the ignored `dump_all_fixtures`, which asserts nothing. The `loaders` tests check 8 of its 14 collections and none of its 14 schemas, and no test needs its `node_modules`. The corpus edit check ignores blank lines (`corpus_tests.rs:240`), so a writer bug that drops the blank line after an edited key got past every test in a mutation experiment.
+- **Docs:** `testing.md` says one test is ignored (there are five) and its "mock the query client or `invalidateQueries` hangs" advice looks stale. `schema-system.md` says Astro 7 added `$schema` and number references, but Astro 6.4.8 generates the same (`version-astro-6` and `-7` have byte-identical schemas for that reason).
+
+## How we test (the model to write into `testing.md`)
+
+Test each behaviour at the cheapest level that can see it go wrong. Logic goes as low as it can. A rule that only exists where pieces meet (the data-safety rules in `editor.md`) is tested where they meet, with only the outside world faked. Anything that depends on WebKit, AppKit or layout is checked in the app.
+
+| Level | What belongs there | Fixtures and fakes |
+| --- | --- | --- |
+| Rust unit | Pure functions: frontmatter split and write, YAML, schemas, content config, MDX import planning | Inputs inline. No mocks |
+| Rust over real files and repos | Commands and anything touching the filesystem or git. Commands stay thin wrappers over plain functions taking a `&Path`, which is what gets tested (no `tauri::test`) | `tempfile` always; `TestRepos` for git |
+| Corpus | Reading and writing files real sites wrote. Invariants (round trip, edits change only what was edited) over the whole corpus, and text snapshots of what we read | `test-data/`, read-only |
+| TS logic | `lib/` functions and CodeMirror state logic, asserting on the resulting text and selection | Plain inputs; a real `EditorView` from a shared helper. No `vi.mock` of our own modules |
+| TS flows | Data-safety rules and anything spanning store, hooks, queries and IPC: saving, loading, switching, renaming, deleting, quitting, git writes. AE's most important TS tests | Real stores, a real `QueryClient`, the real bindings, IPC faked with `mockIPC`, fake timers. `useEditorActions.test.tsx` is the model |
+| Components in jsdom | Components with logic a writer relies on that jsdom can see (a field's value and the store, the tag input's keys) | `renderWithProviders`, fixtures. Pure logic inside a component gets its own table test instead |
+| The running app | A few scripted data-safety scenarios through the agent bridge; screenshots for visual changes | `temp-test-projects/` copies |
+| By hand | Native menus, quitting with Cmd+Q, native dialogs, update install | A short checklist |
+
+Rules that go with it: fake the outside world (IPC), never our own modules; an unstubbed command fails loudly; fake errors look like Rust's (strings); test names say the behaviour (no "should", no `test_`); several cases of one behaviour are a table (`it.each`, or a `for` loop with the case in the message); assertions are exact; Rust tests never `set_var`, they pass the environment in.
 
 ## Phases
 
 ### Phase 1: Review
 
-- [ ] Various independent reviews, written up in `docs/tasks-todo/temporary/`
-- [ ] Go through the findings with Danny and record the decisions here
+- [x] Inventory and five independent reviews
+- [x] Go through the findings with Danny and record the plan
 
-### Phase X: [TO PLAN]
+### Phase 2: Fix the bugs the review found
 
-To plan from the decisions.
+- [x] **Blank lines before the body.** `read(write(body)) == body` now holds for every body. `parse_frontmatter` drops only the one blank line `assemble` writes after the frontmatter, and `split_esm_block` only the one after the import block; with no block the body is the whole text. It works on the text with CRLF made LF instead of re-joining `lines()`, so trailing newlines need no special case. Checked in the dev app with the steps that reproduced it: the editor kept its text after the save and undo brought the paragraph back. In the test sites and corpora, 565 files have one blank line after the frontmatter, 4 have none and none have more, so the visible change (extra blank lines now show at the top of the editor instead of being removed on the first save) is rare.
+- [x] **Generated round-trip test.** `saved_bodies_read_back_exactly` tries every body of up to three lines from an alphabet of awkward lines, with three endings, with and without frontmatter, in Markdown and in MDX with and without imports (thousands of cases), asserting frontmatter, imports and body come back exactly. The exceptions are stated in it: in MDX a body starting with ESM is part of the import block, and with nothing before it a body starting with a fence can be frontmatter. CRLF becoming LF has its own test. It fails against the old parser.
+- [x] **`.md` files and import blocks:** `parse_frontmatter` takes `mdx` (from the extension, `is_mdx`), and only MDX files get an import block.
+- [x] **URL detection:** plain URLs drop trailing punctuation and quotes and an unmatched `)`, as GitHub's autolinks do, and link destinations keep balanced parentheses and allow a title. The pinned tests are replaced by a table of cases.
+- [x] **`create_file` never replaces a file:** it opens with `create_new`, and `creating_a_file_never_replaces_one` tests it.
+- [x] Deleted `getHeadingLevel` and `isHeading` and their tests.
+- [x] Fixed `schema-system.md`'s Astro 6/7 claims: Astro 6.4.8 already has the number branch in references and `$schema`; Astro 5 has neither. `editor.md` now says why blank lines at the start of the body matter and that Markdown files have no import block.
+
+### Phase 3: Test infrastructure
+
+- [ ] **One way to fake Tauri:** replace the global `invoke`/`listen` mocks in `src/test/setup.ts` with `mockIPC` from `@tauri-apps/api/mocks` (with `shouldMockEvents`, so `listen` works through the real event API). The default handler throws on any command a test hasn't stubbed, except plugin-log's. Add a small typed helper keyed by `commands`' names, so handlers get the bindings' argument and return types, and errors are rejected as strings like Rust's. `mockIPC` works at `window.__TAURI_INTERNALS__`, so it also reaches plugin-log, which today needs its own mock; check that and drop the plugin-log mock if so.
+- [ ] **Isolation:** a global `afterEach` that resets every Zustand store to its initial state and clears the `queryClient` singleton; `mockReset: true` (or `restoreMocks`) in `vitest.config.ts`; fix the two order-dependent tests. Check whether mocking `lib/query-client` is still needed anywhere.
+- [ ] **Pin the clock's zone and locale** for the test run: a timezone west of UTC (where the `new Date('YYYY-MM-DD')` shift shows) and `en-US`, so date tests mean the same on every machine and in CI.
+- [ ] **Clean `src/test/`:** delete `utils/integration-helpers.tsx` (no users) and `mockCollections`, `mockFiles`, `mockFileContent` and the RTL re-export in `test-utils.tsx`. Add `makeFileEntry` (10+ files build one by hand) and `makeGlobalSettings` to `fixtures.ts`, and a shared helper that makes a real `EditorView` and cleans it up.
+- [ ] **Rust:** move the `Site` temp-site builder from `collections.rs` into a shared test-support module and use it where modules build temp sites by hand; replace `commands/files.rs`'s 12 timestamped temp folders with `tempfile`.
+
+### Phase 4: TypeScript sweep
+
+Go file by file, moving each to the new fakes and fixtures as it's touched, so nothing is migrated twice. Run the suite shuffled (`--sequence.shuffle`) at the end.
+
+- [ ] **Delete** `editorCommands.test.ts`, `useEditorSetup.test.ts`, `store/__tests__/storeQueryIntegration.test.ts` and `store/__tests__/editorStore.integration.test.ts`, first moving their handful of real tests into `editorStore.test.ts` and `useEditorActions.test.tsx` (auto-save timing is already covered in `editorStore.test.ts`; MDX imports surviving a save belongs in `useEditorActions`).
+- [ ] **Trim** to the behaviour that matters, using tables for repeated cases: `urls/detection` (49 → ~15), `headings` (after the dead code), `dragdrop/fileProcessing`, `paste/handlers`, `formatting`, `CommandRegistry`, `pos-matching`, `schema` (one rename map tested three times; consider testing it against real Rust output), `object-utils`, `dates`, `files/sorting`, `files/fileProcessing`, `files/filtering`, `updateStore` (24 tests of setters → ~4), `uiStore`, `useEditorHandlers`, `CommandPalette`.
+- [ ] **Rewrite on a real view:** the editor tests that assert the exact transaction passed to a mocked `dispatch` (five files), and the URL click tests with the real detection functions instead of hand-typed ranges.
+- [ ] **Frontmatter components:** move `fieldControl()` dispatch and the boolean switch's on/off rule into table tests of the pure functions; keep only wiring, label and stickiness tests as renders. `fields/utils.test.tsx` (45 tests of a `map` and a switch) shrinks to ~8. Component tests use the real `updateFrontmatterField` (as `JsonField` does), not a copy. Add the gaps next to them: number arrays in `ArrayField`, the panel's load-error and unreadable-frontmatter states, `showsEmojiButton`.
+- [ ] `globalSettings.test.ts` only drives `projectStore`: move it to `src/store/projectStore.test.ts`. `__tests__/` keeps `projectSwitch` and `settingsChange`, which are real integration tests.
+
+### Phase 5: Rust sweep
+
+- [ ] **Turn the older modules into tables tested through each module's public function**, with descriptive names instead of `test_`: `commands/updater.rs` (25 → ~4), `parser.rs` (30 → ~4: each scenario is tested at three levels), `schema_merger.rs` (~22 one-field tests into two fixtures, one per schema dialect), `utils/path.rs` (14 → 2), `mdx_components/mod.rs` (per-framework tables), `commands/ide.rs`, `models/*`, and the `test_` halves of `commands/files.rs`, `commands/project.rs` and `frontmatter/tests.rs`. About 40 cases go; the rest are merges.
+- [ ] **Make the traversal tests reach the check:** assert the specific error, against a file that exists outside the project.
+- [ ] **Windows-only tests:** where the logic is plain string matching, make the tests run on every platform; otherwise delete them (Windows isn't officially supported and nothing runs them).
+- [ ] Leave the `git/*`, `preferences`, `collections`, `frontmatter/write`, `mdx_esm`, `content_config`, `yaml`, `process` and `shell_env` tests alone.
+
+### Phase 6: Fill the gaps that matter
+
+- [ ] **Unsaved edits win over disk:** a test in `useEditorFileContent.test.ts` with a dirty store and newer query data, asserting the store is unchanged.
+- [ ] **Git tab order:** tests for `pullBranch` and `commitFiles` in `lib/git/actions.ts` with faked IPC and the real editor store: fetch, pause editing, save, pull, reload, unpause (also on failure), and no commit or pull if the save failed.
+- [ ] **Recovery files:** split `save_recovery_data`'s logic from its `AppHandle` (as `preferences.rs` does) and test that the recovery file holds the content.
+- [ ] **Typed events:** declare the events with tauri-specta (`collect_events!`), at least `quit-requested` and `file-changed`, so renaming one side is a type error. A code change rather than a test.
+
+### Phase 7: `test-data/`
+
+Done first, out of order, at Danny's request. `check_snapshot` and the path to `test-data/` moved to `src-tauri/src/test_support.rs` for every module's tests.
+
+- [x] **Rename `loaders/` to `project-scan/`** and update every path, README and doc that names it (and the deps-update skill). Fixed its README's claim that the tests check every collection, and the leftover "personal site" comment. The tests now scan a copy without `node_modules` (`Site::copy_of`), so a local run reads the committed data store as CI does. Its committed store holds two absolute paths (`astro-loader-i18n` always stores `contentPath` absolute); AE doesn't read them, so they're left as generated.
+- [x] **Snapshot what AE reads from `project-scan/`:** `project_scan_site_matches_the_snapshot` writes each collection's kind, loader, folder and its source, patterns, detected title/description/date/draft fields, schema status and fields to `scan.txt`. Nothing wrong found in it: data collections show their file as a `Missing` folder, which nothing reads for them, and `podcasts.host` has no target collection because it's defined in another file and Astro's JSON schema doesn't say.
+- [x] **Snapshot the component corpus:** `dump_all_fixtures` became `fixtures_match_the_snapshot`, writing `mdx-components/components.txt` (356 lines), sorted by name then file and skipping dot folders. The three assertion tests stay as what's right.
+- [x] **Count blank lines in the corpus edit check:** an edited key's blank lines after it must survive (deletions may still move them). It found that editing a key turned a whitespace-only blank line after it into an empty one; `splice` now puts the original lines back. The check also requires every file's keys to split apart except the two with anchors, and `inline-lists.md` has a list closing `]` at column 0 (Astro reads it the same). Both mutations from the review now fail the suite.
+- [x] `images/photo.heic` stays where it is; the HEIC tests run in CI on macOS (phase 8).
+- [x] No Astro 5 or 6 output in `test-data/`: `schema_merger.rs` holds hand-copied samples of each schema format, and the `version-*` projects are checked by driving the app.
+
+### Phase 8: CI and checks
+
+- [ ] **Bindings drift:** `check:all` runs `export_bindings` and fails if `src/lib/bindings.ts` changed.
+- [ ] **Run CI's `checks` job on macOS** (the repo is public, so the runners are free), so macOS-only code and APFS behaviour (case-only renames) are tested. The Linux build job still compiles Linux. Check how much slower it is with the Rust cache.
+- [ ] **Run the HEIC tests there** (`cargo test heic -- --ignored`) once we've confirmed GitHub's macOS runner can decode HEVC. If it can't, they stay by-hand.
+
+### Phase 9: `bun run app check`
+
+- [ ] A small command in `scripts/app.ts` that resets kitchen-sink's copy and runs five or six data-safety scenarios through the agent bridge against the real dev app, reading the file on disk and the app's state: type and wait (disk has the text; the editor's document and undo history weren't replaced), including bodies starting with blank lines, MDX imports and CRLF; a clean file follows disk; a dirty file wins over an outside write; a frontmatter edit changes only that key's line; switching files saves first; renaming a dirty file keeps the edits. Poll state with a timeout rather than sleeping; on failure print the app's log tail. Run before releases and after touching saving, loading, the watcher or the frontmatter writer. It would have caught the blank-line bug. Task 3 decides where the command finally lives.
+- [ ] A short by-hand checklist for quitting (Cmd+Q straight after typing; a save made to fail), in `releases.md`.
+
+### Phase 10: Docs
+
+- [ ] Rewrite `testing.md` around the model above: the levels and what belongs where, the fakes and fixtures (`mockIPC` and the typed helper, `fixtures.ts`, `tempfile`, `test-data/`), naming and table conventions, the files to copy (`useEditorActions.test.tsx`, `editorStore.test.ts`, `projectSwitch.test.ts`, `tag-input.test.tsx`, `JsonField.test.tsx`, `git/remote.rs`, `preferences.rs`, `frontmatter/write.rs`), the snapshot workflow (`UPDATE_SNAPSHOTS=1`, review the diff), the ignored tests and how to run them, and `app check`. Drop the stale query-client advice.
+- [ ] Update `test-data/README.md` and the sub-folder READMEs, `AGENTS.md` (scripts, rules that change) and `editor.md` where the data-safety rules name their tests.
+- [ ] `bun run check:all` passes; run the suite shuffled once more.
