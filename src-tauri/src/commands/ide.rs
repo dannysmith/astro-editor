@@ -127,17 +127,11 @@ fn is_unc_path(path: &str) -> bool {
     path.starts_with(r"\\") || path.starts_with("//")
 }
 
-/// Validates a file path for basic security
+/// Checks a path can be opened in the IDE: absolute, so it can't be read as
+/// an option (`-…`), and not on a network share. Any characters are fine: the
+/// path is the IDE's one argument, with no shell in between (on Windows, Rust
+/// escapes the arguments of a `.cmd` or `.bat` it runs through `cmd.exe`)
 fn validate_file_path(path: &str) -> Result<(), String> {
-    // Check for obviously malicious patterns (cross-platform)
-    if path.contains("&&") || path.contains("||") || path.contains(';') || path.contains('|') {
-        return Err("File path contains shell command separators".to_string());
-    }
-
-    if path.contains('`') || path.contains("$(") {
-        return Err("File path contains command substitution".to_string());
-    }
-
     // Reject UNC paths (network paths) - not supported for IDE opening
     if is_unc_path(path) {
         return Err("Network paths (UNC) are not supported for IDE opening".to_string());
@@ -248,9 +242,7 @@ mod tests {
 
     #[test]
     #[cfg(not(target_os = "windows"))]
-    fn opens_only_absolute_local_paths_without_shell_syntax() {
-        const SEPARATORS: Result<(), &str> = Err("File path contains shell command separators");
-        const SUBSTITUTION: Result<(), &str> = Err("File path contains command substitution");
+    fn opens_only_absolute_local_paths() {
         const UNC: Result<(), &str> = Err("Network paths (UNC) are not supported for IDE opening");
         const RELATIVE: Result<(), &str> = Err("File path must be absolute");
         let cases = [
@@ -259,15 +251,13 @@ mod tests {
             ("/home/user/projects/post.md", Ok(())),
             ("~/Documents/test.md", Ok(())),
             ("/single/slash", Ok(())),
-            ("/home/user/file.txt && rm -rf /", SEPARATORS),
-            ("/home/user/file.txt || cat /etc/passwd", SEPARATORS),
-            ("/home/user/file.txt; echo hello", SEPARATORS),
-            ("/home/user/file.txt | cat", SEPARATORS),
-            ("path && rm -rf /", SEPARATORS),
-            ("path; echo pwned", SEPARATORS),
-            ("/home/user/file`echo test`.txt", SUBSTITUTION),
-            ("/home/user/file$(whoami).txt", SUBSTITUTION),
-            ("path$(id)", SUBSTITUTION),
+            // No shell reads the path, so shell syntax in a name is just text
+            ("/Users/me/Notes; draft.md", Ok(())),
+            ("/Users/me/A && B | C || D.md", Ok(())),
+            ("/Users/me/file`echo test`$(whoami).md", Ok(())),
+            ("-n", RELATIVE),
+            ("--help", RELATIVE),
+            ("path; echo pwned", RELATIVE),
             (r"\\server\share\file.txt", UNC),
             (r"\\server\share", UNC),
             ("//server/share/file.txt", UNC),
