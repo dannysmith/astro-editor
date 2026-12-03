@@ -46,7 +46,7 @@ export function useGitRefresh(projectPath: string) {
     const unlisten = events.gitChanged.listen(event => {
       if (event.payload === projectPath) refresh()
     })
-    window.addEventListener('file-changed', refresh)
+    const unlistenFiles = events.fileChanged.listen(refresh)
     window.addEventListener('focus', refresh)
 
     return () => {
@@ -55,7 +55,7 @@ export function useGitRefresh(projectPath: string) {
         if (id !== null) void commands.gitWatchStop(id)
       })
       void unlisten.then(stop => stop())
-      window.removeEventListener('file-changed', refresh)
+      void unlistenFiles.then(stop => stop())
       window.removeEventListener('focus', refresh)
     }
   }, [projectPath])

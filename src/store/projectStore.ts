@@ -47,7 +47,6 @@ interface ProjectState {
   _watchedFolders: string[]
 
   // Event listener cleanup functions
-  _unlistenFileChanged: UnlistenFn | null
   _unlistenSchemaChanged: UnlistenFn | null
   _unlistenWatcherRescan: UnlistenFn | null
   _unlistenWatcherRebuilt: UnlistenFn | null
@@ -307,7 +306,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   registry: null,
   projectSettings: null,
   _watchedFolders: [],
-  _unlistenFileChanged: null,
   _unlistenSchemaChanged: null,
   _unlistenWatcherRescan: null,
   _unlistenWatcherRebuilt: null,
@@ -363,15 +361,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       }
       set({ _watchedFolders: folders })
 
-      // Listen for file change events
-      const unlistenFileChanged = await events.fileChanged.listen(event => {
-        // Handled by useFileChangeHandler (refreshes the sidebar and the open file)
-        window.dispatchEvent(
-          new CustomEvent('file-changed', {
-            detail: event.payload,
-          })
-        )
-      })
+      // A file changing is handled by useFileChangeHandler, which refreshes
+      // the sidebar and the open file
 
       // The content config or a generated schema changed, which can change
       // the collections and where they are
@@ -410,7 +401,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
       // Store the unlisten functions for cleanup
       set({
-        _unlistenFileChanged: unlistenFileChanged,
         _unlistenSchemaChanged: unlistenSchemaChanged,
         _unlistenWatcherRescan: unlistenWatcherRescan,
         _unlistenWatcherRebuilt: unlistenWatcherRebuilt,
@@ -433,7 +423,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   stopFileWatcher: async () => {
     const {
       projectPath,
-      _unlistenFileChanged,
       _unlistenSchemaChanged,
       _unlistenWatcherRescan,
       _unlistenWatcherRebuilt,
@@ -443,13 +432,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
     try {
       // Clean up event listeners first
-      _unlistenFileChanged?.()
       _unlistenSchemaChanged?.()
       _unlistenWatcherRescan?.()
       _unlistenWatcherRebuilt?.()
       _unlistenWatcherError?.()
       set({
-        _unlistenFileChanged: null,
         _unlistenSchemaChanged: null,
         _unlistenWatcherRescan: null,
         _unlistenWatcherRebuilt: null,
