@@ -515,19 +515,24 @@ pub async fn save_markdown_content(
 #[tauri::command]
 #[specta::specta]
 pub async fn save_recovery_data(app: tauri::AppHandle, data: Value) -> Result<(), String> {
+    let recovery_dir = app
+        .path()
+        .resolve("recovery", BaseDirectory::AppLocalData)
+        .map_err(|e| format!("Failed to resolve recovery directory: {e}"))?;
     let timestamp = Local::now().format("%Y%m%d-%H%M%S").to_string();
+    write_recovery_files(&recovery_dir, &timestamp, &data)
+}
+
+/// Writes unsaved work into `recovery_dir`, creating it if need be:
+/// `{timestamp}-{fileName}.recovery.json` with all of `data`, and
+/// `.recovery.md` with just its `editorContent`, which a writer can open
+fn write_recovery_files(recovery_dir: &Path, timestamp: &str, data: &Value) -> Result<(), String> {
     let filename = data
         .get("fileName")
         .and_then(|v| v.as_str())
         .unwrap_or("untitled");
 
-    // Create recovery directory
-    let recovery_dir = app
-        .path()
-        .resolve("recovery", BaseDirectory::AppLocalData)
-        .map_err(|e| format!("Failed to resolve recovery directory: {e}"))?;
-
-    std::fs::create_dir_all(&recovery_dir)
+    std::fs::create_dir_all(recovery_dir)
         .map_err(|e| format!("Failed to create recovery directory: {e}"))?;
 
     // Save JSON file with complete state
@@ -695,6 +700,30 @@ mod tests {
     use super::*;
     use std::fs;
     use std::path::Path;
+
+    #[test]
+    fn recovery_files_hold_the_unsaved_work() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let recovery_dir = dir.path().join("recovery");
+        let data = serde_json::json!({
+            "fileName": "post.md",
+            "originalFilePath": "/site/src/content/blog/post.md",
+            "editorContent": "Unsaved words.\n",
+            "frontmatter": { "title": "Post" },
+        });
+
+        write_recovery_files(&recovery_dir, "20261203-120000", &data).unwrap();
+
+        let read = |name: &str| fs::read_to_string(recovery_dir.join(name)).unwrap();
+        assert_eq!(
+            read("20261203-120000-post.md.recovery.md"),
+            "Unsaved words.\n"
+        );
+        let json: Value =
+            serde_json::from_str(&read("20261203-120000-post.md.recovery.json")).unwrap();
+        assert_eq!(json, data);
+        assert_eq!(fs::read_dir(&recovery_dir).unwrap().count(), 2);
+    }
 
     #[test]
     fn reading_an_entry_never_sees_a_save_half_done() {
