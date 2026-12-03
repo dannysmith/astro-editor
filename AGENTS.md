@@ -74,7 +74,7 @@ Commands are typed end to end with tauri-specta. To add one:
 1. Define it in Rust with `#[tauri::command]` and `#[specta::specta]`.
 2. Add it to `collect_commands![]` in `src-tauri/src/bindings.rs`.
 3. Regenerate the bindings: `cd src-tauri && cargo test export_bindings -- --ignored` (no app launch needed; `tauri:dev` also regenerates them).
-4. Commit the updated `src/lib/bindings.ts`.
+4. Commit the updated `src/lib/bindings.ts`. `cargo test` fails while it's out of date.
 5. If it exposes a new type, add JSDoc for it in `src/types/domain.ts`.
 
 Call commands through `commands` from `@/lib/bindings`. They return a `Result` instead of throwing:
