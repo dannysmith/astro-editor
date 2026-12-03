@@ -77,8 +77,8 @@ mod tests {
         assert!(convert_to_jpeg(&source, &dir.path().join("photo.jpg")).is_err());
     }
 
-    // Sandboxes (like an AI agent's) block the decoder, so this is run by
-    // hand on a Mac: `cargo test heic -- --ignored`
+    // Sandboxes (like an AI agent's) block the decoder, so CI runs this, and
+    // `docs/developer/testing.md` says how to run it locally
     #[cfg(target_os = "macos")]
     #[test]
     #[ignore = "needs macOS's HEVC decoder"]

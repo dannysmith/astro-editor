@@ -63,7 +63,7 @@ The Copyedit panel's checks run [Harper](https://writewithharper.com) through `@
 - **Images on the clipboard arrive as files** in `clipboardData.files`: screenshots and images from Preview as `image.png`, Photos' as a UUID-named JPEG, Finder's with their names. Copy Image in a browser also gives HTML that's only the `<img>`, which is where the alt text comes from. Their bytes cross to Rust as base64: a byte array goes through JSON as a list of numbers, about fifteen times slower, and tauri-specta can't type a raw-body command.
 - **Copied rich text is converted from its HTML structure only** (`html-to-markdown.ts`). WebKit strips Word's list markup before the page sees it, so Word's lists and headings, which are only bullets, indents and fonts, paste as paragraphs. That's deliberate: guessing structure from styling is where converters grow. The test fixtures are real pastes from Safari, Chrome, TextEdit and Word.
 - **⇧⌘V (paste as plain text) gets no paste event** from WebKit, so it reads the clipboard through the clipboard plugin in Rust; `navigator.clipboard.readText()` would show a permission prompt.
-- **`sips` exits 0 when it can't reach the HEVC decoder** (in a sandbox, like an AI agent's), having written a JPEG with no pixels, so the result is checked. The tests that convert a real HEIC are `#[ignore]`d for that reason. CI runs them; locally, run `cargo test heic -- --ignored` outside a sandbox.
+- **`sips` exits 0 when it can't reach the HEVC decoder** (in a sandbox, like an AI agent's), having written a JPEG with no pixels, so the result is checked. The tests that convert a real HEIC are `#[ignore]`d for that reason (see `testing.md`).
 
 ## Auto-save and data safety
 

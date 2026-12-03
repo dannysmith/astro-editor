@@ -9,8 +9,8 @@
  * expect(save).toHaveBeenCalledWith('/site/a.md', …)
  * ```
  *
- * Events go through Tauri's own fake: `emit('file-changed', …)` from
- * `@tauri-apps/api/event` reaches the app's `listen` handlers.
+ * Rust's events go through Tauri's own fake: `events.fileChanged.emit(payload)`
+ * from `@/lib/bindings` reaches the app's listeners.
  */
 import { mockIPC } from '@tauri-apps/api/mocks'
 import type { commands } from '@/lib/bindings'
