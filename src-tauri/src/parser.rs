@@ -154,9 +154,11 @@ fn remove_comments(content: &str) -> String {
 }
 
 fn extract_schema_from_collection_block(collection_block: &str) -> Option<String> {
-    // Look for z.object({ ... }) within the collection block
+    // Look for z.object({ ... }) within the collection block, which Prettier
+    // splits after `z` when the schema is chained (`z.object({ ... }).strict()`)
     static SCHEMA_START: OnceLock<Regex> = OnceLock::new();
-    let schema_start = SCHEMA_START.get_or_init(|| Regex::new(r"z\.object\s*\(\s*\{").unwrap());
+    let schema_start =
+        SCHEMA_START.get_or_init(|| Regex::new(r"z\s*\.\s*object\s*\(\s*\{").unwrap());
 
     if let Some(start_match) = schema_start.find(collection_block) {
         // Find the matching closing brace for the object
@@ -507,6 +509,16 @@ mod tests {
                         .optional(),
                 })"#,
                 &["coverImage.image: Image"],
+            ),
+            // A chained schema, which Prettier splits after `z`
+            (
+                r#"({ image }) =>
+                    z
+                        .object({
+                            hero: image(),
+                        })
+                        .strict()"#,
+                &["hero: Image"],
             ),
             (
                 "z.object({ gallery: z.array(image()) })",
