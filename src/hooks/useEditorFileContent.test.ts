@@ -131,6 +131,22 @@ describe('useEditorFileContent', () => {
     })
   })
 
+  it('keeps unsaved edits when the file changes on disk', () => {
+    const editing = {
+      isLoaded: true,
+      isDirty: true,
+      editorContent: 'Unsaved words',
+      frontmatter: { title: 'Mine' },
+      rawFrontmatter: 'title: Before',
+    }
+    useEditorStore.setState(editing)
+    query.data = { ...fromDisk('title: Theirs', 'Theirs'), content: 'Theirs' }
+    query.dataUpdatedAt = 1000
+    renderHook(() => useEditorFileContent())
+
+    expect(useEditorStore.getState()).toMatchObject(editing)
+  })
+
   it('ignores a read from before the last save, then takes the next one', () => {
     useEditorStore.setState({
       isLoaded: true,
