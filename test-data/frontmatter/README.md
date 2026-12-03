@@ -6,7 +6,8 @@ The tests are `frontmatter_corpus_tests` in `src-tauri/src/frontmatter/corpus_te
 
 - saving a file whose frontmatter hasn't been edited writes it back byte for byte (with LF line endings). This also runs over `test-data/mdx-imports/files/`, except files with an import block, whose blank lines `mdx_corpus_tests` checks.
 - each file reads as the values in `values.txt`. After adding a file or changing how frontmatter is read, regenerate it with `UPDATE_SNAPSHOTS=1 cargo test frontmatter_corpus` (in `src-tauri`) and review the diff.
-- editing each top-level key in turn, deleting each one, and adding one, writes frontmatter that reads back as the new values and keeps every line of the other keys. This also runs over `test-data/mdx-imports/files/`.
+- editing each top-level key in turn, deleting each one, and adding one, writes frontmatter that reads back as the new values and keeps every line of the other keys, and an edited key's blank lines after it. Only files with an alias to an anchor in another key are written whole. This also runs over `test-data/mdx-imports/files/`.
+- with reordering on, an edit moves each key's text unchanged into schema order.
 
 ## `files/`
 

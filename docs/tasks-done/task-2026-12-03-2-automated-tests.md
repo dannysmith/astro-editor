@@ -179,6 +179,6 @@ Dropped. Scripted data-safety scenarios against the dev app (and a by-hand quitt
 
 ### Phase 10: Docs
 
-- [ ] Rewrite `testing.md` around the model above: the levels and what belongs where, the fakes and fixtures (`mockIPC` and the typed helper, `fixtures.ts`, `tempfile`, `test-data/`), naming and table conventions, the files to copy (`useEditorActions.test.tsx`, `editorStore.test.ts`, `projectSwitch.test.ts`, `tag-input.test.tsx`, `JsonField.test.tsx`, `git/remote.rs`, `preferences.rs`, `frontmatter/write.rs`), the snapshot workflow (`UPDATE_SNAPSHOTS=1`, review the diff), the ignored tests and how to run them. Drop the stale query-client advice.
-- [ ] Update `test-data/README.md` and the sub-folder READMEs, `AGENTS.md` (scripts, rules that change) and `editor.md` where the data-safety rules name their tests.
-- [ ] `bun run check:all` passes; run the suite shuffled once more.
+- [x] Rewrote `testing.md` around the model above: the levels and what belongs where, the conventions, the fakes and fixtures, the Rust rules (`tempfile`, `Site`, `TestRepos`, thin commands, no `set_var`), the snapshot workflow, the ignored tests and the files worth copying. The query-client advice turned out accurate (phase 6 relied on it), so it stays. `utils.test.ts`, the last "should" names, became a table.
+- [x] `test-data/frontmatter/README.md` describes the edit check as phase 7 left it; the other READMEs were already current. `editor.md` says where the data-safety rules are tested, and `AGENTS.md` describes the new `testing.md`.
+- [x] `bun run check:all` passes (973 Vitest tests, 335 Rust with 4 ignored), and so does a shuffled run.

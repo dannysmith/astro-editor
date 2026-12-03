@@ -122,7 +122,7 @@ In `docs/developer/`. Read the ones for the area you're working in.
 - `editor-styles.md`: the editor's colour and typography spec
 - `app-data.md`: preferences, the project registry and recovery files
 - `cross-platform.md`: webview versions, platform config, window behaviour
-- `testing.md`: where tests go and the test setup's mocks
+- `testing.md`: what to test at which level, the conventions, the fakes and fixtures, snapshots, and tests worth copying
 - `ast-grep-linting.md`: the architecture lint rules
 - `optimization.md`: build and bundle settings
 - `releases.md`: cutting a release, hotfixes, test builds, CI, updates and signing
