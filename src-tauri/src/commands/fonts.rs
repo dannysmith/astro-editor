@@ -44,7 +44,7 @@ fn read_gsettings_font() -> Option<String> {
     parse_gsettings_font(&raw)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 fn parse_gsettings_font(raw: &str) -> Option<String> {
     // gsettings returns e.g. "'Ubuntu 11'" or "'Noto Sans 10'"
     // Strip quotes and trailing size number
@@ -77,7 +77,7 @@ fn read_kde_font() -> Option<String> {
     parse_kde_font(&content)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", test))]
 fn parse_kde_font(content: &str) -> Option<String> {
     // kdeglobals format:
     // [General]
@@ -109,55 +109,35 @@ fn parse_kde_font(content: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(target_os = "linux")]
     use super::*;
 
-    #[cfg(target_os = "linux")]
     #[test]
-    fn test_parse_gsettings_font() {
-        assert_eq!(
-            parse_gsettings_font("'Ubuntu 11'\n"),
-            Some("Ubuntu".to_string())
-        );
-        assert_eq!(
-            parse_gsettings_font("'Noto Sans 10'\n"),
-            Some("Noto Sans".to_string())
-        );
-        assert_eq!(
-            parse_gsettings_font("'Cantarell 11'\n"),
-            Some("Cantarell".to_string())
-        );
-        assert_eq!(
-            parse_gsettings_font("'Noto Sans CJK SC 10'\n"),
-            Some("Noto Sans CJK SC".to_string())
-        );
-        // No size suffix
-        assert_eq!(parse_gsettings_font("'Inter'\n"), Some("Inter".to_string()));
-        // Empty
-        assert_eq!(parse_gsettings_font("''\n"), None);
+    fn reads_the_family_from_a_gsettings_font() {
+        let cases = [
+            ("'Ubuntu 11'\n", Some("Ubuntu")),
+            ("'Noto Sans 10'\n", Some("Noto Sans")),
+            ("'Cantarell 11'\n", Some("Cantarell")),
+            ("'Noto Sans CJK SC 10'\n", Some("Noto Sans CJK SC")),
+            ("'Inter'\n", Some("Inter")),
+            ("''\n", None),
+        ];
+        for (raw, expected) in cases {
+            assert_eq!(parse_gsettings_font(raw).as_deref(), expected, "{raw:?}");
+        }
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
-    fn test_parse_kde_font() {
-        let content = "\
-[General]
-font=Noto Sans,10,-1,5,50,0,0,0,0,0
-fixed=Hack,10,-1,5,50,0,0,0,0,0
-
-[Icons]
-Theme=breeze
-";
-        assert_eq!(parse_kde_font(content), Some("Noto Sans".to_string()));
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn test_parse_kde_font_missing() {
-        let content = "\
-[Icons]
-Theme=breeze
-";
-        assert_eq!(parse_kde_font(content), None);
+    fn reads_the_family_from_the_general_section_of_kdeglobals() {
+        let cases = [
+            (
+                "[General]\nfont=Noto Sans,10,-1,5,50,0,0,0,0,0\nfixed=Hack,10,-1,5,50,0,0,0,0,0\n\n[Icons]\nTheme=breeze\n",
+                Some("Noto Sans"),
+            ),
+            ("[Icons]\nTheme=breeze\n", None),
+            ("[WM]\nfont=Hack,10\n", None),
+        ];
+        for (content, expected) in cases {
+            assert_eq!(parse_kde_font(content).as_deref(), expected, "{content:?}");
+        }
     }
 }

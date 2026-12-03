@@ -103,215 +103,80 @@ pub async fn fetch_release_notes(
 mod tests {
     use super::*;
 
-    // -- parse_version tests --
-
     #[test]
-    fn parse_version_basic() {
-        assert_eq!(parse_version("1.0.8"), Some((1, 0, 8, true)));
-    }
-
-    #[test]
-    fn parse_version_with_v_prefix() {
-        assert_eq!(parse_version("v1.0.8"), Some((1, 0, 8, true)));
-    }
-
-    #[test]
-    fn parse_version_large_numbers() {
-        assert_eq!(parse_version("10.20.300"), Some((10, 20, 300, true)));
-    }
-
-    #[test]
-    fn parse_version_zero() {
-        assert_eq!(parse_version("0.0.0"), Some((0, 0, 0, true)));
-    }
-
-    #[test]
-    fn parse_version_invalid_empty() {
-        assert_eq!(parse_version(""), None);
-    }
-
-    #[test]
-    fn parse_version_invalid_two_parts() {
-        assert_eq!(parse_version("1.0"), None);
-    }
-
-    #[test]
-    fn parse_version_invalid_four_parts() {
-        assert_eq!(parse_version("1.0.0.0"), None);
-    }
-
-    #[test]
-    fn parse_version_invalid_non_numeric() {
-        assert_eq!(parse_version("1.0.beta"), None);
-    }
-
-    #[test]
-    fn parse_version_invalid_just_v() {
-        assert_eq!(parse_version("v"), None);
-    }
-
-    #[test]
-    fn parse_version_test_build() {
-        assert_eq!(parse_version("1.0.21-test.1"), Some((1, 0, 21, false)));
-    }
-
-    #[test]
-    fn parse_version_test_build_sorts_below_its_release() {
-        assert!(parse_version("1.0.21-test.1") < parse_version("1.0.21"));
-        assert!(parse_version("1.0.21-test.1") > parse_version("1.0.20"));
-    }
-
-    // -- filter_and_combine_releases tests --
-
-    fn make_release(tag: &str, body: &str, draft: bool, prerelease: bool) -> GitHubRelease {
-        GitHubRelease {
-            tag_name: tag.to_string(),
-            body: Some(body.to_string()),
-            draft,
-            prerelease,
+    fn parses_versions() {
+        let cases = [
+            ("1.0.8", Some((1, 0, 8, true))),
+            ("v1.0.8", Some((1, 0, 8, true))),
+            ("10.20.300", Some((10, 20, 300, true))),
+            ("0.0.0", Some((0, 0, 0, true))),
+            ("1.0.21-test.1", Some((1, 0, 21, false))),
+            ("", None),
+            ("v", None),
+            ("1.0", None),
+            ("1.0.0.0", None),
+            ("1.0.beta", None),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(parse_version(input), expected, "{input:?}");
         }
     }
 
     #[test]
-    fn filter_from_test_build_includes_its_release() {
-        let releases = vec![
-            make_release("v1.0.20", "Notes 1.0.20", false, false),
-            make_release("v1.0.21", "Notes 1.0.21", false, false),
-            make_release("v1.1.0", "Notes 1.1.0", false, false),
-        ];
-        let current = parse_version("1.0.21-test.1").unwrap();
-        let result = filter_and_combine_releases(releases, current, (1, 1, 0, true));
-        assert_eq!(result, "Notes 1.1.0\n\n---\n\nNotes 1.0.21");
+    fn a_test_build_sorts_between_releases() {
+        assert!(parse_version("1.0.21-test.1") < parse_version("1.0.21"));
+        assert!(parse_version("1.0.21-test.1") > parse_version("1.0.20"));
+    }
+
+    fn release(tag: &str, body: Option<&str>) -> GitHubRelease {
+        GitHubRelease {
+            tag_name: tag.to_string(),
+            body: body.map(String::from),
+            draft: false,
+            prerelease: false,
+        }
     }
 
     #[test]
-    fn filter_single_release_in_range() {
-        let releases = vec![make_release("v1.0.8", "Notes for 1.0.8", false, false)];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "Notes for 1.0.8");
-    }
-
-    #[test]
-    fn filter_multiple_releases_reverse_chronological() {
+    fn combines_notes_after_the_current_version_up_to_the_new_one_newest_first() {
         let releases = vec![
-            make_release("v1.0.6", "Notes 1.0.6", false, false),
-            make_release("v1.0.8", "Notes 1.0.8", false, false),
-            make_release("v1.0.7", "Notes 1.0.7", false, false),
+            release("v1.0.6", Some("Notes 1.0.6")),
+            release("v1.0.4", Some("Notes 1.0.4")),
+            release("v1.0.5", Some("Notes 1.0.5")),
+            release("v1.1.0", Some("Notes 1.1.0")),
+            release("v1.1.1", Some("Notes 1.1.1")),
+            release("v1.0.8", Some("Notes 1.0.8")),
+            release("v1.0.7", None),
+            release("v1.0.9", Some("  \n  ")),
+            release("nightly", Some("Nightly notes")),
+            GitHubRelease {
+                draft: true,
+                ..release("v1.0.10", Some("Draft notes"))
+            },
+            GitHubRelease {
+                prerelease: true,
+                ..release("v1.0.11", Some("Prerelease notes"))
+            },
         ];
-        let result = filter_and_combine_releases(releases, (1, 0, 5, true), (1, 0, 8, true));
         assert_eq!(
-            result,
-            "Notes 1.0.8\n\n---\n\nNotes 1.0.7\n\n---\n\nNotes 1.0.6"
+            filter_and_combine_releases(releases, (1, 0, 5, true), (1, 1, 0, true)),
+            "Notes 1.1.0\n\n---\n\nNotes 1.0.8\n\n---\n\nNotes 1.0.6"
+        );
+        assert_eq!(
+            filter_and_combine_releases(vec![], (1, 0, 5, true), (1, 1, 0, true)),
+            ""
         );
     }
 
     #[test]
-    fn filter_excludes_current_version() {
+    fn notes_from_a_test_build_include_its_release() {
         let releases = vec![
-            make_release("v1.0.7", "Notes 1.0.7", false, false),
-            make_release("v1.0.8", "Notes 1.0.8", false, false),
+            release("v1.0.20", Some("Notes 1.0.20")),
+            release("v1.0.21", Some("Notes 1.0.21")),
+            release("v1.1.0", Some("Notes 1.1.0")),
         ];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "Notes 1.0.8");
-    }
-
-    #[test]
-    fn filter_includes_new_version() {
-        let releases = vec![make_release("v1.0.8", "Notes 1.0.8", false, false)];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "Notes 1.0.8");
-    }
-
-    #[test]
-    fn filter_excludes_versions_above_new() {
-        let releases = vec![
-            make_release("v1.0.8", "Notes 1.0.8", false, false),
-            make_release("v1.0.9", "Notes 1.0.9", false, false),
-        ];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "Notes 1.0.8");
-    }
-
-    #[test]
-    fn filter_excludes_drafts() {
-        let releases = vec![
-            make_release("v1.0.8", "Draft notes", true, false),
-            make_release("v1.0.7", "Published notes", false, false),
-        ];
-        let result = filter_and_combine_releases(releases, (1, 0, 6, true), (1, 0, 8, true));
-        assert_eq!(result, "Published notes");
-    }
-
-    #[test]
-    fn filter_excludes_prereleases() {
-        let releases = vec![
-            make_release("v1.0.8", "Prerelease notes", false, true),
-            make_release("v1.0.7", "Stable notes", false, false),
-        ];
-        let result = filter_and_combine_releases(releases, (1, 0, 6, true), (1, 0, 8, true));
-        assert_eq!(result, "Stable notes");
-    }
-
-    #[test]
-    fn filter_no_matching_releases_returns_empty() {
-        let releases = vec![make_release("v1.0.5", "Old notes", false, false)];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "");
-    }
-
-    #[test]
-    fn filter_empty_releases_returns_empty() {
-        let result = filter_and_combine_releases(vec![], (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "");
-    }
-
-    #[test]
-    fn filter_skips_unparseable_tags() {
-        let releases = vec![
-            make_release("nightly", "Nightly notes", false, false),
-            make_release("v1.0.8", "Notes 1.0.8", false, false),
-        ];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "Notes 1.0.8");
-    }
-
-    #[test]
-    fn filter_skips_empty_body() {
-        let releases = vec![GitHubRelease {
-            tag_name: "v1.0.8".to_string(),
-            body: None,
-            draft: false,
-            prerelease: false,
-        }];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "");
-    }
-
-    #[test]
-    fn filter_skips_whitespace_only_body() {
-        let releases = vec![GitHubRelease {
-            tag_name: "v1.0.8".to_string(),
-            body: Some("  \n  ".to_string()),
-            draft: false,
-            prerelease: false,
-        }];
-        let result = filter_and_combine_releases(releases, (1, 0, 7, true), (1, 0, 8, true));
-        assert_eq!(result, "");
-    }
-
-    #[test]
-    fn filter_no_separators_between_empty_bodies() {
-        let releases = vec![
-            make_release("v1.0.8", "Notes 1.0.8", false, false),
-            GitHubRelease {
-                tag_name: "v1.0.7".to_string(),
-                body: None,
-                draft: false,
-                prerelease: false,
-            },
-            make_release("v1.0.6", "Notes 1.0.6", false, false),
-        ];
-        let result = filter_and_combine_releases(releases, (1, 0, 5, true), (1, 0, 8, true));
-        assert_eq!(result, "Notes 1.0.8\n\n---\n\nNotes 1.0.6");
+        let current = parse_version("1.0.21-test.1").unwrap();
+        let result = filter_and_combine_releases(releases, current, (1, 1, 0, true));
+        assert_eq!(result, "Notes 1.1.0\n\n---\n\nNotes 1.0.21");
     }
 }

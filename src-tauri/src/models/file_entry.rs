@@ -89,102 +89,43 @@ impl FileEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     #[test]
-    fn test_file_entry_creation() {
-        let collection_root = PathBuf::from("/test/posts");
-        let path = PathBuf::from("/test/posts/hello-world.md");
-        let collection = "posts".to_string();
-
-        let entry = FileEntry::new(path.clone(), collection.clone(), collection_root);
-
-        assert_eq!(entry.name, "hello-world");
-        assert_eq!(entry.extension, "md");
-        assert_eq!(entry.collection, "posts");
-        assert_eq!(entry.id, "posts/hello-world");
-        assert_eq!(entry.path, path);
-        assert!(entry.last_modified.is_none());
-    }
-
-    #[test]
-    fn test_file_entry_without_extension() {
-        let collection_root = PathBuf::from("/test/posts");
-        let path = PathBuf::from("/test/posts/readme");
-        let collection = "docs".to_string();
-
-        let entry = FileEntry::new(path, collection, collection_root);
-
-        assert_eq!(entry.name, "readme");
-        assert_eq!(entry.extension, "");
-        assert_eq!(entry.id, "docs/readme");
-    }
-
-    #[test]
-    fn test_is_markdown() {
-        let collection_root = PathBuf::from("/test");
-        let md_path = PathBuf::from("/test/post.md");
-        let mdx_path = PathBuf::from("/test/post.mdx");
-        let txt_path = PathBuf::from("/test/post.txt");
-
-        let md_entry = FileEntry::new(md_path, "posts".to_string(), collection_root.clone());
-        let mdx_entry = FileEntry::new(mdx_path, "posts".to_string(), collection_root.clone());
-        let txt_entry = FileEntry::new(txt_path, "posts".to_string(), collection_root);
-
-        assert!(md_entry.is_markdown());
-        assert!(mdx_entry.is_markdown());
-        assert!(!txt_entry.is_markdown());
-    }
-
-    #[test]
-    fn test_special_characters_in_filename() {
-        let collection_root = PathBuf::from("/test/posts");
-        let path = PathBuf::from("/test/posts/hello-world_2024.md");
-        let collection = "posts".to_string();
-
-        let entry = FileEntry::new(path, collection, collection_root);
-
-        assert_eq!(entry.name, "hello-world_2024");
-        assert_eq!(entry.extension, "md");
-        assert_eq!(entry.id, "posts/hello-world_2024");
-    }
-
-    #[test]
-    fn test_with_frontmatter() {
-        let collection_root = PathBuf::from("/test/posts");
-        let path = PathBuf::from("/test/posts/my-post.md");
-        let collection = "posts".to_string();
-
-        let mut frontmatter = IndexMap::new();
-        frontmatter.insert(
-            "title".to_string(),
-            serde_json::Value::String("My Post".to_string()),
-        );
-        frontmatter.insert("draft".to_string(), serde_json::Value::Bool(true));
-
-        let entry = FileEntry::new(path, collection, collection_root).with_frontmatter(frontmatter);
-
-        // Frontmatter should be preserved; draft detection happens in frontend
-        assert_eq!(
-            entry.frontmatter.as_ref().unwrap().get("title").unwrap(),
-            "My Post"
-        );
-        assert_eq!(
-            entry.frontmatter.as_ref().unwrap().get("draft").unwrap(),
-            true
-        );
-    }
-
-    #[test]
-    fn test_nested_file_id_generation() {
-        let collection_root = PathBuf::from("/test/posts");
-        let path = PathBuf::from("/test/posts/2024/january/my-post.md");
-        let collection = "posts".to_string();
-
-        let entry = FileEntry::new(path, collection, collection_root);
-
-        assert_eq!(entry.name, "my-post");
-        assert_eq!(entry.extension, "md");
-        assert_eq!(entry.id, "posts/2024/january/my-post");
+    fn names_a_file_and_gives_it_an_id_relative_to_the_collection_base() {
+        // (path, name, extension, id), for the collection `posts` based at /test/posts
+        let cases = [
+            (
+                "/test/posts/hello-world.md",
+                "hello-world",
+                "md",
+                "posts/hello-world",
+            ),
+            ("/test/posts/readme", "readme", "", "posts/readme"),
+            (
+                "/test/posts/hello-world_2024.md",
+                "hello-world_2024",
+                "md",
+                "posts/hello-world_2024",
+            ),
+            (
+                "/test/posts/2024/january/my-post.md",
+                "my-post",
+                "md",
+                "posts/2024/january/my-post",
+            ),
+            ("/elsewhere/2024/stray.mdx", "stray", "mdx", "posts/stray"),
+        ];
+        for (path, name, extension, id) in cases {
+            let entry = FileEntry::new(path.into(), "posts".into(), "/test/posts".into());
+            assert_eq!(
+                (
+                    entry.name.as_str(),
+                    entry.extension.as_str(),
+                    entry.id.as_str()
+                ),
+                (name, extension, id),
+                "{path}"
+            );
+        }
     }
 }

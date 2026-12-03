@@ -693,257 +693,183 @@ fn includes_undefined(ty: &TsType) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::Site;
     use tempfile::TempDir;
 
+    /// Each prop's name and whether it's optional
+    fn names(props: &[PropInfo]) -> Vec<(&str, bool)> {
+        props
+            .iter()
+            .map(|p| (p.name.as_str(), p.is_optional))
+            .collect()
+    }
+
+    /// A component's source, its props as `names` gives them, and whether it
+    /// has a slot. Framework patterns that `test-data/mdx-components/handwritten`
+    /// covers (through `fixtures_match_the_snapshot`) aren't repeated here
+    type Case = (&'static str, &'static [(&'static str, bool)], bool);
+
     #[test]
-    fn test_parse_props_from_typescript() {
-        let typescript_code = r#"
-            interface Props {
-                title: string;
-                type?: 'warning' | 'info' | 'error';
-                isOpen: boolean;
-                count?: number;
-            }
-        "#;
+    fn reads_astro_props_and_slots() {
+        let cases: [Case; 3] = [
+            (
+                "---\ninterface Props {\n  title: string;\n  type?: 'warning' | 'info';\n  isOpen: boolean;\n  count?: number;\n}\n---\n<div />",
+                &[("title", false), ("type", true), ("isOpen", false), ("count", true)],
+                false,
+            ),
+            // Without frontmatter there are no props, but there can be a slot
+            ("<div><slot /></div>", &[], true),
+            (
+                "---\nconst hasIcon = Astro.slots.has('icon')\n---\n<div />",
+                &[],
+                true,
+            ),
+        ];
+        for (source, props, has_slot) in cases {
+            let parsed = parse_astro_props(source, None).unwrap();
+            assert_eq!(names(&parsed.props), props, "{source:?}");
+            assert_eq!(parsed.has_slot, has_slot, "{source:?}");
+        }
+    }
 
-        let props = parse_astro_props(&format!("---\n{typescript_code}\n---\n"), None)
-            .unwrap()
-            .props;
-
-        assert_eq!(props.len(), 4);
-
-        assert_eq!(props[0].name, "title");
-        assert_eq!(props[0].prop_type, "string");
-        assert!(!props[0].is_optional);
-
-        assert_eq!(props[1].name, "type");
-        assert!(props[1].prop_type.contains("warning"));
-        assert!(props[1].is_optional);
-
-        assert_eq!(props[2].name, "isOpen");
-        assert_eq!(props[2].prop_type, "boolean");
-        assert!(!props[2].is_optional);
-
-        assert_eq!(props[3].name, "count");
-        assert_eq!(props[3].prop_type, "number");
-        assert!(props[3].is_optional);
+    /// Defaults come from destructuring `Astro.props`, also when it's cast.
+    /// Without a `Props` type, the destructured names are the props, each
+    /// optional and of the kind of its default
+    #[test]
+    fn reads_astro_defaults_and_untyped_props() {
+        let literals = |values: &[&str]| PropKind::Literals {
+            values: values.iter().map(|v| v.to_string()).collect(),
+        };
+        let cases = [
+            (
+                "interface Props { kind?: 'a' | 'b' }\nconst { kind = 'a' } = Astro.props as Props",
+                vec![("kind", literals(&["a", "b"]), Some("a"))],
+            ),
+            (
+                "const { id, label = 'Hi', count = 3, open = false, ...rest } = Astro.props",
+                vec![
+                    ("id", PropKind::Unknown, None),
+                    ("label", PropKind::String, Some("Hi")),
+                    ("count", PropKind::Number, Some("3")),
+                    ("open", PropKind::Boolean, Some("false")),
+                ],
+            ),
+            // A renamed prop keeps its own name
+            (
+                "const { title: heading = 'x', plain: other } = Astro.props",
+                vec![
+                    ("title", PropKind::String, Some("x")),
+                    ("plain", PropKind::Unknown, None),
+                ],
+            ),
+        ];
+        for (code, expected) in cases {
+            let props = parse_astro_props(&format!("---\n{code}\n---\n"), None)
+                .unwrap()
+                .props;
+            let actual: Vec<_> = props
+                .iter()
+                .map(|p| (p.name.as_str(), p.kind.clone(), p.default_value.as_deref()))
+                .collect();
+            assert_eq!(actual, expected, "{code}");
+            assert!(props.iter().all(|p| p.is_optional), "{code}");
+        }
     }
 
     #[test]
-    fn test_scan_mdx_components() {
-        let temp_dir = TempDir::new().unwrap();
-        let mdx_dir = temp_dir.path().join("src/components/mdx");
-        fs::create_dir_all(&mdx_dir).unwrap();
-
-        // Create a test component
-        let component_content = r#"---
-interface Props {
-    message: string;
-    variant?: 'primary' | 'secondary';
-}
----
-
-<div class="alert">
-    <slot />
-</div>"#;
-
-        fs::write(mdx_dir.join("Alert.astro"), component_content).unwrap();
-
-        let components = scan(temp_dir.path(), "src/components/mdx");
-
-        assert_eq!(components.len(), 1);
-        assert_eq!(components[0].name, "Alert");
-        assert_eq!(components[0].props.len(), 2);
-        assert!(components[0].has_slot);
-        // Verify framework is detected correctly
-        assert!(matches!(components[0].framework, ComponentFramework::Astro));
+    fn reads_react_props_and_children() {
+        let cases: [Case; 5] = [
+            (
+                "function Button({ variant, size }: { variant: 'primary' | 'secondary', size?: number }) {\n  return <button>{variant}</button>\n}",
+                &[("variant", false), ("size", true)],
+                false,
+            ),
+            (
+                "const Button = ({ message, type }: { message: string, type?: 'info' | 'warning' }) => {\n  return <div className={type}>{message}</div>\n}",
+                &[("message", false), ("type", true)],
+                false,
+            ),
+            // `children` is the slot, not a prop to fill in
+            (
+                "import type { PropsWithChildren } from 'react'\nexport default function Button({ type }: PropsWithChildren<{ type: 'note' | 'tip' }>) {\n  return null\n}",
+                &[("type", false)],
+                true,
+            ),
+            // The function named after the file wins over a helper after it
+            (
+                "export function Button({ label }: { label: string }) {\n  return null\n}\nfunction format({ date }: { date: Date }) {\n  return ''\n}",
+                &[("label", false)],
+                false,
+            ),
+            // Then the default export
+            (
+                "export default function ({ title }: { title: string }) {\n  return null\n}\nfunction format({ date }: { date: Date }) {\n  return ''\n}",
+                &[("title", false)],
+                false,
+            ),
+        ];
+        for (source, props, has_slot) in cases {
+            let parsed = parse_react_props(source, "Button", None).unwrap();
+            assert_eq!(names(&parsed.props), props, "{source:?}");
+            assert_eq!(parsed.has_slot, has_slot, "{source:?}");
+        }
     }
 
     #[test]
-    fn test_detect_framework() {
-        use std::path::PathBuf;
-
-        assert!(matches!(
-            detect_framework(&PathBuf::from("Alert.astro")),
-            ComponentFramework::Astro
-        ));
-        assert!(matches!(
-            detect_framework(&PathBuf::from("Button.tsx")),
-            ComponentFramework::React
-        ));
-        assert!(matches!(
-            detect_framework(&PathBuf::from("Card.jsx")),
-            ComponentFramework::React
-        ));
-        assert!(matches!(
-            detect_framework(&PathBuf::from("Modal.vue")),
-            ComponentFramework::Vue
-        ));
-        assert!(matches!(
-            detect_framework(&PathBuf::from("Tabs.svelte")),
-            ComponentFramework::Svelte
-        ));
-        // Test fallback for unknown extension
-        assert!(matches!(
-            detect_framework(&PathBuf::from("Unknown.xyz")),
-            ComponentFramework::Astro
-        ));
+    fn reads_vue_props_and_slots() {
+        let cases: [Case; 3] = [
+            (
+                "<script setup lang=\"ts\">\nconst props = defineProps<{\n  variant: 'info' | 'warning'\n  message: string\n  count?: number\n}>()\n</script>\n\n<template>\n  <div>{{ message }}</div>\n</template>\n",
+                &[("variant", false), ("message", false), ("count", true)],
+                false,
+            ),
+            (
+                "<script setup lang=\"ts\">\ndefineProps<{ title: string }>()\n</script>\n\n<template>\n  <div><slot /></div>\n</template>\n",
+                &[("title", false)],
+                true,
+            ),
+            // A script without `defineProps`
+            (
+                "<script setup lang=\"ts\">\nconst message = ref('hello')\n</script>\n\n<template>\n  <div>{{ message }}</div>\n</template>\n",
+                &[],
+                false,
+            ),
+        ];
+        for (source, props, has_slot) in cases {
+            let parsed = parse_vue_props(source, None).unwrap();
+            assert_eq!(names(&parsed.props), props, "{source:?}");
+            assert_eq!(parsed.has_slot, has_slot, "{source:?}");
+        }
     }
 
     #[test]
-    fn test_scan_mdx_components_path_traversal_protection() {
-        let temp_dir = TempDir::new().unwrap();
-        let project_root = temp_dir.path().join("project");
-        fs::create_dir_all(&project_root).unwrap();
-
-        // Try to scan outside the project directory
-        // Returns nothing, since the path isn't within project bounds
-        assert_eq!(scan(&project_root, "../../../etc").len(), 0);
-    }
-
-    // React Parser Tests
-
-    #[test]
-    fn test_parse_react_inline_types() {
-        let code = r#"
-            function Button({ variant, size }: { variant: 'primary' | 'secondary', size?: number }) {
-                return <button>{variant}</button>;
-            }
-        "#;
-
-        let ParsedProps {
-            props,
-            has_slot: has_children,
-            ..
-        } = parse_react_props(code, "Component", None).unwrap();
-
-        assert_eq!(props.len(), 2);
-        assert_eq!(props[0].name, "variant");
-        assert!(props[0].prop_type.contains("primary"));
-        assert!(!props[0].is_optional);
-
-        assert_eq!(props[1].name, "size");
-        assert_eq!(props[1].prop_type, "number");
-        assert!(props[1].is_optional);
-
-        assert!(!has_children);
-    }
-
-    #[test]
-    fn test_parse_react_interface() {
-        let code = r#"
-            interface ButtonProps {
-                variant: 'primary' | 'secondary';
-                disabled?: boolean;
-            }
-
-            function Button({ variant, disabled }: ButtonProps) {
-                return <button disabled={disabled}>{variant}</button>;
-            }
-        "#;
-
-        let ParsedProps {
-            props,
-            has_slot: has_children,
-            ..
-        } = parse_react_props(code, "Component", None).unwrap();
-
-        assert_eq!(props.len(), 2);
-        assert_eq!(props[0].name, "variant");
-        assert!(props[0].prop_type.contains("primary"));
-        assert!(!props[0].is_optional);
-
-        assert_eq!(props[1].name, "disabled");
-        assert_eq!(props[1].prop_type, "boolean");
-        assert!(props[1].is_optional);
-
-        assert!(!has_children);
-    }
-
-    #[test]
-    fn test_parse_react_children() {
-        let code = r#"
-            interface CardProps {
-                title: string;
-                children?: React.ReactNode;
-            }
-
-            function Card({ title, children }: CardProps) {
-                return <div><h1>{title}</h1>{children}</div>;
-            }
-        "#;
-
-        let ParsedProps {
-            props,
-            has_slot: has_children,
-            ..
-        } = parse_react_props(code, "Component", None).unwrap();
-
-        // `children` is the slot, not a prop to fill in
-        assert_eq!(props.len(), 1);
-        assert_eq!(props[0].name, "title");
-        assert!(has_children);
-    }
-
-    #[test]
-    fn test_parse_react_arrow_function() {
-        let code = r#"
-            const Alert = ({ message, type }: { message: string, type?: 'info' | 'warning' }) => {
-                return <div className={type}>{message}</div>;
-            };
-        "#;
-
-        let ParsedProps {
-            props,
-            has_slot: has_children,
-            ..
-        } = parse_react_props(code, "Component", None).unwrap();
-
-        assert_eq!(props.len(), 2);
-        assert_eq!(props[0].name, "message");
-        assert_eq!(props[0].prop_type, "string");
-        assert!(!props[0].is_optional);
-
-        assert_eq!(props[1].name, "type");
-        assert!(props[1].prop_type.contains("info"));
-        assert!(props[1].is_optional);
-
-        assert!(!has_children);
-    }
-
-    #[test]
-    fn test_parse_react_optional_props() {
-        let code = r#"
-            interface Props {
-                required: string;
-                optional?: string;
-                optionalNumber?: number;
-            }
-
-            export default function Component({ required, optional, optionalNumber }: Props) {
-                return <div>{required}</div>;
-            }
-        "#;
-
-        let ParsedProps { props, .. } = parse_react_props(code, "Component", None).unwrap();
-
-        assert_eq!(props.len(), 3);
-        assert!(!props[0].is_optional); // required
-        assert!(props[1].is_optional); // optional
-        assert!(props[2].is_optional); // optionalNumber
-    }
-
-    #[test]
-    fn test_parse_react_graceful_degradation() {
-        // Malformed code should return empty props, not crash
-        let code = r#"
-            this is not valid typescript code at all!
-        "#;
-
-        let result = parse_react_props(code, "Component", None);
-
-        // Should fail gracefully
-        assert!(result.is_err());
+    fn reads_svelte_props_and_slots() {
+        let cases: [Case; 4] = [
+            // A prop is optional when it has a default or its type allows `undefined`
+            (
+                "<script lang=\"ts\">\n  export let variant: 'info' | 'warning'\n  export let message: string\n  export let maybe: string | undefined\n  export let withDefault: number = 42\n</script>\n\n<div>{message}</div>\n",
+                &[("variant", false), ("message", false), ("maybe", true), ("withDefault", true)],
+                false,
+            ),
+            (
+                "<script lang=\"ts\">\n  export let title: string\n</script>\n\n<div>\n  <h1>{title}</h1>\n  <slot />\n</div>\n",
+                &[("title", false)],
+                true,
+            ),
+            // A script without `export let`
+            (
+                "<script lang=\"ts\">\n  let message = 'hello'\n</script>\n\n<div>{message}</div>\n",
+                &[],
+                false,
+            ),
+            // An `export let` without a type is still a prop
+            ("<script>\n  export let message\n</script>\n", &[("message", false)], false),
+        ];
+        for (source, props, has_slot) in cases {
+            let parsed = parse_svelte_props(source, None).unwrap();
+            assert_eq!(names(&parsed.props), props, "{source:?}");
+            assert_eq!(parsed.has_slot, has_slot, "{source:?}");
+        }
     }
 
     #[test]
@@ -962,108 +888,10 @@ interface Props {
         assert!(!named("export function Other() {}"));
     }
 
+    /// `defineProps({ a: String })`, `{ type, required, default }` options, or
+    /// a list of names
     #[test]
-    fn test_scan_mixed_components() {
-        let temp_dir = TempDir::new().unwrap();
-        let mdx_dir = temp_dir.path().join("src/components/mdx");
-        fs::create_dir_all(&mdx_dir).unwrap();
-
-        // Create Astro component
-        let astro_content = r#"---
-interface Props {
-    message: string;
-}
----
-<div>{message}</div>"#;
-        fs::write(mdx_dir.join("Alert.astro"), astro_content).unwrap();
-
-        // Create React component
-        let react_content = r#"
-export default function Button({ label }: { label: string }) {
-    return <button>{label}</button>;
-}
-"#;
-        fs::write(mdx_dir.join("Button.tsx"), react_content).unwrap();
-
-        // Create Vue component with props
-        let vue_content = r#"
-<script setup lang="ts">
-const props = defineProps<{
-  title: string
-}>()
-</script>
-
-<template>
-  <div>{{ title }}</div>
-</template>
-"#;
-        fs::write(mdx_dir.join("Card.vue"), vue_content).unwrap();
-
-        let components = scan(temp_dir.path(), "src/components/mdx");
-
-        assert_eq!(components.len(), 3);
-
-        // Find each component by name
-        let alert = components.iter().find(|c| c.name == "Alert").unwrap();
-        let button = components.iter().find(|c| c.name == "Button").unwrap();
-        let card = components.iter().find(|c| c.name == "Card").unwrap();
-
-        // Verify Astro component
-        assert!(matches!(alert.framework, ComponentFramework::Astro));
-        assert_eq!(alert.props.len(), 1);
-        assert_eq!(alert.props[0].name, "message");
-
-        // Verify React component
-        assert!(matches!(button.framework, ComponentFramework::React));
-        assert_eq!(button.props.len(), 1);
-        assert_eq!(button.props[0].name, "label");
-
-        // Verify Vue component
-        assert!(matches!(card.framework, ComponentFramework::Vue));
-        assert_eq!(card.props.len(), 1);
-        assert_eq!(card.props[0].name, "title");
-    }
-
-    // Vue Parser Tests
-
-    #[test]
-    fn test_parse_vue_define_props() {
-        let code = r#"
-<script setup lang="ts">
-const props = defineProps<{
-  variant: 'info' | 'warning'
-  message: string
-  count?: number
-}>()
-</script>
-
-<template>
-  <div>{{ message }}</div>
-</template>
-"#;
-
-        let ParsedProps {
-            props, has_slot, ..
-        } = parse_vue_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 3);
-        assert_eq!(props[0].name, "variant");
-        assert!(props[0].prop_type.contains("info"));
-        assert!(!props[0].is_optional);
-
-        assert_eq!(props[1].name, "message");
-        assert_eq!(props[1].prop_type, "string");
-        assert!(!props[1].is_optional);
-
-        assert_eq!(props[2].name, "count");
-        assert_eq!(props[2].prop_type, "number");
-        assert!(props[2].is_optional);
-
-        assert!(!has_slot);
-    }
-
-    #[test]
-    fn test_parse_vue_runtime_props() {
+    fn reads_vue_runtime_props() {
         let code = r#"
 <script setup>
 defineProps({
@@ -1074,53 +902,31 @@ defineProps({
 })
 </script>
 "#;
-        let ParsedProps { props, .. } = parse_vue_props(code, None).unwrap();
-        let names: Vec<_> = props.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["title", "count", "url", "open"]);
-        assert_eq!(props[0].kind, PropKind::String);
-        assert!(props[0].is_optional);
-        assert_eq!(props[1].kind, PropKind::Number);
-        assert!(!props[1].is_optional);
-        assert_eq!(props[2].default_value.as_deref(), Some("/kestra.yml"));
-        assert_eq!(props[3].default_value.as_deref(), Some("false"));
+        let props = parse_vue_props(code, None).unwrap().props;
+        let read: Vec<_> = props
+            .iter()
+            .map(|p| {
+                let default = p.default_value.as_deref();
+                (p.name.as_str(), p.kind.clone(), p.is_optional, default)
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                ("title", PropKind::String, true, None),
+                ("count", PropKind::Number, false, None),
+                ("url", PropKind::String, true, Some("/kestra.yml")),
+                ("open", PropKind::Boolean, true, Some("false")),
+            ]
+        );
 
         let code = "<script setup>\ndefineProps(['a', 'b'])\n</script>";
-        let ParsedProps { props, .. } = parse_vue_props(code, None).unwrap();
-        assert_eq!(props.len(), 2);
+        let props = parse_vue_props(code, None).unwrap().props;
+        assert_eq!(names(&props), [("a", true), ("b", true)]);
     }
 
     #[test]
-    fn test_parse_astro_cast_and_untyped_props() {
-        let typed = "---\ninterface Props { kind?: 'a' | 'b' }\nconst { kind = 'a' } = Astro.props as Props\n---\n";
-        let props = parse_astro_props(typed, None).unwrap().props;
-        assert_eq!(props[0].default_value.as_deref(), Some("a"));
-
-        let untyped = "---\nconst { url, max = 3 } = Astro.props\n---\n";
-        let props = parse_astro_props(untyped, None).unwrap().props;
-        let names: Vec<_> = props.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["url", "max"]);
-        assert_eq!(props[1].kind, PropKind::Number);
-        assert_eq!(props[1].default_value.as_deref(), Some("3"));
-    }
-
-    #[test]
-    fn test_parse_react_props_with_children() {
-        let code = r#"
-            import type { PropsWithChildren } from 'react'
-            export default function Callout({ type }: PropsWithChildren<{ type: 'note' | 'tip' }>) {
-                return null
-            }
-        "#;
-        let ParsedProps {
-            props, has_slot, ..
-        } = parse_react_props(code, "Callout", None).unwrap();
-        assert_eq!(props.len(), 1);
-        assert_eq!(props[0].name, "type");
-        assert!(has_slot);
-    }
-
-    #[test]
-    fn test_parse_vue_prefers_script_setup() {
+    fn vue_reads_props_from_the_setup_script() {
         let code = r#"
 <script lang="ts">
 export default { name: 'Card' }
@@ -1129,13 +935,12 @@ export default { name: 'Card' }
 defineProps<{ title: string }>()
 </script>
 "#;
-        let ParsedProps { props, .. } = parse_vue_props(code, None).unwrap();
-        assert_eq!(props.len(), 1);
-        assert_eq!(props[0].name, "title");
+        let props = parse_vue_props(code, None).unwrap().props;
+        assert_eq!(names(&props), [("title", false)]);
     }
 
     #[test]
-    fn test_parse_svelte_skips_module_script() {
+    fn svelte_skips_the_module_script() {
         let code = r#"
 <script module lang="ts">
   export const shared = 1
@@ -1144,361 +949,158 @@ defineProps<{ title: string }>()
   let { label }: { label: string } = $props()
 </script>
 "#;
-        let ParsedProps { props, .. } = parse_svelte_props(code, None).unwrap();
-        assert_eq!(props.len(), 1);
-        assert_eq!(props[0].name, "label");
+        let props = parse_svelte_props(code, None).unwrap().props;
+        assert_eq!(names(&props), [("label", false)]);
+    }
+
+    /// `scan` still lists a component it can't read, without props
+    #[test]
+    fn reports_why_it_cannot_read_a_component() {
+        let parse = |framework: &ComponentFramework, source: &str| match framework {
+            ComponentFramework::Astro => parse_astro_props(source, None),
+            ComponentFramework::React => parse_react_props(source, "Button", None),
+            ComponentFramework::Vue => parse_vue_props(source, None),
+            ComponentFramework::Svelte => parse_svelte_props(source, None),
+        };
+        let cases = [
+            (
+                ComponentFramework::React,
+                "this is not valid typescript code at all!",
+                "Failed to parse TypeScript",
+            ),
+            (
+                ComponentFramework::Vue,
+                "<template>\n  <div />\n</template>\n",
+                "No <script> tag found",
+            ),
+            (
+                ComponentFramework::Vue,
+                "<script setup lang=\"ts\">\ndefineProps<{\n  this is not valid typescript\n}>()\n</script>\n",
+                "Failed to parse TypeScript",
+            ),
+            (
+                ComponentFramework::Vue,
+                "<script setup>\ndefineProps(['a'])\n",
+                "No closing </script> tag",
+            ),
+            (
+                ComponentFramework::Svelte,
+                "<div>Simple markup</div>\n",
+                "No <script> tag found",
+            ),
+        ];
+        for (framework, source, expected) in cases {
+            let Err(error) = parse(&framework, source) else {
+                panic!("{source:?} read");
+            };
+            // Not the parser's detail after the colon, which is SWC's
+            let summary = error.split_once(": ").map_or(error.as_str(), |(s, _)| s);
+            assert_eq!(summary, expected, "{source:?}");
+        }
     }
 
     #[test]
-    fn test_parse_vue_with_slot() {
-        let code = r#"
-<script setup lang="ts">
-const props = defineProps<{
-  title: string
-}>()
-</script>
+    fn scan_reads_each_framework_and_skips_other_files() {
+        let mdx = "src/components/mdx";
+        let site = Site::new("")
+            .file(
+                &format!("{mdx}/Alert.astro"),
+                "---\ninterface Props {\n  message: string;\n  variant?: 'primary' | 'secondary';\n}\n---\n<div class=\"alert\">\n  <slot />\n</div>",
+            )
+            .file(
+                &format!("{mdx}/Button.tsx"),
+                "export default function Button({ label }: { label: string }) {\n  return <button>{label}</button>\n}\n",
+            )
+            .file(
+                &format!("{mdx}/Card.vue"),
+                "<script setup lang=\"ts\">\ndefineProps<{ title: string }>()\n</script>\n\n<template>\n  <div>{{ title }}</div>\n</template>\n",
+            )
+            .file(
+                &format!("{mdx}/nested/Counter.svelte"),
+                "<script lang=\"ts\">\n  export let count: number\n</script>\n\n<div>{count}</div>\n",
+            )
+            .file(&format!("{mdx}/index.astro"), "---\n---\n<div />")
+            .file(&format!("{mdx}/notes.md"), "# Notes\n");
 
-<template>
-  <div>
-    <h1>{{ title }}</h1>
-    <slot />
-  </div>
-</template>
-"#;
-
-        let ParsedProps {
-            props, has_slot, ..
-        } = parse_vue_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 1);
-        assert_eq!(props[0].name, "title");
-        assert!(has_slot);
+        let mut components: Vec<_> = scan(&site.root(), mdx)
+            .into_iter()
+            .map(|c| {
+                let props: Vec<_> = c
+                    .props
+                    .iter()
+                    .map(|p| (p.name.clone(), p.is_optional))
+                    .collect();
+                (
+                    c.name,
+                    format!("{:?}", c.framework),
+                    c.file_path,
+                    props,
+                    c.has_slot,
+                )
+            })
+            .collect();
+        components.sort();
+        let prop = |name: &str, optional| (name.to_string(), optional);
+        assert_eq!(
+            components,
+            [
+                (
+                    "Alert".to_string(),
+                    "Astro".to_string(),
+                    format!("{mdx}/Alert.astro"),
+                    vec![prop("message", false), prop("variant", true)],
+                    true,
+                ),
+                (
+                    "Button".to_string(),
+                    "React".to_string(),
+                    format!("{mdx}/Button.tsx"),
+                    vec![prop("label", false)],
+                    false,
+                ),
+                (
+                    "Card".to_string(),
+                    "Vue".to_string(),
+                    format!("{mdx}/Card.vue"),
+                    vec![prop("title", false)],
+                    false,
+                ),
+                (
+                    "Counter".to_string(),
+                    "Svelte".to_string(),
+                    format!("{mdx}/nested/Counter.svelte"),
+                    vec![prop("count", false)],
+                    false,
+                ),
+            ]
+        );
     }
 
+    /// Neither a folder outside the project nor a link out of it is read
     #[test]
-    fn test_parse_vue_optional_props() {
-        let code = r#"
-<script setup lang="ts">
-const props = defineProps<{
-  required: string
-  optional?: string
-  optionalNumber?: number
-}>()
-</script>
+    fn scan_reads_nothing_outside_the_project() {
+        let temp = TempDir::new().unwrap();
+        let project = temp.path().join("project");
+        let outside = temp.path().join("outside");
+        fs::create_dir_all(project.join("src/components/mdx")).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            outside.join("Secret.astro"),
+            "---\ninterface Props { a: string }\n---\n",
+        )
+        .unwrap();
 
-<template>
-  <div />
-</template>
-"#;
+        assert_eq!(scan(&project, "../outside").len(), 0);
 
-        let ParsedProps { props, .. } = parse_vue_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 3);
-        assert!(!props[0].is_optional); // required
-        assert!(props[1].is_optional); // optional
-        assert!(props[2].is_optional); // optionalNumber
-    }
-
-    #[test]
-    fn test_parse_vue_union_types() {
-        let code = r#"
-<script setup lang="ts">
-const props = defineProps<{
-  size: 'small' | 'medium' | 'large'
-  variant: 'primary' | 'secondary'
-}>()
-</script>
-
-<template>
-  <div />
-</template>
-"#;
-
-        let ParsedProps { props, .. } = parse_vue_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 2);
-        assert_eq!(props[0].name, "size");
-        assert!(props[0].prop_type.contains("small"));
-        assert!(props[0].prop_type.contains("medium"));
-        assert!(props[0].prop_type.contains("large"));
-
-        assert_eq!(props[1].name, "variant");
-        assert!(props[1].prop_type.contains("primary"));
-        assert!(props[1].prop_type.contains("secondary"));
-    }
-
-    #[test]
-    fn test_parse_vue_no_script() {
-        // Vue component without script section
-        let code = r#"
-<template>
-  <div>Simple template</div>
-</template>
-"#;
-
-        let result = parse_vue_props(code, None);
-
-        // Should fail gracefully
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_parse_vue_no_define_props() {
-        // Vue component with script but no defineProps has no props
-        let code = r#"
-<script setup lang="ts">
-const message = ref('hello')
-</script>
-
-<template>
-  <div>{{ message }}</div>
-</template>
-"#;
-
-        let result = parse_vue_props(code, None);
-
-        assert!(result.unwrap().props.is_empty());
-    }
-
-    #[test]
-    fn test_parse_vue_graceful_degradation() {
-        // Malformed Vue code
-        let code = r#"
-<script setup lang="ts">
-const props = defineProps<{
-  this is not valid typescript
-}>()
-</script>
-"#;
-
-        let result = parse_vue_props(code, None);
-
-        // Should fail gracefully
-        assert!(result.is_err());
-    }
-
-    // Svelte Parser Tests
-
-    #[test]
-    fn test_parse_svelte_export_let() {
-        let code = r#"
-<script lang="ts">
-  export let variant: 'info' | 'warning'
-  export let message: string
-  export let count: number
-</script>
-
-<div>{message}</div>
-"#;
-
-        let ParsedProps {
-            props, has_slot, ..
-        } = parse_svelte_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 3);
-        assert_eq!(props[0].name, "variant");
-        assert!(props[0].prop_type.contains("info"));
-        assert!(!props[0].is_optional);
-
-        assert_eq!(props[1].name, "message");
-        assert_eq!(props[1].prop_type, "string");
-        assert!(!props[1].is_optional);
-
-        assert_eq!(props[2].name, "count");
-        assert_eq!(props[2].prop_type, "number");
-        assert!(!props[2].is_optional);
-
-        assert!(!has_slot);
-    }
-
-    #[test]
-    fn test_parse_svelte_optional_props() {
-        let code = r#"
-<script lang="ts">
-  export let required: string
-  export let optional: string | undefined = undefined
-  export let withDefault: number = 42
-</script>
-
-<div />
-"#;
-
-        let ParsedProps { props, .. } = parse_svelte_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 3);
-        assert!(!props[0].is_optional); // required
-        assert!(props[1].is_optional); // optional (has undefined)
-        assert!(props[2].is_optional); // withDefault (has default value)
-    }
-
-    #[test]
-    fn test_parse_svelte_with_slot() {
-        let code = r#"
-<script lang="ts">
-  export let title: string
-</script>
-
-<div>
-  <h1>{title}</h1>
-  <slot />
-</div>
-"#;
-
-        let ParsedProps {
-            props, has_slot, ..
-        } = parse_svelte_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 1);
-        assert_eq!(props[0].name, "title");
-        assert!(has_slot);
-    }
-
-    #[test]
-    fn test_parse_svelte_union_types() {
-        let code = r#"
-<script lang="ts">
-  export let size: 'small' | 'medium' | 'large'
-  export let variant: 'primary' | 'secondary'
-</script>
-
-<div />
-"#;
-
-        let ParsedProps { props, .. } = parse_svelte_props(code, None).unwrap();
-
-        assert_eq!(props.len(), 2);
-        assert_eq!(props[0].name, "size");
-        assert!(props[0].prop_type.contains("small"));
-        assert!(props[0].prop_type.contains("medium"));
-        assert!(props[0].prop_type.contains("large"));
-
-        assert_eq!(props[1].name, "variant");
-        assert!(props[1].prop_type.contains("primary"));
-        assert!(props[1].prop_type.contains("secondary"));
-    }
-
-    #[test]
-    fn test_parse_svelte_no_script() {
-        // Svelte component without script section
-        let code = r#"
-<div>Simple markup</div>
-"#;
-
-        let result = parse_svelte_props(code, None);
-
-        // Should fail gracefully
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_parse_svelte_no_export_let() {
-        // Svelte component with script but no export let has no props
-        let code = r#"
-<script lang="ts">
-  let message = 'hello'
-</script>
-
-<div>{message}</div>
-"#;
-
-        let result = parse_svelte_props(code, None);
-
-        assert!(result.unwrap().props.is_empty());
-    }
-
-    #[test]
-    fn test_parse_svelte_untyped_export_let() {
-        // Export let without type annotation is still a prop
-        let code = r#"
-<script>
-  export let message
-</script>
-"#;
-
-        let result = parse_svelte_props(code, None);
-
-        let props = result.unwrap().props;
-        assert_eq!(props.len(), 1);
-        assert_eq!(props[0].name, "message");
-        assert_eq!(props[0].kind, PropKind::Unknown);
-    }
-
-    #[test]
-    fn test_scan_all_frameworks() {
-        let temp_dir = TempDir::new().unwrap();
-        let mdx_dir = temp_dir.path().join("src/components/mdx");
-        fs::create_dir_all(&mdx_dir).unwrap();
-
-        // Create Astro component
-        let astro_content = r#"---
-interface Props {
-    message: string;
-}
----
-<div>{message}</div>"#;
-        fs::write(mdx_dir.join("Alert.astro"), astro_content).unwrap();
-
-        // Create React component
-        let react_content = r#"
-export default function Button({ label }: { label: string }) {
-    return <button>{label}</button>;
-}
-"#;
-        fs::write(mdx_dir.join("Button.tsx"), react_content).unwrap();
-
-        // Create Vue component
-        let vue_content = r#"
-<script setup lang="ts">
-const props = defineProps<{
-  title: string
-}>()
-</script>
-
-<template>
-  <div>{{ title }}</div>
-</template>
-"#;
-        fs::write(mdx_dir.join("Card.vue"), vue_content).unwrap();
-
-        // Create Svelte component
-        let svelte_content = r#"
-<script lang="ts">
-  export let count: number
-</script>
-
-<div>{count}</div>
-"#;
-        fs::write(mdx_dir.join("Counter.svelte"), svelte_content).unwrap();
-
-        let components = scan(temp_dir.path(), "src/components/mdx");
-
-        assert_eq!(components.len(), 4);
-
-        // Find each component by name
-        let alert = components.iter().find(|c| c.name == "Alert").unwrap();
-        let button = components.iter().find(|c| c.name == "Button").unwrap();
-        let card = components.iter().find(|c| c.name == "Card").unwrap();
-        let counter = components.iter().find(|c| c.name == "Counter").unwrap();
-
-        // Verify Astro component
-        assert!(matches!(alert.framework, ComponentFramework::Astro));
-        assert_eq!(alert.props.len(), 1);
-        assert_eq!(alert.props[0].name, "message");
-
-        // Verify React component
-        assert!(matches!(button.framework, ComponentFramework::React));
-        assert_eq!(button.props.len(), 1);
-        assert_eq!(button.props[0].name, "label");
-
-        // Verify Vue component
-        assert!(matches!(card.framework, ComponentFramework::Vue));
-        assert_eq!(card.props.len(), 1);
-        assert_eq!(card.props[0].name, "title");
-
-        // Verify Svelte component
-        assert!(matches!(counter.framework, ComponentFramework::Svelte));
-        assert_eq!(counter.props.len(), 1);
-        assert_eq!(counter.props[0].name, "count");
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(
+                outside.join("Secret.astro"),
+                project.join("src/components/mdx/Secret.astro"),
+            )
+            .unwrap();
+            assert_eq!(scan(&project, "src/components/mdx").len(), 0);
+        }
     }
 }
 

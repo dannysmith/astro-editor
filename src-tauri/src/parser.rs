@@ -439,681 +439,203 @@ fn extract_zod_special_fields(schema_text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
-    /// The helpers found in the first collection of a content config
-    fn helpers_in(config: &str) -> serde_json::Value {
-        let project = Path::new("/site");
-        let collections = crate::content_config::parse_config(
-            config,
-            &project.join("src/content.config.ts"),
-            project,
-        )
-        .unwrap()
-        .collections;
-        let source = collections[0].schema_source.as_deref().unwrap();
-        serde_json::from_str(&extract_helpers(source).unwrap()).unwrap()
-    }
-
-    // --- UNIT TESTS FOR BRACE MATCHING UTILITY ---
-
-    #[test]
-    fn test_find_matching_closing_brace_simple() {
-        let content = "{ foo }";
-        let result = find_matching_closing_brace(content, 0, '{', '}');
-        assert!(result.is_ok(), "Should find matching brace");
-        assert_eq!(
-            result.unwrap(),
-            7,
-            "Should point to position after closing brace"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_nested() {
-        let content = "{ { } }";
-        let result = find_matching_closing_brace(content, 0, '{', '}');
-        assert!(
-            result.is_ok(),
-            "Should find matching brace for nested structure"
-        );
-        assert_eq!(
-            result.unwrap(),
-            7,
-            "Should point to outermost closing brace"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_deep_nested() {
-        let content = "{ { { } } }";
-        let result = find_matching_closing_brace(content, 0, '{', '}');
-        assert!(
-            result.is_ok(),
-            "Should find matching brace for deeply nested structure"
-        );
-        assert_eq!(
-            result.unwrap(),
-            11,
-            "Should point to outermost closing brace"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_with_content() {
-        let content = r#"{ foo: "bar", baz: 123 }"#;
-        let result = find_matching_closing_brace(content, 0, '{', '}');
-        assert!(result.is_ok(), "Should find matching brace with content");
-        assert_eq!(
-            result.unwrap(),
-            24,
-            "Should point to position after closing brace"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_empty() {
-        let content = "{}";
-        let result = find_matching_closing_brace(content, 0, '{', '}');
-        assert!(result.is_ok(), "Should find matching brace for empty block");
-        assert_eq!(
-            result.unwrap(),
-            2,
-            "Should point to position after closing brace"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_unmatched() {
-        let content = "{ { }";
-        let result = find_matching_closing_brace(content, 0, '{', '}');
-        assert!(result.is_err(), "Should return error for unmatched braces");
-        assert!(
-            result.unwrap_err().contains("Unclosed braces"),
-            "Error message should mention unclosed braces"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_parentheses() {
-        let content = "( foo ( bar ) )";
-        let result = find_matching_closing_brace(content, 0, '(', ')');
-        assert!(result.is_ok(), "Should work with parentheses");
-        assert_eq!(
-            result.unwrap(),
-            15,
-            "Should point to position after closing parenthesis"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_brackets() {
-        let content = "[ [ 1, 2 ], [ 3, 4 ] ]";
-        let result = find_matching_closing_brace(content, 0, '[', ']');
-        assert!(result.is_ok(), "Should work with square brackets");
-        assert_eq!(
-            result.unwrap(),
-            22,
-            "Should point to position after closing bracket"
-        );
-    }
-
-    #[test]
-    fn test_find_matching_closing_brace_real_world_example() {
-        let content = r#"{ blog: defineCollection({ schema: z.object({ title: z.string() }) }) }"#;
-        let result = find_matching_closing_brace(content, 0, '{', '}');
-        assert!(
-            result.is_ok(),
-            "Should work with real-world nested structure"
-        );
-        assert_eq!(result.unwrap(), 71, "Should find outermost closing brace");
-    }
-
-    // --- END BRACE MATCHING UTILITY TESTS ---
-
-    #[test]
-    fn test_remove_comments() {
-        let content = r#"
-// This is a comment
-export default defineConfig({
-  /* This is a block comment */
-  collections: {
-    blog: defineCollection({}) // End comment
-  }
-});
-"#;
-        let clean = remove_comments(content);
-        assert!(!clean.contains("This is a comment"));
-        assert!(!clean.contains("block comment"));
-        assert!(!clean.contains("End comment"));
-        assert!(clean.contains("defineConfig"));
-    }
-
-    #[test]
-    fn test_improved_comment_stripping() {
-        let content = r#"
-// Line comment at start
-export const collections = {
-  test: defineCollection({
-    /* Multi-line block comment
-       with multiple lines
-       // and nested line comment
-    */
-    schema: z.object({
-      title: z.string(), // End-of-line comment
-      description: z.string().optional(), /* inline block */
-      content: "/* not a comment inside string */",
-      regex: /\/\* also not a comment in regex \*\//,
-    }),
-  }),
-};
-"#;
-        let clean = remove_comments(content);
-
-        // Should remove comments
-        assert!(!clean.contains("Line comment at start"));
-        assert!(!clean.contains("Multi-line block comment"));
-        assert!(!clean.contains("End-of-line comment"));
-        assert!(!clean.contains("inline block"));
-
-        // Should preserve content inside strings and regex
-        assert!(clean.contains("/* not a comment inside string */"));
-        // The regex content should be preserved (just check for the path structure)
-        assert!(clean.contains("regex:"));
-
-        // Should preserve the actual code
-        assert!(clean.contains("export const collections"));
-        assert!(clean.contains("z.string()"));
-    }
-
-    // --- UNIT TESTS FOR HELPER DISCOVERY ---
-
-    #[test]
-    fn test_find_helper_calls_basic() {
-        let schema_text = r#"
-        z.object({
-            hero: image(),
-            author: reference('authors'),
-            title: z.string(),
-            tags: z.array(reference('tags')),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-
-        // Should find 1 image() and 2 reference() calls
-        assert_eq!(helpers.len(), 3, "Should find 3 helpers total");
-
-        let image_helpers: Vec<_> = helpers
+    /// The fields `extract_helpers` finds in a schema source, one line each:
+    /// `name: type`, then ` of <item type>` and ` → <collection>` if it has them
+    fn helpers(schema_source: &str) -> Vec<String> {
+        let Some(json) = extract_helpers(schema_source) else {
+            return Vec::new();
+        };
+        let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+        json["fields"]
+            .as_array()
+            .unwrap()
             .iter()
-            .filter(|h| h.helper_type == HelperType::Image)
-            .collect();
-        assert_eq!(image_helpers.len(), 1, "Should find 1 image() helper");
-
-        let reference_helpers: Vec<_> = helpers
-            .iter()
-            .filter(|h| h.helper_type == HelperType::Reference)
-            .collect();
-        assert_eq!(
-            reference_helpers.len(),
-            2,
-            "Should find 2 reference() helpers"
-        );
-
-        // Verify collection names are extracted
-        let author_helper = reference_helpers
-            .iter()
-            .find(|h| h.collection_name == Some("authors".to_string()));
-        assert!(author_helper.is_some(), "Should find reference('authors')");
-
-        let tags_helper = reference_helpers
-            .iter()
-            .find(|h| h.collection_name == Some("tags".to_string()));
-        assert!(tags_helper.is_some(), "Should find reference('tags')");
-    }
-
-    #[test]
-    fn test_find_helper_calls_multiline() {
-        let schema_text = r#"
-        z.object({
-            coverImage: z
-                .object({
-                    image: image().optional(),
-                    alt: z.string(),
-                })
-                .optional(),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-
-        // Should find the image() even with multi-line formatting
-        assert_eq!(helpers.len(), 1, "Should find 1 helper");
-        assert_eq!(helpers[0].helper_type, HelperType::Image);
-    }
-
-    #[test]
-    fn test_find_helper_calls_deep_nesting() {
-        let schema_text = r#"
-        z.object({
-            metadata: z.object({
-                author: z.object({
-                    avatar: image(),
-                }),
-            }),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-
-        // Should find the deeply nested image()
-        assert_eq!(helpers.len(), 1, "Should find 1 helper");
-        assert_eq!(helpers[0].helper_type, HelperType::Image);
-    }
-
-    // --- UNIT TEST FOR INTEGRATION ---
-
-    #[test]
-    fn test_extract_zod_special_fields_basic() {
-        // This is what should be extracted from z.object({ ... })
-        let schema_text = r#"
-hero: image(),
-title: z.string(),
-        "#;
-
-        let result = extract_zod_special_fields(schema_text);
-        assert!(result.is_some(), "Should find image() helper");
-
-        let schema_json = result.unwrap();
-        let parsed: serde_json::Value = serde_json::from_str(&schema_json).unwrap();
-
-        assert_eq!(parsed["type"], "zod");
-        let fields = parsed["fields"].as_array().unwrap();
-        assert_eq!(fields.len(), 1, "Should have 1 field (only image helper)");
-        assert_eq!(fields[0]["name"], "hero");
-        assert_eq!(fields[0]["type"], "Image");
-    }
-
-    #[test]
-    fn test_extract_basic_schema_with_arrow_function() {
-        let content = r#"
-export const test = defineCollection({
-  schema: ({ image }) => z.object({
-    hero: image(),
-    title: z.string(),
-  }),
-});
-        "#;
-
-        let parsed = helpers_in(&format!(
-            "{content}\nexport const collections = {{ test }};"
-        ));
-
-        assert_eq!(parsed["type"], "zod");
-        let fields = parsed["fields"].as_array().unwrap();
-        assert_eq!(fields.len(), 1, "Should have 1 field");
-        assert_eq!(fields[0]["name"], "hero");
-        assert_eq!(fields[0]["type"], "Image");
-    }
-
-    // --- UNIT TESTS FOR PATH RESOLUTION ---
-
-    #[test]
-    fn test_resolve_top_level_field() {
-        let schema_text = r#"
-        z.object({
-            hero: image(),
-            title: z.string(),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-        assert_eq!(helpers.len(), 1);
-
-        let path = resolve_field_path(schema_text, helpers[0].position);
-        assert!(path.is_ok(), "Should resolve path successfully");
-        assert_eq!(path.unwrap(), "hero", "Should resolve to 'hero'");
-    }
-
-    #[test]
-    fn test_resolve_nested_field() {
-        let schema_text = r#"
-        z.object({
-            coverImage: z.object({
-                image: image(),
-                alt: z.string(),
-            }),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-        assert_eq!(helpers.len(), 1);
-
-        let path = resolve_field_path(schema_text, helpers[0].position);
-        assert!(path.is_ok(), "Should resolve path successfully");
-        assert_eq!(
-            path.unwrap(),
-            "coverImage.image",
-            "Should resolve to 'coverImage.image'"
-        );
-    }
-
-    #[test]
-    fn test_resolve_deep_nested_field() {
-        let schema_text = r#"
-        z.object({
-            metadata: z.object({
-                author: z.object({
-                    avatar: image(),
-                }),
-            }),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-        assert_eq!(helpers.len(), 1);
-
-        let path = resolve_field_path(schema_text, helpers[0].position);
-        assert!(path.is_ok(), "Should resolve path successfully");
-        assert_eq!(
-            path.unwrap(),
-            "metadata.author.avatar",
-            "Should resolve to 'metadata.author.avatar'"
-        );
-    }
-
-    #[test]
-    fn test_resolve_multiline_nested() {
-        let schema_text = r#"
-        z.object({
-            coverImage: z
-                .object({
-                    image: image().optional(),
-                    alt: z.string(),
-                })
-                .optional(),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-        assert_eq!(helpers.len(), 1);
-
-        let path = resolve_field_path(schema_text, helpers[0].position);
-        assert!(path.is_ok(), "Should resolve path successfully");
-        assert_eq!(
-            path.unwrap(),
-            "coverImage.image",
-            "Should resolve to 'coverImage.image' even with multi-line"
-        );
-    }
-
-    #[test]
-    fn test_resolve_array_of_references() {
-        let schema_text = r#"
-        z.object({
-            tags: z.array(reference('tags')),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-        assert_eq!(helpers.len(), 1);
-
-        let path = resolve_field_path(schema_text, helpers[0].position);
-        assert!(path.is_ok(), "Should resolve path successfully");
-        assert_eq!(path.unwrap(), "tags", "Should resolve to 'tags'");
-    }
-
-    #[test]
-    fn test_resolve_multiple_helpers() {
-        let schema_text = r#"
-        z.object({
-            hero: image(),
-            author: reference('authors'),
-            coverImage: z.object({
-                image: image(),
-                alt: z.string(),
-            }),
-        })
-        "#;
-
-        let helpers = find_helper_calls(schema_text);
-        assert_eq!(helpers.len(), 3, "Should find 3 helpers");
-
-        // Test each helper's path
-        for helper in &helpers {
-            let path = resolve_field_path(schema_text, helper.position);
-            assert!(path.is_ok(), "Should resolve all paths successfully");
-            let path_str = path.unwrap();
-
-            match helper.helper_type {
-                HelperType::Image => {
-                    assert!(
-                        path_str == "hero" || path_str == "coverImage.image",
-                        "Image path should be 'hero' or 'coverImage.image', got '{path_str}'"
-                    );
+            .map(|field| {
+                let text = |key: &str| field[key].as_str().map(str::to_string);
+                let mut line = format!("{}: {}", text("name").unwrap(), text("type").unwrap());
+                if let Some(item_type) = text("arrayType") {
+                    line.push_str(&format!(" of {item_type}"));
                 }
-                HelperType::Reference => {
-                    assert_eq!(path_str, "author", "Reference path should be 'author'");
+                if let Some(collection) =
+                    text("referencedCollection").or_else(|| text("arrayReferenceCollection"))
+                {
+                    line.push_str(&format!(" → {collection}"));
                 }
-            }
+                line
+            })
+            .collect()
+    }
+
+    #[test]
+    fn finds_image_and_reference_fields() {
+        let cases: &[(&str, &[&str])] = &[
+            (
+                r#"({ image }) => z.object({
+                    hero: image(),
+                    title: z.string(),
+                })"#,
+                &["hero: Image"],
+            ),
+            (
+                r#"({ image }) => z.object({
+                    coverImage: z.object({
+                        image: image().optional(),
+                        alt: z.string(),
+                    }),
+                })"#,
+                &["coverImage.image: Image"],
+            ),
+            (
+                r#"({ image }) => z.object({
+                    metadata: z.object({
+                        author: z.object({
+                            avatar: image(),
+                        }),
+                    }),
+                })"#,
+                &["metadata.author.avatar: Image"],
+            ),
+            // Formatted the way Prettier breaks a long chain
+            (
+                r#"({ image }) => z.object({
+                    coverImage: z
+                        .object({
+                            image: image().optional(),
+                            alt: z.string().optional(),
+                        })
+                        .optional(),
+                })"#,
+                &["coverImage.image: Image"],
+            ),
+            (
+                "z.object({ gallery: z.array(image()) })",
+                &["gallery: Array of Image"],
+            ),
+            (
+                r#"({ reference }) => z.object({
+                    author: reference('authors'),
+                    relatedArticles: z.array(reference("articles")),
+                })"#,
+                &[
+                    "author: Reference → authors",
+                    "relatedArticles: Array of Reference → articles",
+                ],
+            ),
+            // Images come first, then references, whatever order the source has
+            (
+                r#"({ image, reference }) => z.object({
+                    hero: image(),
+                    author: reference('authors'),
+                    coverImage: z.object({
+                        image: image(),
+                        alt: z.string(),
+                    }),
+                })"#,
+                &[
+                    "hero: Image",
+                    "coverImage.image: Image",
+                    "author: Reference → authors",
+                ],
+            ),
+            (
+                r#"({ image }) => z.object({
+                    // Profile image
+                    avatar: image().optional(),
+                    /* Cover image */
+                    cover: z.object({
+                        image: image(), // The actual image
+                    }),
+                })"#,
+                &["avatar: Image", "cover.image: Image"],
+            ),
+            ("z.object({ title: z.string() })", &[]),
+            // A schema imported from another file is just its name
+            ("docsSchema", &[]),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(helpers(source), *expected, "{source}");
         }
     }
 
-    // --- NEW FOCUSED TESTS FOR PATTERN MATCHING APPROACH ---
-
     #[test]
-    fn test_find_top_level_image() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ image }) => z.object({
-      hero: image(),
-      title: z.string(),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let fields = parsed_schema["fields"].as_array().unwrap();
-
-        // Should find hero as Image type
-        let hero_field = fields.iter().find(|f| f["name"] == "hero");
-        assert!(hero_field.is_some(), "Should find hero field");
-        let hero_field = hero_field.unwrap();
-        assert_eq!(hero_field["type"], "Image");
+    fn describes_each_helper_as_schema_merger_reads_it() {
+        let json = extract_helpers(
+            r#"({ image, reference }) => z.object({
+                hero: image(),
+                gallery: z.array(image()),
+                author: reference('authors'),
+                related: z.array(reference('posts')),
+            })"#,
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&json).unwrap(),
+            serde_json::json!({
+                "type": "zod",
+                "fields": [
+                    {
+                        "name": "hero", "type": "Image",
+                        "optional": true, "default": null, "constraints": {}
+                    },
+                    {
+                        "name": "gallery", "type": "Array", "arrayType": "Image",
+                        "optional": true, "default": null, "constraints": {}
+                    },
+                    {
+                        "name": "author", "type": "Reference", "referencedCollection": "authors",
+                        "optional": true, "default": null, "constraints": {}
+                    },
+                    {
+                        "name": "related", "type": "Array", "arrayType": "Reference",
+                        "arrayReferenceCollection": "posts",
+                        "optional": true, "default": null, "constraints": {}
+                    },
+                ]
+            })
+        );
     }
 
     #[test]
     fn finds_helpers_after_non_ascii_text() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ image }) => z.object({
-      title: z.string().describe('日本語のタイトル — ブログ記事の見出しです'),
-      meta: z.object({ hero: image() }),
-      author: reference('authors'),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let names: Vec<&str> = parsed_schema["fields"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|f| f["name"].as_str().unwrap())
-            .collect();
-        assert_eq!(names, ["meta.hero", "author"]);
-    }
-
-    #[test]
-    fn test_find_nested_image() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ image }) => z.object({
-      coverImage: z.object({
-        image: image().optional(),
-        alt: z.string(),
-      }),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let fields = parsed_schema["fields"].as_array().unwrap();
-
-        // Should find coverImage.image with dotted path
-        let image_field = fields.iter().find(|f| f["name"] == "coverImage.image");
-        assert!(
-            image_field.is_some(),
-            "Should find coverImage.image field with dotted path"
+        let source = r#"({ image }) => z.object({
+            title: z.string().describe('日本語のタイトル — ブログ記事の見出しです'),
+            meta: z.object({ hero: image() }),
+            author: reference('authors'),
+        })"#;
+        assert_eq!(
+            helpers(source),
+            ["meta.hero: Image", "author: Reference → authors"]
         );
-        let image_field = image_field.unwrap();
-        assert_eq!(image_field["type"], "Image");
     }
 
     #[test]
-    fn test_find_deep_nested_image() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ image }) => z.object({
-      metadata: z.object({
-        author: z.object({
-          avatar: image(),
-        }),
-      }),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let fields = parsed_schema["fields"].as_array().unwrap();
-
-        // Should find metadata.author.avatar with dotted path
-        let avatar_field = fields
-            .iter()
-            .find(|f| f["name"] == "metadata.author.avatar");
-        assert!(
-            avatar_field.is_some(),
-            "Should find metadata.author.avatar field with dotted path"
-        );
-        let avatar_field = avatar_field.unwrap();
-        assert_eq!(avatar_field["type"], "Image");
+    fn strips_comments_but_not_comment_markers_in_strings() {
+        let source = [
+            "z.object({",
+            "  // Line comment",
+            "  title: z.string(), // End-of-line comment",
+            "  /* Block comment",
+            "     // with a line comment inside */",
+            "  description: z.string().optional(), /* inline block */",
+            r#"  pattern: z.string().default("/* not a comment */"),"#,
+            "  glob: z.string().default('// nor this'),",
+            r#"  quoted: z.string().default("an \" escaped quote // still a string"),"#,
+            "})",
+        ]
+        .join("\n");
+        let expected = [
+            "z.object({",
+            "  ",
+            "  title: z.string(), ",
+            "  ",
+            "  description: z.string().optional(), ",
+            r#"  pattern: z.string().default("/* not a comment */"),"#,
+            "  glob: z.string().default('// nor this'),",
+            r#"  quoted: z.string().default("an \" escaped quote // still a string"),"#,
+            "})",
+        ]
+        .join("\n");
+        assert_eq!(remove_comments(&source), expected);
     }
-
-    #[test]
-    fn test_find_reference_helper() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ reference }) => z.object({
-      author: reference('authors'),
-      tags: z.array(reference('tags')),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let fields = parsed_schema["fields"].as_array().unwrap();
-
-        // Should find author as Reference type with collection name
-        let author_field = fields.iter().find(|f| f["name"] == "author");
-        assert!(author_field.is_some(), "Should find author field");
-        let author_field = author_field.unwrap();
-        assert_eq!(author_field["type"], "Reference");
-        assert_eq!(author_field["referencedCollection"], "authors");
-
-        // Should find tags as Array type with Reference inner type
-        let tags_field = fields.iter().find(|f| f["name"] == "tags");
-        assert!(tags_field.is_some(), "Should find tags field");
-        let tags_field = tags_field.unwrap();
-        assert_eq!(tags_field["type"], "Array");
-        assert_eq!(tags_field["arrayType"], "Reference");
-        assert_eq!(tags_field["arrayReferenceCollection"], "tags");
-    }
-
-    #[test]
-    fn test_multiline_nested_object() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ image }) => z.object({
-      coverImage: z
-        .object({
-          image: image().optional(),
-          alt: z.string().optional(),
-        })
-        .optional(),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let fields = parsed_schema["fields"].as_array().unwrap();
-
-        // Should find coverImage.image despite multi-line formatting
-        let image_field = fields.iter().find(|f| f["name"] == "coverImage.image");
-        assert!(
-            image_field.is_some(),
-            "Should find coverImage.image field even with multi-line formatting"
-        );
-        let image_field = image_field.unwrap();
-        assert_eq!(image_field["type"], "Image");
-    }
-
-    #[test]
-    fn test_array_of_references() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ reference }) => z.object({
-      relatedArticles: z.array(reference('articles')),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let fields = parsed_schema["fields"].as_array().unwrap();
-
-        // Should find relatedArticles as Array with Reference inner type
-        let related_field = fields.iter().find(|f| f["name"] == "relatedArticles");
-        assert!(related_field.is_some(), "Should find relatedArticles field");
-        let related_field = related_field.unwrap();
-        assert_eq!(related_field["type"], "Array");
-        assert_eq!(related_field["arrayType"], "Reference");
-        assert_eq!(related_field["arrayReferenceCollection"], "articles");
-    }
-
-    #[test]
-    fn test_helpers_with_comments() {
-        let content = r#"
-export const collections = {
-  test: defineCollection({
-    schema: ({ image }) => z.object({
-      // Profile image
-      avatar: image().optional(),
-      /* Cover image */
-      cover: z.object({
-        image: image(), // The actual image
-      }),
-    }),
-  }),
-};
-"#;
-        let parsed_schema = helpers_in(content);
-        let fields = parsed_schema["fields"].as_array().unwrap();
-
-        // Should find both avatar and cover.image
-        let avatar_field = fields.iter().find(|f| f["name"] == "avatar");
-        assert!(avatar_field.is_some(), "Should find avatar field");
-        assert_eq!(avatar_field.unwrap()["type"], "Image");
-
-        let cover_image_field = fields.iter().find(|f| f["name"] == "cover.image");
-        assert!(cover_image_field.is_some(), "Should find cover.image field");
-        assert_eq!(cover_image_field.unwrap()["type"], "Image");
-    }
-
-    // --- END NEW FOCUSED TESTS ---
 }

@@ -973,25 +973,6 @@ mod tests {
     }
 
     #[test]
-    fn lists_untyped_destructured_props() {
-        let code = "const { id, label = 'Hi', count = 3, open = false, ...rest } = Astro.props";
-        let source = SourceModule::parse(code.to_string(), None, false).unwrap();
-        let ModuleItem::Stmt(Stmt::Decl(Decl::Var(var))) = &source.module.body[0] else {
-            panic!("expected a var")
-        };
-        let Pat::Object(pat) = &var.decls[0].name else {
-            panic!("expected an object pattern")
-        };
-        let props = untyped_props(pat);
-        let names: Vec<_> = props.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["id", "label", "count", "open"]);
-        assert_eq!(kind(&props, "id"), PropKind::Unknown);
-        assert_eq!(kind(&props, "label"), PropKind::String);
-        assert_eq!(kind(&props, "count"), PropKind::Number);
-        assert_eq!(kind(&props, "open"), PropKind::Boolean);
-    }
-
-    #[test]
     fn describes_the_component_from_jsdoc_before_props_only() {
         let parse = |code: &str| SourceModule::parse(code.to_string(), None, false).unwrap();
         let described =
@@ -1061,25 +1042,6 @@ mod tests {
         assert_eq!(props[0].description.as_deref(), Some("The heading text"));
         assert_eq!(props[1].description.as_deref(), Some("CSS colour"));
         assert_eq!(props[2].description, None);
-    }
-
-    #[test]
-    fn reads_destructured_defaults() {
-        let code =
-            "const { type = 'note', size = 2, open = false, title: t = 'x', plain } = Astro.props";
-        let source = SourceModule::parse(code.to_string(), None, false).unwrap();
-        let ModuleItem::Stmt(Stmt::Decl(Decl::Var(var))) = &source.module.body[0] else {
-            panic!("expected a var")
-        };
-        let Pat::Object(pat) = &var.decls[0].name else {
-            panic!("expected an object pattern")
-        };
-        let defaults = destructured_defaults(&source, pat);
-        assert_eq!(defaults["type"], "note");
-        assert_eq!(defaults["size"], "2");
-        assert_eq!(defaults["open"], "false");
-        assert_eq!(defaults["title"], "x");
-        assert!(!defaults.contains_key("plain"));
     }
 
     #[test]

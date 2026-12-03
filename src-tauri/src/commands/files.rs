@@ -715,118 +715,28 @@ mod tests {
         });
     }
 
-    #[test]
-    fn test_validate_project_path_valid() {
+    /// A project folder beside a file that exists outside it, `outside.md`.
+    /// Returns the temp folder (keep it alive), the project, and that file
+    fn project_beside_a_file() -> (tempfile::TempDir, PathBuf, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let test_file = project_root.join("content").join("test.md");
-
-        // Create test structure
-        fs::create_dir_all(test_file.parent().unwrap()).unwrap();
-        fs::write(&test_file, "test content").unwrap();
-
-        let result = validate_project_path(&test_file, &project_root);
-
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
+        let project = dir.path().join("project");
+        fs::create_dir_all(&project).unwrap();
+        let outside = dir.path().join("outside.md");
+        fs::write(&outside, "Not the project's").unwrap();
+        (dir, project, outside)
     }
 
-    #[test]
-    fn test_validate_project_path_traversal_attack() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let malicious_path = project_root.join("../../../etc/passwd");
-
-        let result = validate_project_path(&malicious_path, &project_root);
-
-        // Should fail due to path traversal
-        assert!(result.is_err());
-        let error = result.unwrap_err();
-        assert!(
-            error.contains("File outside project directory") || error.contains("Invalid file path")
-        );
-    }
-
-    #[test]
-    fn test_validate_project_path_nonexistent_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let nonexistent_file = project_root.join("nonexistent.md");
-
-        let result = validate_project_path(&nonexistent_file, &project_root);
-
-        // Should succeed now that we allow non-existent files
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
+    fn string(path: &Path) -> String {
+        path.to_string_lossy().to_string()
     }
 
     #[tokio::test]
-    async fn test_read_file_success() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let test_file = project_root.join("test_read.md");
-        let test_content = "# Test Content\n\nThis is a test file.";
+    async fn read_file_refuses_a_file_outside_the_project() {
+        let (_dir, project, _) = project_beside_a_file();
 
-        // Create test file
-        fs::create_dir_all(&project_root).unwrap();
-        fs::write(&test_file, test_content).unwrap();
+        let result = read_file(string(&project.join("../outside.md")), string(&project)).await;
 
-        let result = read_file(
-            test_file.to_string_lossy().to_string(),
-            project_root.to_string_lossy().to_string(),
-        )
-        .await;
-
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-        assert_eq!(result.unwrap(), test_content);
-    }
-
-    #[tokio::test]
-    async fn test_read_file_path_traversal() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let malicious_file = project_root.join("../../../etc/passwd");
-
-        let result = read_file(
-            malicious_file.to_string_lossy().to_string(),
-            project_root.to_string_lossy().to_string(),
-        )
-        .await;
-
-        assert!(result.is_err());
-        let error = result.unwrap_err();
-        assert!(
-            error.contains("File outside project directory") || error.contains("Invalid file path")
-        );
-    }
-
-    #[tokio::test]
-    async fn test_create_file_success() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let content_dir = project_root.join("content");
-        let test_content = "# New File\n\nThis is a newly created file.";
-
-        // Create project structure - ensure project_root exists first
-        fs::create_dir_all(&project_root).unwrap();
-        fs::create_dir_all(&content_dir).unwrap();
-
-        let result = create_file(
-            content_dir.to_string_lossy().to_string(),
-            "test_create.md".to_string(),
-            test_content.to_string(),
-            None,
-            FrontmatterSchema::default(),
-            project_root.to_string_lossy().to_string(),
-        )
-        .await;
-
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-
-        let created_path = result.unwrap();
-        assert!(Path::new(&created_path).exists());
-
-        // Verify content
-        let written_content = fs::read_to_string(&created_path).unwrap();
-        assert_eq!(written_content, test_content);
+        assert_eq!(result, Err("File outside project directory".to_string()));
     }
 
     #[tokio::test]
@@ -853,7 +763,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_file_with_frontmatter() {
+    async fn creates_a_file_with_its_frontmatter_in_schema_order() {
         let dir = tempfile::tempdir().unwrap();
         let project_root = dir.path().to_string_lossy().to_string();
         // Keys arrive sorted, as they do over IPC, with the order alongside
@@ -878,7 +788,7 @@ mod tests {
             String::new(),
             Some(frontmatter.clone()),
             schema,
-            project_root,
+            project_root.clone(),
         )
         .await
         .unwrap();
@@ -894,11 +804,27 @@ mod tests {
         assert_eq!(parsed.content, "");
         let expected = dunce::canonicalize(dir.path()).unwrap().join("new.md");
         assert_eq!(path, normalize_path_for_serialization(&expected));
+
+        // Without frontmatter, the content is written as given
+        let path = create_file(
+            project_root.clone(),
+            "plain.md".to_string(),
+            "# New File\n\nThis is a newly created file.".to_string(),
+            None,
+            FrontmatterSchema::default(),
+            project_root,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "# New File\n\nThis is a newly created file."
+        );
     }
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn test_create_file_folder_per_entry_and_symlinks() {
+    async fn creates_an_entrys_folder_but_never_through_a_symlink_out_of_the_project() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let project_root = root.join("project");
@@ -919,140 +845,132 @@ mod tests {
             )
         };
 
-        // A new folder for the entry is created
-        assert!(create("post/index.md").await.is_ok());
-        assert!(content_dir.join("post/index.md").exists());
+        let created = create("post/index.md").await.unwrap();
+        let real_content_dir = dunce::canonicalize(&content_dir).unwrap();
+        assert_eq!(
+            created,
+            normalize_path_for_serialization(&real_content_dir.join("post/index.md"))
+        );
 
-        // No folder is created through a symlink to outside the project
         let result = create("linked/post/index.md").await;
-        assert!(result.is_err());
+        assert_eq!(result, Err("File outside project directory".to_string()));
         assert!(!outside.join("post").exists());
     }
 
     #[tokio::test]
-    async fn test_create_file_path_traversal() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let malicious_dir = project_root.join("../../../tmp");
+    async fn create_file_refuses_a_folder_outside_the_project() {
+        let (dir, project, _) = project_beside_a_file();
 
         let result = create_file(
-            malicious_dir.to_string_lossy().to_string(),
-            "malicious.md".to_string(),
-            "malicious content".to_string(),
+            string(&project.join("..")),
+            "new.md".to_string(),
+            "Written outside".to_string(),
             None,
             FrontmatterSchema::default(),
-            project_root.to_string_lossy().to_string(),
+            string(&project),
         )
         .await;
 
-        assert!(result.is_err());
-        let error = result.unwrap_err();
-        assert!(
-            error.contains("File outside project directory") || error.contains("Invalid file path")
-        );
+        assert_eq!(result, Err("File outside project directory".to_string()));
+        assert!(!dir.path().join("new.md").exists());
     }
 
     #[tokio::test]
-    async fn test_delete_file_success() {
+    async fn deletes_a_file_permanently_when_asked() {
         let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let test_file = project_root.join("test_delete.md");
+        let file = dir.path().join("entry.md");
+        fs::write(&file, "content to delete").unwrap();
 
-        // Create file to delete
-        fs::create_dir_all(&project_root).unwrap();
-        fs::write(&test_file, "content to delete").unwrap();
-        assert!(test_file.exists());
+        delete_file(string(&file), string(dir.path()), true)
+            .await
+            .unwrap();
 
+        assert!(!file.exists());
+    }
+
+    #[tokio::test]
+    async fn delete_file_refuses_a_file_outside_the_project() {
+        let (_dir, project, outside) = project_beside_a_file();
+
+        // Permanently, so a broken guard can't touch the real Trash
         let result = delete_file(
-            test_file.to_string_lossy().to_string(),
-            project_root.to_string_lossy().to_string(),
+            string(&project.join("../outside.md")),
+            string(&project),
             true,
         )
         .await;
 
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-        assert!(!test_file.exists());
+        assert_eq!(result, Err("File outside project directory".to_string()));
+        assert!(outside.exists());
     }
 
     #[tokio::test]
-    async fn test_delete_file_path_traversal() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let malicious_file = project_root.join("../../../tmp/should_not_delete.txt");
+    async fn saves_a_file_from_its_parts_and_returns_the_block_written() {
+        // (file, as read, as saved, block returned), after the frontmatter
+        // is edited to `title: Updated Title` and `draft: true`
+        let cases = [
+            (
+                "post.md",
+                "# Test Article\n\nThis is the article content.",
+                "---\ntitle: Updated Title\ndraft: true\n---\n\n# Test Article\n\nThis is the article content.",
+                "---\ntitle: Updated Title\ndraft: true\n---",
+            ),
+            (
+                "post.mdx",
+                "---\ntitle: Original Title\ndraft: false\n---\n\nimport { Component } from './Component'\nimport { AnotherComponent } from './AnotherComponent'\n\n# Content\n\nThis is the main content.",
+                "---\ntitle: Updated Title\ndraft: true\n---\n\nimport { Component } from './Component'\nimport { AnotherComponent } from './AnotherComponent'\n\n# Content\n\nThis is the main content.",
+                "---\ntitle: Updated Title\ndraft: true\n---",
+            ),
+        ];
+        let frontmatter: IndexMap<String, Value> = serde_json::from_value(serde_json::json!({
+            "title": "Updated Title",
+            "draft": true,
+        }))
+        .unwrap();
+        for (name, original, saved, block) in cases {
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join(name);
+            fs::write(&file, original).unwrap();
 
-        let result = delete_file(
-            malicious_file.to_string_lossy().to_string(),
-            project_root.to_string_lossy().to_string(),
-            false,
-        )
-        .await;
+            // As the editor saves after a frontmatter edit: the imports and
+            // body come separately, from the parsed file
+            let parsed = parse_frontmatter(original, is_mdx(&file));
+            let written = save_markdown_content(
+                string(&file),
+                Some(frontmatter.clone()),
+                parsed.raw_frontmatter,
+                parsed.content,
+                parsed.imports,
+                FrontmatterSchema::default(),
+                false,
+                string(dir.path()),
+            )
+            .await
+            .unwrap();
 
-        assert!(result.is_err());
-        let error = result.unwrap_err();
-        assert!(
-            error.contains("File outside project directory") || error.contains("Invalid file path")
-        );
-    }
-
-    #[tokio::test]
-    async fn test_save_markdown_content() {
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let test_file = project_root.join("test_save_markdown.md");
-
-        // Create project structure
-        fs::create_dir_all(&project_root).unwrap();
-        fs::write(&test_file, "initial").unwrap(); // Create file first
-
-        let mut frontmatter = IndexMap::new();
-        frontmatter.insert(
-            "title".to_string(),
-            Value::String("Test Article".to_string()),
-        );
-        frontmatter.insert("draft".to_string(), Value::Bool(false));
-
-        let content = "# Test Article\n\nThis is the article content.";
-
-        let result = save_markdown_content(
-            test_file.to_string_lossy().to_string(),
-            Some(frontmatter), // Frontmatter was edited
-            String::new(),     // The file had no frontmatter
-            content.to_string(),
-            String::new(), // No imports for this test
-            FrontmatterSchema::default(),
-            false,
-            project_root.to_string_lossy().to_string(),
-        )
-        .await;
-
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-
-        // Verify the saved file
-        let saved_content = fs::read_to_string(&test_file).unwrap();
-        assert!(saved_content.starts_with("---\n"));
-        // Simple strings are written unquoted
-        assert!(saved_content.contains("title: Test Article"));
-        assert!(saved_content.contains("draft: false"));
-        assert!(saved_content.contains("# Test Article"));
-        assert!(saved_content.contains("This is the article content."));
+            assert_eq!(fs::read_to_string(&file).unwrap(), saved, "{name}");
+            assert_eq!(written, block, "{name}");
+        }
     }
 
     #[test]
-    fn test_to_kebab_case() {
-        assert_eq!(to_kebab_case("My Image"), "my-image");
-        assert_eq!(to_kebab_case("some_file_name"), "some-file-name");
-        assert_eq!(to_kebab_case("UPPERCASE"), "uppercase");
-        assert_eq!(to_kebab_case("already-kebab-case"), "already-kebab-case");
-        assert_eq!(to_kebab_case("file with   spaces"), "file-with-spaces");
-        assert_eq!(
-            to_kebab_case("file___with___underscores"),
-            "file-with-underscores"
-        );
-        // Dots in the name aren't an extension: it's already been removed
-        assert_eq!(
-            to_kebab_case("mdx-builder-imports.C8C_tUAK_gNwzF copy"),
-            "mdx-builder-imports-c8c-tuak-gnwzf-copy"
-        );
+    fn kebab_cases_file_names() {
+        let cases = [
+            ("My Image", "my-image"),
+            ("some_file_name", "some-file-name"),
+            ("UPPERCASE", "uppercase"),
+            ("already-kebab-case", "already-kebab-case"),
+            ("file with   spaces", "file-with-spaces"),
+            ("file___with___underscores", "file-with-underscores"),
+            // Dots in the name aren't an extension: it's already been removed
+            (
+                "mdx-builder-imports.C8C_tUAK_gNwzF copy",
+                "mdx-builder-imports-c8c-tuak-gnwzf-copy",
+            ),
+        ];
+        for (name, expected) in cases {
+            assert_eq!(to_kebab_case(name), expected, "{name:?}");
+        }
     }
 
     #[tokio::test]
@@ -1079,146 +997,62 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_copy_file_to_assets_kebab_cases_dotted_names() {
-        use std::fs;
-        use tempfile::TempDir;
-
-        let source_dir = TempDir::new().unwrap();
-        let project_dir = TempDir::new().unwrap();
-        let test_file_path = source_dir.path().join("Screen.Shot_2 copy.PNG");
-        fs::write(&test_file_path, b"fake image data").unwrap();
-
-        let relative_path = copy_file_to_assets(
-            test_file_path.to_str().unwrap().to_string(),
-            project_dir.path().to_str().unwrap().to_string(),
-            "blog".to_string(),
-            "src/assets".to_string(),
-            project_dir
-                .path()
-                .join("src/content/blog/post.md")
-                .to_str()
-                .unwrap()
-                .to_string(),
-            false,
-        )
-        .await
-        .unwrap()
-        .reference;
-
+    async fn copies_a_file_into_the_collections_assets_named_after_the_date_and_file() {
         // Every dot, space and underscore before the extension becomes a hyphen
-        assert!(
-            relative_path.ends_with("-screen-shot-2-copy.png"),
-            "Unexpected name: {relative_path}"
-        );
-    }
+        let cases = [
+            ("Test Image.png", "test-image.png"),
+            ("Screen.Shot_2 copy.PNG", "screen-shot-2-copy.png"),
+        ];
+        for (name, copied_name) in cases {
+            let source_dir = tempfile::TempDir::new().unwrap();
+            let project_dir = tempfile::TempDir::new().unwrap();
+            let source = source_dir.path().join(name);
+            fs::write(&source, b"fake image data").unwrap();
 
-    #[tokio::test]
-    async fn test_copy_file_to_assets() {
-        use std::fs;
-        use tempfile::TempDir;
+            let copied = copy_to_new_project(&source, project_dir.path())
+                .await
+                .unwrap();
 
-        // Create temporary directories
-        let source_dir = TempDir::new().unwrap();
-        let project_dir = TempDir::new().unwrap();
-
-        // Create a test file
-        let test_file_path = source_dir.path().join("Test Image.png");
-        fs::write(&test_file_path, b"fake image data").unwrap();
-
-        // Copy file to assets
-        let result = copy_file_to_assets(
-            test_file_path.to_str().unwrap().to_string(),
-            project_dir.path().to_str().unwrap().to_string(),
-            "blog".to_string(),
-            "src/assets".to_string(),
-            project_dir
-                .path()
-                .join("src/content/blog/post.md")
-                .to_str()
+            let date = Local::now().format("%Y-%m-%d");
+            let reference = format!("/src/assets/blog/{date}-{copied_name}");
+            // Its real path: macOS's temp folder is behind a symlink
+            let path = dunce::canonicalize(project_dir.path())
                 .unwrap()
-                .to_string(),
-            false, // Use absolute paths for test assertions
-        )
-        .await;
-
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-        let copied = result.unwrap();
-        let relative_path = copied.reference;
-
-        // Check the returned path format (absolute from project root with leading /)
-        assert!(relative_path.starts_with("/src/assets/blog/"));
-        assert!(relative_path.contains("-test-image.png"));
-
-        // Its real path: macOS's temp folder is behind a symlink
-        let real_project = dunce::canonicalize(project_dir.path()).unwrap();
-        assert_eq!(
-            copied.path,
-            normalize_path_for_serialization(
-                &real_project.join(relative_path.trim_start_matches('/'))
-            )
-        );
-
-        // Check file was actually copied (strip leading / for path construction)
-        let dest_path = project_dir
-            .path()
-            .join(relative_path.trim_start_matches('/'));
-        assert!(dest_path.exists());
-
-        let content = fs::read(&dest_path).unwrap();
-        assert_eq!(content, b"fake image data");
+                .join(reference.trim_start_matches('/'));
+            assert_eq!(
+                copied,
+                CopiedAsset {
+                    reference,
+                    path: normalize_path_for_serialization(&path),
+                },
+                "{name}"
+            );
+            assert_eq!(fs::read(&path).unwrap(), b"fake image data", "{name}");
+        }
     }
 
     #[tokio::test]
-    async fn test_copy_file_to_assets_with_conflict() {
-        use chrono::Local;
-        use std::fs;
-        use tempfile::TempDir;
-
-        // Create temporary directories
-        let source_dir = TempDir::new().unwrap();
-        let project_dir = TempDir::new().unwrap();
-
-        // Create assets directory
-        let assets_dir = project_dir.path().join("src/assets/posts");
+    async fn never_replaces_an_asset_and_numbers_the_new_one() {
+        let source_dir = tempfile::TempDir::new().unwrap();
+        let project_dir = tempfile::TempDir::new().unwrap();
+        let date = Local::now().format("%Y-%m-%d");
+        let assets_dir = project_dir.path().join("src/assets/blog");
         fs::create_dir_all(&assets_dir).unwrap();
+        let existing = assets_dir.join(format!("{date}-test-file.md"));
+        fs::write(&existing, b"existing").unwrap();
+        let source = source_dir.path().join("Test File.md");
+        fs::write(&source, b"new content").unwrap();
 
-        // Create an existing file with today's date
-        let date_prefix = Local::now().format("%Y-%m-%d").to_string();
-        let existing_file = assets_dir.join(format!("{date_prefix}-test-file.md"));
-        fs::write(&existing_file, b"existing").unwrap();
+        let copied = copy_to_new_project(&source, project_dir.path())
+            .await
+            .unwrap();
 
-        // Create source file
-        let test_file_path = source_dir.path().join("Test File.md");
-        fs::write(&test_file_path, b"new content").unwrap();
-
-        // Copy file - should add -1 suffix
-        let result = copy_file_to_assets(
-            test_file_path.to_str().unwrap().to_string(),
-            project_dir.path().to_str().unwrap().to_string(),
-            "posts".to_string(),
-            "src/assets".to_string(),
-            project_dir
-                .path()
-                .join("src/content/posts/post.md")
-                .to_str()
-                .unwrap()
-                .to_string(),
-            false, // Use absolute paths for test assertions
-        )
-        .await;
-
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-        let relative_path = result.unwrap().reference;
-
-        // Should have -1 suffix
-        assert!(relative_path.contains(&format!("{date_prefix}-test-file-1.md")));
-
-        // Both files should exist
-        assert!(existing_file.exists());
-        let new_file = project_dir
-            .path()
-            .join(relative_path.trim_start_matches('/'));
-        assert!(new_file.exists());
+        assert_eq!(
+            copied.reference,
+            format!("/src/assets/blog/{date}-test-file-1.md")
+        );
+        assert_eq!(fs::read(&existing).unwrap(), b"existing");
+        assert_eq!(fs::read(&copied.path).unwrap(), b"new content");
     }
 
     #[tokio::test]
@@ -1356,133 +1190,5 @@ mod tests {
             saved.reference
         );
         assert_eq!(fs::read(&saved.path).unwrap()[..3], [0xFF, 0xD8, 0xFF]);
-    }
-
-    #[tokio::test]
-    async fn test_copy_file_to_assets_creates_directory() {
-        use std::fs;
-        use tempfile::TempDir;
-
-        // Create temporary directories
-        let source_dir = TempDir::new().unwrap();
-        let project_dir = TempDir::new().unwrap();
-
-        // Create a test file
-        let test_file_path = source_dir.path().join("document.pdf");
-        fs::write(&test_file_path, b"pdf content").unwrap();
-
-        // Assets directory doesn't exist yet
-        let assets_dir = project_dir.path().join("src/assets/newsletters");
-        assert!(!assets_dir.exists());
-
-        // Copy file - should create directory
-        let result = copy_file_to_assets(
-            test_file_path.to_str().unwrap().to_string(),
-            project_dir.path().to_str().unwrap().to_string(),
-            "newsletters".to_string(),
-            "src/assets".to_string(),
-            project_dir
-                .path()
-                .join("src/content/newsletters/post.md")
-                .to_str()
-                .unwrap()
-                .to_string(),
-            false, // Use absolute paths for test assertions
-        )
-        .await;
-
-        assert!(result.is_ok(), "Failed with error: {:?}", result.err());
-
-        // Directory should now exist
-        assert!(assets_dir.exists());
-
-        // File should be copied (strip leading / for path construction)
-        let relative_path = result.unwrap().reference;
-        let dest_path = project_dir
-            .path()
-            .join(relative_path.trim_start_matches('/'));
-        assert!(dest_path.exists());
-    }
-
-    #[tokio::test]
-    async fn test_frontmatter_edit_preserves_mdx_imports() {
-        // Regression test: editing frontmatter must not delete MDX imports
-        let dir = tempfile::tempdir().unwrap();
-        let project_root = dir.path().to_path_buf();
-        let test_file = project_root.join("test.mdx");
-
-        // Create test file with MDX imports and frontmatter
-        let original_content = r#"---
-title: Original Title
-draft: false
----
-
-import { Component } from './Component'
-import { AnotherComponent } from './AnotherComponent'
-
-# Content
-
-This is the main content."#;
-
-        fs::create_dir_all(&project_root).unwrap();
-        fs::write(&test_file, original_content).unwrap();
-
-        // Update frontmatter
-        let mut new_frontmatter = IndexMap::new();
-        new_frontmatter.insert(
-            "title".to_string(),
-            Value::String("Updated Title".to_string()),
-        );
-        new_frontmatter.insert("draft".to_string(), Value::Bool(true));
-
-        // Save as the editor does after a frontmatter edit: the imports and body
-        // come separately from the parsed file
-        let parsed = parse_frontmatter(original_content, true);
-        let result = save_markdown_content(
-            test_file.to_string_lossy().to_string(),
-            Some(new_frontmatter),
-            parsed.raw_frontmatter,
-            parsed.content,
-            parsed.imports,
-            FrontmatterSchema::default(),
-            false,
-            project_root.to_string_lossy().to_string(),
-        )
-        .await;
-
-        assert!(
-            result.is_ok(),
-            "Failed to update frontmatter: {:?}",
-            result.err()
-        );
-
-        // Read the file back and verify imports are preserved
-        let updated_content = fs::read_to_string(&test_file).unwrap();
-
-        // Check that imports are still present
-        assert!(
-            updated_content.contains("import { Component } from './Component'"),
-            "First import was lost! Content:\n{updated_content}"
-        );
-        assert!(
-            updated_content.contains("import { AnotherComponent } from './AnotherComponent'"),
-            "Second import was lost! Content:\n{updated_content}"
-        );
-
-        // Check that frontmatter was updated
-        assert!(
-            updated_content.contains("title: Updated Title"),
-            "Frontmatter title was not updated! Content:\n{updated_content}"
-        );
-        assert!(
-            updated_content.contains("draft: true"),
-            "Frontmatter draft was not updated! Content:\n{updated_content}"
-        );
-
-        // Check that content is still present
-        assert!(
-            updated_content.contains("# Content"),
-            "Main content was lost! Content:\n{updated_content}"
-        );
     }
 }

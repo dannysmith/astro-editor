@@ -3,121 +3,20 @@
 use super::*;
 
 #[test]
-fn test_parse_frontmatter_with_yaml() {
-    let content = r#"---
-title: Test Post
-description: A test post for parsing
-draft: false
-date: 2023-12-01
----
+fn reads_an_mdx_file_s_frontmatter_imports_and_body() {
+    let content = "---\ntitle: Test Post\n---\n\nimport React from 'react';\nimport { Callout } from '../components/Callout';\n\n# Test Post\n\n<Callout type=\"info\">\nA callout.\n</Callout>\n";
 
-# Content
-
-This is the main content of the post."#;
-
-    let result = parse_frontmatter(content, true);
-
-    assert_eq!(result.frontmatter.len(), 4);
-    assert_eq!(result.frontmatter.get("title").unwrap(), "Test Post");
+    let parsed = parse_frontmatter(content, true);
+    assert_eq!(parsed.raw_frontmatter, "---\ntitle: Test Post\n---");
     assert_eq!(
-        result.frontmatter.get("draft").unwrap(),
-        &Value::Bool(false)
+        parsed.imports,
+        "import React from 'react';\nimport { Callout } from '../components/Callout';"
     );
-    assert!(result.content.contains("# Content"));
+    assert_eq!(
+        parsed.content,
+        "# Test Post\n\n<Callout type=\"info\">\nA callout.\n</Callout>\n"
+    );
 }
-
-#[test]
-fn test_parse_frontmatter_no_yaml() {
-    let content = r#"# Regular Markdown
-
-This is just regular markdown content without frontmatter."#;
-
-    let result = parse_frontmatter(content, true);
-
-    assert!(result.frontmatter.is_empty());
-    assert_eq!(result.content, content);
-    assert!(result.raw_frontmatter.is_empty());
-}
-
-#[test]
-fn test_parse_frontmatter_with_arrays() {
-    let content = r#"---
-title: Test Post
-tags:
-  - javascript
-  - typescript
-  - react
-categories: [tech, programming]
----
-
-# Content
-
-This is a test post with arrays."#;
-
-    let result = parse_frontmatter(content, true);
-
-    assert_eq!(result.frontmatter.len(), 3);
-    assert_eq!(result.frontmatter.get("title").unwrap(), "Test Post");
-
-    // Check multi-line array
-    let tags = result.frontmatter.get("tags").unwrap();
-    if let Value::Array(tags_array) = tags {
-        assert_eq!(tags_array.len(), 3);
-        assert_eq!(tags_array[0], Value::String("javascript".to_string()));
-        assert_eq!(tags_array[1], Value::String("typescript".to_string()));
-        assert_eq!(tags_array[2], Value::String("react".to_string()));
-    } else {
-        panic!("Expected tags to be an array");
-    }
-
-    // Check inline array
-    let categories = result.frontmatter.get("categories").unwrap();
-    if let Value::Array(categories_array) = categories {
-        assert_eq!(categories_array.len(), 2);
-        assert_eq!(categories_array[0], Value::String("tech".to_string()));
-        assert_eq!(
-            categories_array[1],
-            Value::String("programming".to_string())
-        );
-    } else {
-        panic!("Expected categories to be an array");
-    }
-}
-
-#[test]
-fn test_parse_mdx_with_imports() {
-    let content = r#"---
-title: Test Post
-draft: false
----
-
-import React from 'react';
-import { Callout } from '../components/Callout';
-
-# Test Post
-
-<Callout type="info">
-This is a callout component.
-</Callout>
-
-Regular markdown content here."#;
-
-    let result = parse_frontmatter(content, true);
-
-    assert_eq!(result.frontmatter.len(), 2);
-    assert_eq!(result.frontmatter.get("title").unwrap(), "Test Post");
-    assert!(result.imports.contains("import React from 'react';"));
-    assert!(result
-        .imports
-        .contains("import { Callout } from '../components/Callout';"));
-    assert!(result.content.contains("# Test Post"));
-    assert!(result.content.contains("<Callout"));
-    assert!(!result.content.contains("import React"));
-}
-
-// ============================================================================
-// Malformed YAML Tests
-// ============================================================================
 
 #[test]
 fn unreadable_frontmatter_keeps_its_text_and_the_body() {
@@ -131,7 +30,7 @@ fn unreadable_frontmatter_keeps_its_text_and_the_body() {
         parsed.raw_frontmatter,
         "---\ntitle: \"Unclosed quote\ndescription: \"Valid\"\n---"
     );
-    assert_eq!(parsed.content.trim(), "The body.");
+    assert_eq!(parsed.content, "The body.\n");
 }
 
 #[test]
@@ -208,42 +107,31 @@ fn reads_a_last_block_scalar_with_its_newline() {
     );
 }
 
+/// Files are read with LF line endings, so a file with CRLFs, or a saved body
+/// with them, is written back with LFs
 #[test]
-fn test_frontmatter_with_only_comments() {
-    // Edge case: frontmatter block with only comments
-    let content = r#"---
-# This is just a comment
-# Another comment
----
-
-Content"#;
-
-    let result = parse_frontmatter(content, true);
-    assert!(result.frontmatter.is_empty());
-}
-
-// ============================================================================
-// Line Ending Edge Case Tests
-// ============================================================================
-
-#[test]
-fn test_frontmatter_with_crlf_line_endings() {
-    // Windows line endings
-    let content = "---\r\ntitle: Test\r\ndescription: Windows\r\n---\r\n\r\nContent";
-
-    let parsed = parse_frontmatter(content, true);
-    assert_eq!(parsed.frontmatter.get("title").unwrap(), "Test");
-    assert_eq!(parsed.frontmatter.get("description").unwrap(), "Windows");
-}
-
-#[test]
-fn test_frontmatter_with_mixed_line_endings() {
-    // Mixed CRLF and LF (can happen with git autocrlf)
-    let content = "---\r\ntitle: Test\ndescription: Mixed\r\n---\n\nContent";
-
-    let parsed = parse_frontmatter(content, true);
-    assert_eq!(parsed.frontmatter.get("title").unwrap(), "Test");
-    assert_eq!(parsed.frontmatter.get("description").unwrap(), "Mixed");
+fn crlf_line_endings_read_and_save_as_lf() {
+    for (file, body) in [
+        (
+            "---\r\ntitle: Test\r\ndescription: Windows\r\n---\r\n\r\nContent",
+            "Content",
+        ),
+        // Mixed, as git's autocrlf can leave a file
+        (
+            "---\r\ntitle: Test\ndescription: Mixed\r\n---\n\nContent",
+            "Content",
+        ),
+        (
+            &assemble("---\ntitle: Test\n---", "", "\r\nOne\r\n\r\nTwo\r\n"),
+            "\nOne\n\nTwo\n",
+        ),
+    ] {
+        let parsed = parse_frontmatter(file, true);
+        assert_eq!(parsed.frontmatter["title"], "Test", "{file:?}");
+        assert_eq!(parsed.content, body, "{file:?}");
+        let saved = assemble(&parsed.raw_frontmatter, &parsed.imports, &parsed.content);
+        assert_eq!(saved, file.replace("\r\n", "\n"), "{file:?}");
+    }
 }
 
 #[test]
@@ -273,43 +161,8 @@ fn listings_read_the_frontmatter_as_opening_the_file_does() {
     assert!(frontmatter_values(invalid).is_err());
 }
 
-// ============================================================================
-// Empty/Minimal Input Tests
-// ============================================================================
-
 #[test]
-fn test_frontmatter_with_empty_string_values() {
-    // Empty strings should be preserved, not treated as null
-    let content = r#"---
-title: ""
-description: ""
-author: "Actual Value"
----
-
-Content"#;
-
-    let parsed = parse_frontmatter(content, true);
-    assert_eq!(parsed.frontmatter.get("title").unwrap(), "");
-    assert_eq!(parsed.frontmatter.get("description").unwrap(), "");
-    assert_eq!(parsed.frontmatter.get("author").unwrap(), "Actual Value");
-}
-
-#[test]
-fn test_single_character_content_after_frontmatter() {
-    // Edge case: minimal content
-    let content = r#"---
-title: Test
----
-
-X"#;
-
-    let parsed = parse_frontmatter(content, true);
-    assert_eq!(parsed.content, "X");
-    assert_eq!(parsed.frontmatter.get("title").unwrap(), "Test");
-}
-
-#[test]
-fn test_roundtrip_keeps_a_blank_line_before_the_closing_marker() {
+fn keeps_a_blank_line_before_the_closing_fence() {
     let file = "---\ntitle: Test\n\n---\n\nHello world.\n";
     let parsed = parse_frontmatter(file, true);
     let saved = assemble(&parsed.raw_frontmatter, "", &parsed.content);
@@ -375,15 +228,4 @@ fn saved_bodies_read_back_exactly() {
         }
     }
     assert!(tried > 5000, "Only {tried} cases");
-}
-
-/// Files are read with LF line endings, so a saved body with CRLFs reads back
-/// with LFs
-#[test]
-fn crlf_in_a_saved_body_reads_back_as_lf() {
-    let parsed = parse_frontmatter(
-        &assemble("---\na: 1\n---", "", "\r\nOne\r\n\r\nTwo\r\n"),
-        true,
-    );
-    assert_eq!(parsed.content, "\nOne\n\nTwo\n");
 }

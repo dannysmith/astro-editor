@@ -117,22 +117,40 @@ Done by four agents working in parallel on separate files, then reviewed. Their 
   - `useCollectionEntriesQuery` calls `load_file_based_collection` for every collection, glob ones included, until the scan answers (wasted calls).
   - A settings change waits about 7s before restarting the watcher when a shown listing is failing.
   - A URL pasted over a selection keeps a trailing space inside the link text (`[this awesome ](url)`).
-  - Also see the two bugs under phase 6.
+  - These and the two bugs above are under "App changes" in phase 6.
 
 ### Phase 5: Rust sweep
 
-- [ ] **Turn the older modules into tables tested through each module's public function**, with descriptive names instead of `test_`: `commands/updater.rs` (25 → ~4), `parser.rs` (30 → ~4: each scenario is tested at three levels), `schema_merger.rs` (~22 one-field tests into two fixtures, one per schema dialect), `utils/path.rs` (14 → 2), `mdx_components/mod.rs` (per-framework tables), `commands/ide.rs`, `models/*`, and the `test_` halves of `commands/files.rs`, `commands/project.rs` and `frontmatter/tests.rs`. About 40 cases go; the rest are merges.
-- [ ] **Make the traversal tests reach the check:** assert the specific error, against a file that exists outside the project.
-- [ ] **Windows-only tests:** where the logic is plain string matching, make the tests run on every platform; otherwise delete them (Windows isn't officially supported and nothing runs them).
-- [ ] Leave the `git/*`, `preferences`, `collections`, `frontmatter/write`, `mdx_esm`, `content_config`, `yaml`, `process` and `shell_env` tests alone.
+Done by three agents in parallel, each owning its files; their per-module reports are in `docs/tasks-todo/temporary/phase-5-{schema,components,commands}.md`. `cargo test` went from 473 tests (4 ignored) to 333 (4 ignored), and no test name starts with `test_`. Each agent broke the rules its tests guard in the source, one at a time, and the right tests failed (about 30 mutations).
+
+- [x] **The older modules are tables tested through each module's public function**, with behaviour names:
+  - `parser.rs` 30 → 4: one table through `extract_helpers` (top-level, nested, deep, Prettier-broken chains, arrays of images and references, comments), the JSON `schema_merger` reads, non-ASCII text, and comment stripping. The tests of private helpers went.
+  - `schema_merger.rs` 35 → 9: one hand-written fixture per dialect (Astro 5's draft-07, Astro 6+'s flat 2020-12) holding every shape the 22 one-field tests had, each asserted as one exact list of fields, one line per field. Both also merge in the parser's real output.
+  - `mdx_components/mod.rs` 32 → 12 unit tests: one table per framework (source → exact props and slot), one error table, and an exact all-frameworks scan. The handwritten corpus holds the patterns it already had; the tables hold the rest. `prop_types.rs`'s two tests that built SWC AST nodes by hand now go through `parse_astro_props`.
+  - `frontmatter/tests.rs` 19 → 11 (the YAML-value tests went; the CRLF tests are one table that checks the save too); `frontmatter/write.rs` 33 → 32 (renames, one exact assertion).
+  - `commands/updater.rs` 25 → 4, `utils/path.rs` 14 → 3 plus the `validate_project_path` table moved in from `files.rs` (with a symlink pointing out of the project), `commands/ide.rs` 8 → 3, `models/*` 8 → 1, `commands/files.rs` 26 → 18, `commands/project.rs` 37 → 23.
+- [x] **The traversal tests reach the check:** read, create and delete each point at a file that exists beside the project and assert `"File outside project directory"`. The component scan's test now scans a sibling folder and a symlink out of the project; the old one scanned a folder that didn't exist, so it passed with both bounds checks removed.
+- [x] **Windows-only tests run everywhere:** `is_blocked_directory`'s pattern lists are two consts (`UNIX_BLOCKED`, `WINDOWS_BLOCKED`) and the matching is a plain `is_blocked(path, home, blocked)`, so both tables run on every platform with a fixed home folder. `fonts.rs`'s Linux parsers compile under `test` too, so their tests run on macOS. `ide.rs`'s Windows test is a case in a table that runs everywhere.
+- [x] Left the `git/*`, `preferences`, `collections`, `mdx_esm`, `content_config`, `yaml`, `process` and `shell_env` tests alone.
+- Found along the way: see "App changes" under phase 6.
 
 ### Phase 6: Fill the gaps that matter
 
 - [ ] **Unsaved edits win over disk:** a test in `useEditorFileContent.test.ts` with a dirty store and newer query data, asserting the store is unchanged.
 - [ ] **Git tab order:** tests for `pullBranch` and `commitFiles` in `lib/git/actions.ts` with faked IPC and the real editor store: fetch, pause editing, save, pull, reload, unpause (also on failure), and no commit or pull if the save failed.
 - [ ] **Recovery files:** split `save_recovery_data`'s logic from its `AppHandle` (as `preferences.rs` does) and test that the recovery file holds the content.
+
+**App changes (Danny to decide).** Bugs and oddities in the app that the sweeps found. Each fix comes with a test.
+
 - [ ] **Copyedit highlights ignore the part of speech (Danny to decide).** Found in phase 4 and checked: `getMatchRanges` (`copyedit-mode/pos-matching.ts`) reads `match.offset`, which Compromise 14 never sets (offsets only come from `.json({ offset: true })`). So it always falls back to a regex and highlights every occurrence of a matched word. In "I run every day. The run was long.", both "run"s show as nouns. Fix with the offsets from `json({ offset: true })`, and test it on real `nlp()`.
 - [ ] **A list field drops values that don't fit its schema (Danny to decide).** Found in phase 4 and checked in the code: `fieldControl` gives every typed array of strings or numbers the tag input. `ArrayField` shows no tags when the file's list doesn't fit (`['react', 123]` for strings), and for a number list it shows only the numbers (`[1, 'x', 2]`). The first edit then writes only what it showed, dropping the rest. Astro's build would reject such a file anyway, so it's rare. A fix could send a list that doesn't fit its schema to the JSON control, as untyped values already are.
+- [ ] **The schema parser loses image and reference fields (Danny to decide).** Found in phase 5 (repros in `phase-5-schema.md`). `parser.rs` finds `image()` and `reference()` by regex over the schema source, and misses them in three cases: a chained schema, which Prettier formats as `z` then `.object({` on the next line (`z.object({…}).strict()`), since `z\.object\s*\(` doesn't match across the break; a regex or template literal holding `/*` or `//`, which the comment stripper takes as a comment; and an unbalanced brace in a string. Images then show as text fields and references lose their collection. The first is common and a one-line regex fix; all three would go if the parser used the oxc parse `content_config` already does.
+- [ ] **`ide.rs` won't open paths with `;`, `|`, `&&`, backticks or `$(` (Danny to decide).** `validate_file_path` rejects them as shell injection, but the path is passed to the IDE as one argument with no shell (and Rust escapes arguments to `.cmd` programs on Windows), so it protects nothing and a writer's `Notes; draft.md` can't be opened. Proposed: drop those checks, keep the absolute-path and network-path ones. Unverified, related: on Windows `Command::new("code")` may not find VS Code's `code.cmd`.
+- [ ] **A required field inside an optional object shows as missing (Danny to decide).** `schema_merger` marks `meta.author.name` required when `name` is required but `meta` is optional, so `FieldWrapper` flags it as missing when it's empty, though a writer can leave out the whole object. Found in phase 5; the Astro 5 fixture pins today's behaviour. A fix: a nested field is required only when every object above it is.
+- [ ] **A URL pasted over a selection keeps trailing spaces in the link text (Danny to decide).** Select "this awesome " (with the space) and paste a URL: `[this awesome ](https://…)`. Found in phase 4, not tested either way now.
+- [ ] **A settings change waits about 7s to restart the watcher when a shown listing is failing (Danny to decide).** Found in phase 4, not checked in the app: the change awaits `invalidateQueries`, which waits for the failing refetch's three retries.
+- [ ] **`useCollectionEntriesQuery` loads every collection as a file collection until the scan answers (Danny to decide).** Found in phase 4, not checked in the app: wasted `load_file_based_collection` calls for glob collections.
+- [ ] **`FileEntry::is_markdown` is unused** (`#[allow(dead_code)]`), and its only test went in phase 5. Delete it.
 - [ ] **Typed events:** declare the events with tauri-specta (`collect_events!`), at least `quit-requested` and `file-changed`, so renaming one side is a type error. A code change rather than a test.
 
 ### Phase 7: `test-data/`

@@ -50,22 +50,20 @@ pub(crate) fn send_toast_notification(
     Ok(())
 }
 
-/// Check if a directory path is in the blocked/dangerous list
-fn is_blocked_directory(path: &Path) -> bool {
-    let path_str = path.to_string_lossy();
-    // Normalize path for consistent comparison (handle both / and \ separators)
-    let mut normalized_path = path_str.replace('\\', "/");
-    // Ensure trailing slash for consistent starts_with matching
-    if !normalized_path.ends_with('/') {
-        normalized_path.push('/');
-    }
-    // Lowercase version for case-insensitive Windows path comparison
-    #[allow(unused_variables)]
-    let normalized_lower = normalized_path.to_lowercase();
+/// Folders a project can't be opened in, on one platform: system folders,
+/// and folders that hold credentials. Each ends in `/`, which prevents false
+/// positives like `c:/windowsupdate`
+struct BlockedFolders {
+    /// Blocked wherever a path starts with one
+    paths: &'static [&'static str],
+    /// Blocked under the home folder
+    in_home: &'static [&'static str],
+    /// Compare ignoring case, as Windows paths are (the patterns are lowercase)
+    ignore_case: bool,
+}
 
-    // Unix system folders, and folders that hold credentials
-    #[cfg(not(target_os = "windows"))]
-    let blocked_patterns = [
+const UNIX_BLOCKED: BlockedFolders = BlockedFolders {
+    paths: &[
         "/System/",
         "/usr/",
         "/etc/",
@@ -77,11 +75,13 @@ fn is_blocked_directory(path: &Path) -> bool {
         "/.ssh/",
         "/.aws/",
         "/.docker/",
-    ];
+    ],
+    in_home: &["Library/Keychains/", ".ssh/", ".aws/", ".docker/"],
+    ignore_case: false,
+};
 
-    // Windows blocked directory patterns (trailing slash prevents false positives like "c:/windowsupdate")
-    #[cfg(target_os = "windows")]
-    let blocked_patterns = [
+const WINDOWS_BLOCKED: BlockedFolders = BlockedFolders {
+    paths: &[
         "c:/windows/",
         "c:/program files/",
         "c:/program files (x86)/",
@@ -90,57 +90,55 @@ fn is_blocked_directory(path: &Path) -> bool {
         "c:/users/public/",
         "c:/recovery/",
         "c:/$recycle.bin/",
-    ];
+    ],
+    in_home: &[
+        ".ssh/",
+        ".aws/",
+        ".docker/",
+        "appdata/local/microsoft/",
+        "appdata/roaming/microsoft/",
+    ],
+    ignore_case: true,
+};
 
-    #[cfg(not(target_os = "windows"))]
-    for pattern in &blocked_patterns {
-        if normalized_path.starts_with(pattern) {
-            return true;
+/// Check if a directory path is in the blocked/dangerous list
+fn is_blocked_directory(path: &Path) -> bool {
+    let blocked = if cfg!(target_os = "windows") {
+        &WINDOWS_BLOCKED
+    } else {
+        &UNIX_BLOCKED
+    };
+    let home = std::env::home_dir().map(|home| home.to_string_lossy().to_string());
+    is_blocked(&path.to_string_lossy(), home.as_deref(), blocked)
+}
+
+/// Whether `path` is in or under one of `blocked`'s folders, given the home
+/// folder. Paths may use `/` or `\`
+fn is_blocked(path: &str, home: Option<&str>, blocked: &BlockedFolders) -> bool {
+    let normalize = |path: &str| {
+        let path = path.replace('\\', "/");
+        if blocked.ignore_case {
+            path.to_lowercase()
+        } else {
+            path
         }
+    };
+    // With a trailing slash, so the folder itself matches its pattern
+    let mut path = normalize(path);
+    if !path.ends_with('/') {
+        path.push('/');
     }
 
-    #[cfg(target_os = "windows")]
-    for pattern in &blocked_patterns {
-        if normalized_lower.starts_with(pattern) {
-            return true;
-        }
-    }
-
-    // Also check for home directory patterns
-    if let Some(home) = std::env::home_dir() {
-        let home_str = home.to_string_lossy().replace('\\', "/");
-
-        #[cfg(not(target_os = "windows"))]
-        let blocked_home_patterns = [
-            format!("{home_str}/Library/Keychains/"),
-            format!("{home_str}/.ssh/"),
-            format!("{home_str}/.aws/"),
-            format!("{home_str}/.docker/"),
-        ];
-
-        #[cfg(target_os = "windows")]
-        let blocked_home_patterns = [
-            format!("{}/.ssh/", home_str.to_lowercase()),
-            format!("{}/.aws/", home_str.to_lowercase()),
-            format!("{}/.docker/", home_str.to_lowercase()),
-            format!("{}/appdata/local/microsoft/", home_str.to_lowercase()),
-            format!("{}/appdata/roaming/microsoft/", home_str.to_lowercase()),
-        ];
-
-        for pattern in &blocked_home_patterns {
-            #[cfg(not(target_os = "windows"))]
-            if normalized_path.starts_with(pattern) {
-                return true;
-            }
-
-            #[cfg(target_os = "windows")]
-            if normalized_lower.starts_with(pattern) {
-                return true;
-            }
-        }
-    }
-
-    false
+    blocked
+        .paths
+        .iter()
+        .any(|pattern| path.starts_with(pattern))
+        || home.map(normalize).is_some_and(|home| {
+            blocked
+                .in_home
+                .iter()
+                .any(|pattern| path.starts_with(&format!("{home}/{pattern}")))
+        })
 }
 
 /// The folder picked in the native dialog, with `/` on Windows too, or none if
@@ -853,187 +851,76 @@ mod tests {
     }
 
     #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn test_is_blocked_directory_unix_system_paths() {
-        // System paths should be blocked
-        assert!(is_blocked_directory(&PathBuf::from("/System/Library")));
-        assert!(is_blocked_directory(&PathBuf::from("/usr/bin")));
-        assert!(is_blocked_directory(&PathBuf::from("/etc/passwd")));
-        assert!(is_blocked_directory(&PathBuf::from("/bin/bash")));
-        assert!(is_blocked_directory(&PathBuf::from("/sbin/mount")));
-    }
-
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn test_is_blocked_directory_unix_library_paths() {
-        assert!(is_blocked_directory(&PathBuf::from(
-            "/Library/Frameworks/Python.framework"
-        )));
-        assert!(is_blocked_directory(&PathBuf::from(
-            "/Library/Extensions/SomeKext"
-        )));
-        assert!(is_blocked_directory(&PathBuf::from(
-            "/Library/Keychains/System.keychain"
-        )));
-    }
-
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn test_is_blocked_directory_unix_sensitive_dotfiles() {
-        assert!(is_blocked_directory(&PathBuf::from("/.ssh/id_rsa")));
-        assert!(is_blocked_directory(&PathBuf::from("/.aws/credentials")));
-        assert!(is_blocked_directory(&PathBuf::from("/.docker/config.json")));
-    }
-
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn test_is_blocked_directory_unix_allowed_paths() {
-        // User directories should be allowed
-        assert!(!is_blocked_directory(&PathBuf::from(
-            "/Users/danny/projects"
-        )));
-        assert!(!is_blocked_directory(&PathBuf::from(
-            "/Users/danny/Desktop/myproject"
-        )));
-        assert!(!is_blocked_directory(&PathBuf::from(
-            "/home/user/development"
-        )));
-        assert!(!is_blocked_directory(&PathBuf::from("/tmp/astro-project")));
-    }
-
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn test_is_blocked_directory_normalized_backslashes() {
-        // Paths with backslashes should be normalized and still blocked
-        // This simulates a path that might come from Windows-formatted input
-
-        // The function normalizes backslashes to forward slashes
-        // So /System\Library becomes /System/Library which is blocked
-        let path_with_backslash = PathBuf::from("/System\\Library");
-        assert!(
-            is_blocked_directory(&path_with_backslash),
-            "Normalized path /System/Library should be blocked"
-        );
-
-        // A safe path with backslash should still be safe after normalization
-        let safe_path_with_backslash = PathBuf::from("/Users\\danny\\projects");
-        assert!(
-            !is_blocked_directory(&safe_path_with_backslash),
-            "Normalized user path should not be blocked"
-        );
-    }
-
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn test_validate_project_path_basic_unix() {
-        // Test that basic Unix paths work
-        let path = PathBuf::from("/Users/danny/projects/astro-site");
-        assert!(!is_blocked_directory(&path));
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn test_validate_project_path_basic_windows() {
-        // Test that basic Windows paths work
-        let path = PathBuf::from(r"C:\Users\danny\projects\astro-site");
-        assert!(!is_blocked_directory(&path));
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn test_is_blocked_directory_windows_system_paths() {
-        // System paths should be blocked (case-insensitive)
-        assert!(is_blocked_directory(&PathBuf::from(r"C:\Windows\System32")));
-        assert!(is_blocked_directory(&PathBuf::from("c:/windows/system32")));
-        assert!(is_blocked_directory(&PathBuf::from(
-            r"C:\Program Files\App"
-        )));
-        assert!(is_blocked_directory(&PathBuf::from(
-            r"C:\ProgramData\Config"
-        )));
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn test_is_blocked_directory_windows_case_insensitive() {
-        // Windows paths should be case-insensitive
-        assert!(is_blocked_directory(&PathBuf::from(r"C:\WINDOWS\System32")));
-        assert!(is_blocked_directory(&PathBuf::from(r"c:\windows\system32")));
-        assert!(is_blocked_directory(&PathBuf::from(
-            r"C:\PROGRAM FILES\App"
-        )));
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn test_is_blocked_directory_windows_allowed_paths() {
-        // User project directories should be allowed
-        assert!(!is_blocked_directory(&PathBuf::from(
-            r"C:\Users\danny\projects"
-        )));
-        assert!(!is_blocked_directory(&PathBuf::from(
-            r"D:\Development\astro-site"
-        )));
-        assert!(!is_blocked_directory(&PathBuf::from(
-            r"C:\Users\danny\Documents\Code"
-        )));
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn test_is_blocked_directory_windows_no_false_positives() {
-        // Paths that start similarly to blocked paths but aren't blocked
-        // e.g., "c:/windowsupdate" should NOT match "c:/windows/"
-        assert!(!is_blocked_directory(&PathBuf::from(r"C:\WindowsUpdate")));
-        assert!(!is_blocked_directory(&PathBuf::from(
-            r"C:\Program Files Custom\App"
-        )));
-        // MicrosoftEdge should NOT match "microsoft/" pattern
-        assert!(!is_blocked_directory(&PathBuf::from(
-            r"C:\Users\danny\AppData\Local\MicrosoftEdge"
-        )));
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn test_is_blocked_directory_windows_appdata_microsoft() {
-        // Test home-based AppData/Microsoft blocking rules
-        if let Some(home) = std::env::home_dir() {
-            let home_str = home.to_string_lossy();
-
-            // These paths under AppData/*/Microsoft should be blocked
-            let blocked_local =
-                PathBuf::from(format!(r"{}\AppData\Local\Microsoft\Credentials", home_str));
-            assert!(
-                is_blocked_directory(&blocked_local),
-                "AppData/Local/Microsoft should be blocked"
-            );
-
-            let blocked_roaming =
-                PathBuf::from(format!(r"{}\AppData\Roaming\Microsoft\Windows", home_str));
-            assert!(
-                is_blocked_directory(&blocked_roaming),
-                "AppData/Roaming/Microsoft should be blocked"
-            );
-
-            // But MicrosoftEdge (without trailing slash match) should be allowed
-            let allowed_edge = PathBuf::from(format!(
-                r"{}\AppData\Local\MicrosoftEdge\User Data",
-                home_str
-            ));
-            assert!(
-                !is_blocked_directory(&allowed_edge),
-                "MicrosoftEdge should NOT be blocked (no trailing slash match)"
+    fn blocks_unix_system_and_credential_folders() {
+        let cases = [
+            ("/System/Library", true),
+            ("/usr", true),
+            ("/usr/bin", true),
+            ("/etc/passwd", true),
+            ("/bin/bash", true),
+            ("/sbin/mount", true),
+            ("/Library/Frameworks/Python.framework", true),
+            ("/Library/Extensions/SomeKext", true),
+            ("/Library/Keychains/System.keychain", true),
+            ("/.ssh/id_rsa", true),
+            ("/.aws/credentials", true),
+            ("/.docker/config.json", true),
+            ("/Users/danny/.ssh", true),
+            ("/Users/danny/Library/Keychains/login.keychain-db", true),
+            (r"/System\Library", true),
+            ("/Users/danny/projects", false),
+            ("/Users/danny/projects/astro-site", false),
+            ("/Users/danny/Desktop/myproject", false),
+            ("/home/user/development", false),
+            ("/tmp/astro-project", false),
+            (r"/Users\danny\projects", false),
+        ];
+        for (path, blocked) in cases {
+            assert_eq!(
+                is_blocked(path, Some("/Users/danny"), &UNIX_BLOCKED),
+                blocked,
+                "{path}"
             );
         }
     }
 
-    // --- resolve_file_entry tests ---
+    #[test]
+    fn blocks_windows_system_and_credential_folders_ignoring_case() {
+        let cases = [
+            (r"C:\Windows\System32", true),
+            ("c:/windows/system32", true),
+            (r"C:\WINDOWS\System32", true),
+            (r"c:\windows\system32", true),
+            (r"C:\Program Files\App", true),
+            (r"C:\PROGRAM FILES\App", true),
+            (r"C:\ProgramData\Config", true),
+            (r"C:\Users\danny\AppData\Local\Microsoft\Credentials", true),
+            (r"C:\Users\danny\AppData\Roaming\Microsoft\Windows", true),
+            (r"C:\Users\danny\projects", false),
+            (r"C:\Users\danny\projects\astro-site", false),
+            (r"C:\Users\danny\Documents\Code", false),
+            (r"D:\Development\astro-site", false),
+            (r"C:\WindowsUpdate", false),
+            (r"C:\Program Files Custom\App", false),
+            (r"C:\Users\danny\AppData\Local\MicrosoftEdge", false),
+            (
+                r"C:\Users\danny\AppData\Local\MicrosoftEdge\User Data",
+                false,
+            ),
+        ];
+        for (path, blocked) in cases {
+            assert_eq!(
+                is_blocked(path, Some(r"C:\Users\danny"), &WINDOWS_BLOCKED),
+                blocked,
+                "{path}"
+            );
+        }
+    }
 
-    fn resolve(file_path: String, project_path: String) -> Result<Option<FileEntry>, String> {
-        let project = canonical_project(&project_path)?;
+    fn resolve(file_path: &Path, project: &Path) -> Result<Option<FileEntry>, String> {
+        let project = canonical_project(&project.to_string_lossy())?;
         let scan = collections::scan_project(&project, &Default::default(), &Default::default());
-        resolve_file_in_scan(&file_path, &project, &scan)
+        resolve_file_in_scan(&file_path.to_string_lossy(), &project, &scan)
     }
 
     /// A project holding the Markdown file `src/content/<relative>`, and the
@@ -1045,25 +932,36 @@ mod tests {
         (site, file_path)
     }
 
-    #[tokio::test]
-    async fn test_resolve_file_entry_happy_path() {
-        let (temp, file_path) = make_project_with_file("blog/post.md");
-
-        let result = resolve(
-            file_path.to_string_lossy().to_string(),
-            temp.root().to_string_lossy().to_string(),
-        )
-        .unwrap();
-
-        let entry = result.expect("expected the file to resolve");
-        assert_eq!(entry.collection, "blog");
-        assert_eq!(entry.name, "post");
-        assert_eq!(entry.extension, "md");
-        assert_eq!(entry.id, "blog/post");
+    #[test]
+    fn resolves_a_file_to_its_collection_entry() {
+        // (file under `src/content`, name, extension, id)
+        let cases = [
+            ("blog/post.md", "post", "md", "blog/post"),
+            (
+                "blog/2024/january/post.mdx",
+                "post",
+                "mdx",
+                "blog/2024/january/post",
+            ),
+        ];
+        for (file, name, extension, id) in cases {
+            let (site, path) = make_project_with_file(file);
+            let entry = resolve(&path, &site.root()).unwrap().unwrap();
+            assert_eq!(
+                (
+                    entry.collection.as_str(),
+                    entry.name.as_str(),
+                    entry.extension.as_str(),
+                    entry.id.as_str()
+                ),
+                ("blog", name, extension, id),
+                "{file}"
+            );
+        }
     }
 
-    #[tokio::test]
-    async fn resolves_overlapping_collections_to_the_most_specific_one() {
+    #[test]
+    fn resolves_overlapping_collections_to_the_most_specific_one() {
         let (temp, post) = make_project_with_file("blog/post.md");
         let draft = temp.root().join("src/content/blog/draft.mdx");
         let about = temp.root().join("src/content/about.md");
@@ -1079,13 +977,10 @@ mod tests {
         .unwrap();
 
         let collection = |file: &PathBuf| {
-            resolve(
-                file.to_string_lossy().to_string(),
-                temp.root().to_string_lossy().to_string(),
-            )
-            .unwrap()
-            .expect("expected the file to resolve")
-            .collection
+            resolve(file, &temp.root())
+                .unwrap()
+                .expect("expected the file to resolve")
+                .collection
         };
         assert_eq!(collection(&post), "blog");
         assert_eq!(collection(&about), "pages");
@@ -1093,121 +988,41 @@ mod tests {
         assert_eq!(collection(&draft), "pages");
     }
 
-    #[tokio::test]
-    async fn test_resolve_file_entry_nested_path() {
-        let (temp, file_path) = make_project_with_file("blog/2024/january/post.mdx");
-
-        let result = resolve(
-            file_path.to_string_lossy().to_string(),
-            temp.root().to_string_lossy().to_string(),
-        )
-        .unwrap();
-
-        let entry = result.expect("expected the nested file to resolve");
-        assert_eq!(entry.collection, "blog");
-        assert_eq!(entry.extension, "mdx");
-        assert_eq!(entry.id, "blog/2024/january/post");
-    }
-
-    #[tokio::test]
-    async fn test_resolve_file_entry_outside_project_is_rejected() {
-        // File lives in a completely separate directory.
+    #[test]
+    fn refuses_to_resolve_a_file_outside_the_project() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let project = dir.path().join("project");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(dir.path().join("secret.md"), "secret").unwrap();
         let other = tempfile::TempDir::new().unwrap();
-        let outside_file = other.path().join("secret.md");
-        std::fs::write(&outside_file, "secret").unwrap();
+        std::fs::write(other.path().join("secret.md"), "secret").unwrap();
 
-        let project = tempfile::TempDir::new().unwrap();
-
-        let result = resolve(
-            outside_file.to_string_lossy().to_string(),
-            project.path().to_string_lossy().to_string(),
-        );
-
-        assert!(result.is_err(), "file outside the project must be rejected");
+        for file in [other.path().join("secret.md"), project.join("../secret.md")] {
+            assert_eq!(
+                resolve(&file, &project).map(|entry| entry.map(|entry| entry.id)),
+                Err("File is not inside the project".to_string()),
+                "{file:?}"
+            );
+        }
     }
 
-    #[tokio::test]
-    async fn test_resolve_file_entry_traversal_is_rejected() {
-        // A `..` path that escapes the project root must be rejected after canonicalization.
-        let parent = tempfile::TempDir::new().unwrap();
-        let project_dir = parent.path().join("project");
-        std::fs::create_dir_all(&project_dir).unwrap();
-        let secret = parent.path().join("secret.md");
-        std::fs::write(&secret, "secret").unwrap();
+    #[test]
+    fn a_file_that_isnt_a_collection_entry_resolves_to_nothing() {
+        let (site, _) = make_project_with_file("blog/post.md");
+        let site = site
+            .file("src/content/blog/data.json", "{}")
+            .file("README.md", "# Readme");
 
-        let traversal = project_dir.join("..").join("secret.md");
-
-        let result = resolve(
-            traversal.to_string_lossy().to_string(),
-            project_dir.to_string_lossy().to_string(),
-        );
-
-        assert!(result.is_err(), "path traversal must be rejected");
+        for file in [
+            "src/content/blog/data.json",
+            "src/content/blog/ghost.md",
+            "README.md",
+        ] {
+            let resolved =
+                resolve(&site.path(file), &site.root()).map(|entry| entry.map(|entry| entry.id));
+            assert_eq!(resolved, Ok(None), "{file}");
+        }
     }
-
-    #[tokio::test]
-    async fn test_resolve_file_entry_non_markdown_returns_none() {
-        let temp = tempfile::TempDir::new().unwrap();
-        let file_path = temp
-            .path()
-            .join("src")
-            .join("content")
-            .join("blog")
-            .join("data.json");
-        std::fs::create_dir_all(file_path.parent().unwrap()).unwrap();
-        std::fs::write(&file_path, "{}").unwrap();
-
-        let result = resolve(
-            file_path.to_string_lossy().to_string(),
-            temp.path().to_string_lossy().to_string(),
-        )
-        .unwrap();
-
-        assert!(
-            result.is_none(),
-            "non-markdown files should resolve to None"
-        );
-    }
-
-    #[tokio::test]
-    async fn test_resolve_file_entry_nonexistent_returns_none() {
-        let temp = tempfile::TempDir::new().unwrap();
-        let missing = temp
-            .path()
-            .join("src")
-            .join("content")
-            .join("blog")
-            .join("ghost.md");
-
-        let result = resolve(
-            missing.to_string_lossy().to_string(),
-            temp.path().to_string_lossy().to_string(),
-        )
-        .unwrap();
-
-        assert!(result.is_none(), "missing files should resolve to None");
-    }
-
-    #[tokio::test]
-    async fn test_resolve_file_entry_not_in_collection_returns_none() {
-        // A markdown file inside the project but outside any content collection.
-        let temp = tempfile::TempDir::new().unwrap();
-        std::fs::create_dir_all(temp.path().join("src").join("content").join("blog")).unwrap();
-        let readme = temp.path().join("README.md");
-        std::fs::write(&readme, "# Readme").unwrap();
-
-        let result = resolve(
-            readme.to_string_lossy().to_string(),
-            temp.path().to_string_lossy().to_string(),
-        )
-        .unwrap();
-
-        assert!(
-            result.is_none(),
-            "markdown outside a collection should resolve to None"
-        );
-    }
-    // --- listing collections by their pattern ---
 
     /// A project whose `blog` collection is `src/blog` with the given pattern,
     /// holding `post.md`, `_draft.md`, `README.md`, `2024/old.md` and `images/a.png`
@@ -1247,43 +1062,40 @@ mod tests {
         collection.path.to_string_lossy().to_string()
     }
 
-    #[test]
-    fn listings_refuse_folders_outside_the_project() {
+    #[tokio::test]
+    async fn listings_refuse_folders_outside_the_project() {
         let (_temp, blog) = blog_collection("'**/*.md'", SkippedFiles::Hide);
         let outside = tempfile::TempDir::new().unwrap();
         let elsewhere = outside.path().to_string_lossy().to_string();
 
-        assert!(tauri::async_runtime::block_on(scan_directory(
-            elsewhere.clone(),
-            blog.clone(),
-            project(&blog)
-        ))
-        .is_err());
+        assert!(
+            scan_directory(elsewhere.clone(), blog.clone(), project(&blog))
+                .await
+                .is_err()
+        );
         let moved = Collection {
             path: outside.path().to_path_buf(),
             ..blog.clone()
         };
         assert!(
-            tauri::async_runtime::block_on(count_collection_files_recursive(
-                moved.clone(),
-                project(&blog)
-            ))
-            .is_err()
-        );
-        assert!(
-            tauri::async_runtime::block_on(scan_collection_files_recursive(moved, project(&blog)))
+            count_collection_files_recursive(moved.clone(), project(&blog))
+                .await
                 .is_err()
         );
+        assert!(scan_collection_files_recursive(moved, project(&blog))
+            .await
+            .is_err());
         let name = new_file_name(elsewhere, blog.clone(), "post".to_string(), project(&blog));
-        assert!(tauri::async_runtime::block_on(name).is_err());
+        assert!(name.await.is_err());
     }
 
-    fn listed(collection: &Collection, dir: &str) -> (Vec<String>, Vec<(String, bool)>) {
-        let result = tauri::async_runtime::block_on(scan_directory(
+    async fn listed(collection: &Collection, dir: &str) -> (Vec<String>, Vec<(String, bool)>) {
+        let result = scan_directory(
             collection.path.join(dir).to_string_lossy().to_string(),
             collection.clone(),
             project(collection),
-        ))
+        )
+        .await
         .unwrap();
         let mut dirs: Vec<_> = result.subdirectories.into_iter().map(|d| d.name).collect();
         let mut files: Vec<_> = result
@@ -1296,10 +1108,10 @@ mod tests {
         (dirs, files)
     }
 
-    #[test]
-    fn hides_files_and_folders_the_pattern_leaves_out() {
+    #[tokio::test]
+    async fn hides_files_and_folders_the_pattern_leaves_out() {
         let (_temp, blog) = blog_collection("['*.md', '!README.md']", SkippedFiles::Hide);
-        let (dirs, files) = listed(&blog, "");
+        let (dirs, files) = listed(&blog, "").await;
         assert!(dirs.is_empty(), "no folder holds an entry");
         assert_eq!(
             files,
@@ -1310,10 +1122,10 @@ mod tests {
         );
     }
 
-    #[test]
-    fn dims_skipped_files_when_asked() {
+    #[tokio::test]
+    async fn dims_skipped_files_when_asked() {
         let (_temp, blog) = blog_collection("'**/[^_]*.md'", SkippedFiles::Dim);
-        let (dirs, files) = listed(&blog, "");
+        let (dirs, files) = listed(&blog, "").await;
         assert_eq!(dirs, ["2024"]);
         assert_eq!(
             files,
@@ -1325,27 +1137,23 @@ mod tests {
         );
     }
 
-    #[test]
-    fn counts_and_collects_only_entries() {
+    #[tokio::test]
+    async fn counts_and_collects_only_entries() {
         let (_temp, blog) = blog_collection("'**/[^_]*.md'", SkippedFiles::Dim);
-        let count = tauri::async_runtime::block_on(count_collection_files_recursive(
-            blog.clone(),
-            project(&blog),
-        ))
-        .unwrap();
+        let count = count_collection_files_recursive(blog.clone(), project(&blog))
+            .await
+            .unwrap();
         assert_eq!(count, 3);
-        let files = tauri::async_runtime::block_on(scan_collection_files_recursive(
-            blog.clone(),
-            project(&blog),
-        ))
-        .unwrap();
+        let files = scan_collection_files_recursive(blog.clone(), project(&blog))
+            .await
+            .unwrap();
         let mut ids: Vec<_> = files.into_iter().map(|f| f.id).collect();
         ids.sort();
         assert_eq!(ids, ["blog/2024/old", "blog/README", "blog/post"]);
     }
 
-    #[test]
-    fn ids_are_relative_to_the_base() {
+    #[tokio::test]
+    async fn ids_are_relative_to_the_base() {
         let temp = tempfile::TempDir::new().unwrap();
         let root = dunce::canonicalize(temp.path()).unwrap();
         std::fs::create_dir_all(root.join("src/content/blog")).unwrap();
@@ -1359,63 +1167,75 @@ mod tests {
         let posts = &scan.collections[0];
         assert_eq!(posts.path, root.join("src/content/blog"));
 
-        let (_, files) = listed(posts, "");
+        let (_, files) = listed(posts, "").await;
         assert_eq!(files, [("post.md".to_string(), true)]);
-        let entry = resolve(
-            root.join("src/content/blog/post.md")
-                .to_string_lossy()
-                .to_string(),
-            root.to_string_lossy().to_string(),
-        )
-        .unwrap()
-        .unwrap();
+        let entry = resolve(&root.join("src/content/blog/post.md"), &root)
+            .unwrap()
+            .unwrap();
         assert_eq!(entry.id, "posts/blog/post");
     }
-    fn new_name(collection: &Collection, dir: &str, stem: &str) -> Option<String> {
-        tauri::async_runtime::block_on(new_file_name(
+
+    async fn new_name(collection: &Collection, dir: &str, stem: &str) -> Option<String> {
+        new_file_name(
             collection.path.join(dir).to_string_lossy().to_string(),
             collection.clone(),
             stem.to_string(),
             project(collection),
-        ))
+        )
+        .await
         .unwrap()
     }
 
-    #[test]
-    fn new_file_names_avoid_clashes_ignoring_case() {
+    #[tokio::test]
+    async fn new_file_names_avoid_clashes_ignoring_case() {
         let (_temp, blog) = blog_collection("'**/*.md'", SkippedFiles::Hide);
-        assert_eq!(new_name(&blog, "", "today").as_deref(), Some("today.md"));
-        assert_eq!(new_name(&blog, "", "POST").as_deref(), Some("POST-1.md"));
-        assert_eq!(new_name(&blog, "2024", "old").as_deref(), Some("old-1.md"));
+        assert_eq!(
+            new_name(&blog, "", "today").await.as_deref(),
+            Some("today.md")
+        );
+        assert_eq!(
+            new_name(&blog, "", "POST").await.as_deref(),
+            Some("POST-1.md")
+        );
+        assert_eq!(
+            new_name(&blog, "2024", "old").await.as_deref(),
+            Some("old-1.md")
+        );
     }
 
-    #[test]
-    fn new_file_names_follow_the_pattern() {
+    #[tokio::test]
+    async fn new_file_names_follow_the_pattern() {
         let (_temp, blog) = blog_collection("'**/index.md'", SkippedFiles::Hide);
         assert_eq!(
-            new_name(&blog, "", "today").as_deref(),
+            new_name(&blog, "", "today").await.as_deref(),
             Some("today/index.md")
         );
 
         let (_temp, top_level) = blog_collection("'*.md'", SkippedFiles::Hide);
         assert_eq!(
-            new_name(&top_level, "", "today").as_deref(),
+            new_name(&top_level, "", "today").await.as_deref(),
             Some("today.md")
         );
-        assert_eq!(new_name(&top_level, "2024", "today"), None);
+        assert_eq!(new_name(&top_level, "2024", "today").await, None);
     }
 
-    #[test]
-    fn new_file_names_avoid_names_astro_would_give_the_same_id() {
+    #[tokio::test]
+    async fn new_file_names_avoid_names_astro_would_give_the_same_id() {
         let (_temp, blog) = blog_collection("'**/*.md'", SkippedFiles::Hide);
         std::fs::write(blog.path.join("notes.mdx"), "").unwrap();
         std::fs::write(blog.path.join("2024/moved.md"), "---\nslug: taken\n---\n").unwrap();
-        assert_eq!(new_name(&blog, "", "notes").as_deref(), Some("notes-1.md"));
-        assert_eq!(new_name(&blog, "", "taken").as_deref(), Some("taken-1.md"));
+        assert_eq!(
+            new_name(&blog, "", "notes").await.as_deref(),
+            Some("notes-1.md")
+        );
+        assert_eq!(
+            new_name(&blog, "", "taken").await.as_deref(),
+            Some("taken-1.md")
+        );
     }
 
-    #[test]
-    fn slugs_count_however_the_key_is_written_but_only_in_entries() {
+    #[tokio::test]
+    async fn slugs_count_however_the_key_is_written_but_only_in_entries() {
         let (_temp, blog) = blog_collection("['**/*.md', '!README.md']", SkippedFiles::Hide);
         std::fs::write(
             blog.path.join("2024/moved.md"),
@@ -1424,20 +1244,28 @@ mod tests {
         .unwrap();
         std::fs::write(blog.path.join("README.md"), "---\nslug: hidden\n---\n").unwrap();
         assert_eq!(
-            new_name(&blog, "", "quoted").as_deref(),
+            new_name(&blog, "", "quoted").await.as_deref(),
             Some("quoted-1.md")
         );
-        assert_eq!(new_name(&blog, "", "hidden").as_deref(), Some("hidden.md"));
+        assert_eq!(
+            new_name(&blog, "", "hidden").await.as_deref(),
+            Some("hidden.md")
+        );
     }
 
-    fn rename(collection: &Collection, file: &str, stem: &str) -> Result<Option<String>, String> {
+    async fn rename(
+        collection: &Collection,
+        file: &str,
+        stem: &str,
+    ) -> Result<Option<String>, String> {
         let root = collection.path.parent().unwrap().parent().unwrap();
-        tauri::async_runtime::block_on(rename_entry(
+        rename_entry(
             collection.path.join(file).to_string_lossy().to_string(),
             collection.clone(),
             stem.to_string(),
             root.to_string_lossy().to_string(),
-        ))
+        )
+        .await
         .map(|path| {
             path.map(|path| {
                 path.strip_prefix(&format!("{}/", collection.path.display()))
@@ -1447,30 +1275,30 @@ mod tests {
         })
     }
 
-    #[test]
-    fn renames_entries_without_replacing_anything() {
+    #[tokio::test]
+    async fn renames_entries_without_replacing_anything() {
         let (_temp, blog) = blog_collection("'**/*.md'", SkippedFiles::Hide);
         assert_eq!(
-            rename(&blog, "post.md", "hello"),
+            rename(&blog, "post.md", "hello").await,
             Ok(Some("hello.md".to_string()))
         );
         assert!(!blog.path.join("post.md").exists());
         assert_eq!(
-            rename(&blog, "hello.md", "readme"),
+            rename(&blog, "hello.md", "readme").await,
             Ok(Some("readme-1.md".to_string()))
         );
         assert_eq!(
-            rename(&blog, "readme-1.md", "readme"),
+            rename(&blog, "readme-1.md", "readme").await,
             Ok(Some("readme-1.md".to_string()))
         );
-        assert!(rename(&blog, "2024/old.md", "../escape").is_err());
+        assert!(rename(&blog, "2024/old.md", "../escape").await.is_err());
     }
 
-    #[test]
-    fn renames_an_entry_to_its_own_name_in_another_case() {
+    #[tokio::test]
+    async fn renames_an_entry_to_its_own_name_in_another_case() {
         let (_temp, blog) = blog_collection("'**/*.md'", SkippedFiles::Hide);
         assert_eq!(
-            rename(&blog, "post.md", "Post"),
+            rename(&blog, "post.md", "Post").await,
             Ok(Some("Post.md".to_string()))
         );
         let names: Vec<String> = std::fs::read_dir(&blog.path)
@@ -1480,18 +1308,19 @@ mod tests {
         assert!(names.contains(&"Post.md".to_string()));
     }
 
-    #[test]
-    fn returns_the_new_path_as_file_entries_give_it() {
+    #[tokio::test]
+    async fn returns_the_new_path_as_file_entries_give_it() {
         // The frontend compares it with the open file's path, which has `/`
         // separators on every platform
         let (_temp, blog) = blog_collection("'**/*.md'", SkippedFiles::Hide);
         let root = blog.path.parent().unwrap().parent().unwrap();
-        let renamed = tauri::async_runtime::block_on(rename_entry(
+        let renamed = rename_entry(
             blog.path.join("2024/old.md").to_string_lossy().to_string(),
             blog.clone(),
             "new".to_string(),
             root.to_string_lossy().to_string(),
-        ))
+        )
+        .await
         .unwrap()
         .unwrap();
 
@@ -1506,14 +1335,14 @@ mod tests {
         );
     }
 
-    #[test]
-    fn never_renames_index_files_or_their_folders() {
+    #[tokio::test]
+    async fn never_renames_index_files_or_their_folders() {
         // A folder of entries with an index page, and a folder per entry
         for pattern in ["'**/*.md'", "'**/index.md'"] {
             let (_temp, blog) = blog_collection(pattern, SkippedFiles::Hide);
             std::fs::write(blog.path.join("2024/index.md"), "").unwrap();
             assert_eq!(
-                rename(&blog, "2024/index.md", "lake"),
+                rename(&blog, "2024/index.md", "lake").await,
                 Err(INDEX_FILES_KEEP_THEIR_NAME.to_string())
             );
             assert!(blog.path.join("2024/index.md").exists());
@@ -1521,10 +1350,10 @@ mod tests {
         }
     }
 
-    #[test]
-    fn renames_nothing_when_no_name_would_be_an_entry() {
+    #[tokio::test]
+    async fn renames_nothing_when_no_name_would_be_an_entry() {
         let (_temp, top_level) = blog_collection("'*.md'", SkippedFiles::Hide);
-        assert_eq!(rename(&top_level, "2024/old.md", "new"), Ok(None));
+        assert_eq!(rename(&top_level, "2024/old.md", "new").await, Ok(None));
         assert!(top_level.path.join("2024/old.md").exists());
     }
 }
