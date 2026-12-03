@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest'
 import {
   bumpPatch,
   latestStableTag,
-  nextTestVersion,
+  nextPrereleaseVersion,
   wixVersion,
-} from './release-version'
+} from './version'
 
 describe('bumpPatch', () => {
   it('bumps the patch number', () => {
@@ -31,16 +31,16 @@ describe('latestStableTag', () => {
   })
 })
 
-describe('nextTestVersion', () => {
+describe('nextPrereleaseVersion', () => {
   it('starts at test.1 on the patch after the latest stable release', () => {
-    expect(nextTestVersion(['v1.0.9', 'v1.0.20', 'v1.0.19'])).toBe(
+    expect(nextPrereleaseVersion(['v1.0.9', 'v1.0.20', 'v1.0.19'])).toBe(
       '1.0.21-test.1'
     )
   })
 
-  it('numbers after existing test builds of the same version', () => {
+  it('numbers after existing prereleases of the same version', () => {
     expect(
-      nextTestVersion([
+      nextPrereleaseVersion([
         'v1.0.20',
         'v1.0.21-test.1',
         'v1.0.21-test.4',
@@ -49,19 +49,19 @@ describe('nextTestVersion', () => {
     ).toBe('1.0.21-test.5')
   })
 
-  it('ignores test builds and other tags when finding the latest release', () => {
+  it('ignores prereleases and other tags when finding the latest release', () => {
     expect(
-      nextTestVersion(['v1.0.20', 'v1.0.21-test.2', 'v0.0.0-linux-test'])
+      nextPrereleaseVersion(['v1.0.20', 'v1.0.21-test.2', 'v0.0.0-linux-test'])
     ).toBe('1.0.21-test.3')
   })
 
   it('compares versions numerically, not as text', () => {
-    expect(nextTestVersion(['v1.0.9', 'v1.1.0', 'v1.0.10'])).toBe(
+    expect(nextPrereleaseVersion(['v1.0.9', 'v1.1.0', 'v1.0.10'])).toBe(
       '1.1.1-test.1'
     )
   })
 
   it('throws when there is no stable release', () => {
-    expect(() => nextTestVersion(['v1.0.21-test.1'])).toThrow()
+    expect(() => nextPrereleaseVersion(['v1.0.21-test.1'])).toThrow()
   })
 })

@@ -7,7 +7,7 @@ import {
   parseLevel,
   parsePluginLog,
   summariseCrash,
-} from './app-logs'
+} from './logs'
 
 describe('parsePluginLog', () => {
   it('reads tauri-plugin-log lines and tells Rust from webview output', () => {

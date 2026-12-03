@@ -5,7 +5,7 @@
 // decides the dev app's identifier (and so its data, logs, agent bridge file and
 // single-instance socket), product name, Vite port and window title.
 //
-// scripts/app.ts and scripts/setup.ts import this. scripts/tauri-dev.sh runs it
+// The app CLI, setup and the test projects import this. scripts/tauri-dev.sh runs it
 // directly to get shell variables for launching this checkout's dev app.
 import { spawnSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'

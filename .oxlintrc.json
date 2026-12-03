@@ -16,8 +16,7 @@
     "src-tauri/src/test_fixtures/**",
     "*.config.{js,ts}",
     "website/**",
-    "src/lib/bindings.ts",
-    "scripts/*.js"
+    "src/lib/bindings.ts"
   ],
   "rules": {
     "constructor-super": "error",

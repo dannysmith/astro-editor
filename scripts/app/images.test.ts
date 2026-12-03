@@ -4,11 +4,8 @@ import {
   contactSheets,
   frameCrop,
   frameWindow,
-  selectShots,
-  shotFileName,
-  SHOTS,
   shrinkOntoSheet,
-} from './app-shots'
+} from './images'
 
 function solidPng(width: number, height: number, alpha = 255) {
   const png = new PNG({ width, height })
@@ -16,13 +13,6 @@ function solidPng(width: number, height: number, alpha = 255) {
   for (let i = 3; i < png.data.length; i += 4) png.data[i] = alpha
   return PNG.sync.write(png)
 }
-
-describe('shotFileName', () => {
-  it('marks only the dark one', () => {
-    expect(shotFileName('git-tab', 'light')).toBe('git-tab.screenshot.png')
-    expect(shotFileName('git-tab', 'dark')).toBe('git-tab.screenshot.dark.png')
-  })
-})
 
 describe('shrinkOntoSheet', () => {
   it('shrinks by the factor', () => {
@@ -97,15 +87,5 @@ describe('frameCrop', () => {
     }
     expect(pixel('light', 78, 14).grey).toBeLessThan(32)
     expect(pixel('dark', 78, 14).grey).toBe(255)
-  })
-})
-
-describe('selectShots', () => {
-  it('returns every shot without names', () => {
-    expect(selectShots([])).toBe(SHOTS)
-  })
-
-  it('rejects an unknown name', () => {
-    expect(() => selectShots(['nope'])).toThrow('no shot called "nope"')
   })
 })

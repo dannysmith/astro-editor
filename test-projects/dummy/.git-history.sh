@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The git history of dummy's external copy, run by scripts/git-history.sh
+# The git history of dummy's external copy, run by scripts/lib/git-history.sh
 # (see it for the helpers). It leaves the copy:
 #   - with commits by two authors over two months, including a rename
 #   - one commit ahead of the remote (the keyboard shortcuts draft)

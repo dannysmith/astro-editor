@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { PNG } from 'pngjs'
-import { diffPngs, latestShots, shotKey } from './app-diff'
+import { diffPngs, latestShots, shotKey } from './diff'
 
 /** A white PNG with the given pixels painted black. */
 function png(width: number, height: number, black: [number, number][] = []) {

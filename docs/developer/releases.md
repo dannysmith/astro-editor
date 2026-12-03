@@ -1,6 +1,6 @@
 # Releases
 
-Releases are built by GitHub Actions from a version tag, left as a draft, and published by hand. Installers live only as GitHub Release assets, and the app updates itself from the release's `latest.json`. Test builds go through the same workflow and are published as prereleases.
+Releases are built by GitHub Actions from a version tag, left as a draft, and published by hand. Installers live only as GitHub Release assets, and the app updates itself from the release's `latest.json`. Prereleases go through the same workflow and are published as GitHub prereleases.
 
 ## Cutting a release
 
@@ -22,34 +22,34 @@ bun run prepare-release
 
 `prepare-release` asks before releasing from a branch other than `main`, refuses one that isn't based on the latest release tag (one from an older release, or one carrying unreleased work from `main`), then works as usual. Once the release is published, open a PR from the hotfix branch into `main` and merge it, so `main` gets the fix and the version bump. `main`'s version files are still at the previous release, so they take the hotfix's version without a conflict, and the next release from `main` proposes the next patch. There's no long-lived release branch.
 
-## Test builds
+## Prereleases
 
-A test build is a signed, notarised production build of any commit, published as a GitHub prerelease for people to download and try. Run it from any branch:
+A prerelease is a signed, notarised production build of any commit, published as a GitHub prerelease for people to download and try. Run it from any branch:
 
 ```bash
-bun run test-build "Try the new component picker"
-bun run test-build --no-sign "..."   # skip the GPG prompt for the tag
+bun run prerelease "Try the new component picker"
+bun run prerelease --no-sign "..."   # skip the GPG prompt for the tag
 ```
 
-It refuses a dirty working tree, works out the next version from the tags on GitHub, runs `check:all`, then tags `HEAD` and pushes only the tag. The branch doesn't need pushing. The tag's message becomes the release's name and notes. When every platform has built, `release.yml` publishes it as a prerelease and the script's URL works. Delete test builds when you're done with them with `gh release delete v1.0.21-test.3 --cleanup-tag`, which deletes the tag too. Deleting one in the GitHub UI leaves its tag behind, so delete that as well (`git push origin --delete v1.0.21-test.3`).
+It refuses a dirty working tree, works out the next version from the tags on GitHub, runs `check:all`, then tags `HEAD` and pushes only the tag. The branch doesn't need pushing. The tag's message becomes the release's name and notes. When every platform has built, `release.yml` publishes it as a prerelease and the script's URL works. Delete prereleases when you're done with them with `gh release delete v1.0.21-test.3 --cleanup-tag`, which deletes the tag too. Deleting one in the GitHub UI leaves its tag behind, so delete that as well (`git push origin --delete v1.0.21-test.3`).
 
 How it fits together:
 
-- **Nothing is committed.** `release.yml` sets the version inside the runner with `scripts/release-version.js`, so no version change can end up on `main` or the feature branch.
-- **The version is the patch after the latest stable release:** `1.0.21-test.1`, `1.0.21-test.2` and so on. `1.0.21-test.3` sorts below `1.0.21`, so the updater offers nothing until 1.0.21 ships and then moves testers onto it. A test build numbered from the current release (`1.0.20-test.3`) would be offered 1.0.20 straight away and lose whatever was being tested. Testers aren't offered later test builds; send them the new link.
-- **Windows installers need a numeric version.** WiX only takes `major.minor.patch.build`, so `release-version.js` sets `bundle.windows.wix.version` to `1.0.21.3`. The MSI's filename keeps the full version. Tauri's WiX template allows downgrades, so the stable MSI installs over a test build.
+- **Nothing is committed.** `release.yml` sets the version inside the runner with `scripts/release/version.ts`, so no version change can end up on `main` or the feature branch.
+- **The version is the patch after the latest stable release:** `1.0.21-test.1`, `1.0.21-test.2` and so on. `1.0.21-test.3` sorts below `1.0.21`, so the updater offers nothing until 1.0.21 ships and then moves testers onto it. A prerelease numbered from the current release (`1.0.20-test.3`) would be offered 1.0.20 straight away and lose whatever was being tested. Testers aren't offered later prereleases; send them the new link.
+- **Windows installers need a numeric version.** WiX only takes `major.minor.patch.build`, so `version.ts` sets `bundle.windows.wix.version` to `1.0.21.3`. The MSI's filename keeps the full version. Tauri's WiX template allows downgrades, so the stable MSI installs over a prerelease.
 - **There's no `.rpm`.** RPM versions can't contain a `-`, and Tauri has no override for them like the WiX one, so the Linux job builds only the AppImage and `.deb`.
-- **It's the production app.** It has the same identifier, settings and telemetry uuid as the installed release and replaces it. The only difference is the version, which is also how the app knows it's a test build: any version with a `-` shows a "Test build" pill in the title bar.
-- **Nothing outside the release notices.** The updater, the website's download links and the Homebrew cask's livecheck all go through `/releases/latest`, which skips prereleases, and `fetch_release_notes` filters them out. `publish-release-notes.yml` skips prereleases, and `generate-release-pages.ts` lists only published stable releases. Test builds get no stable-named copies (below).
+- **It's the production app.** It has the same identifier, settings and telemetry uuid as the installed release and replaces it. The only difference is the version, which is also how the app knows it's a prerelease: any version with a `-` shows a "Test build" pill in the title bar.
+- **Nothing outside the release notices.** The updater, the website's download links and the Homebrew cask's livecheck all go through `/releases/latest`, which skips prereleases, and `fetch_release_notes` filters them out. `publish-release-notes.yml` skips prereleases, and `generate-release-pages.ts` lists only published stable releases. Prereleases get no stable-named copies (below).
 
 ## Workflows
 
 ### `release.yml`: build and draft
 
-Runs on a `v*` tag push; a tag containing `-` is a test build. It builds every platform into one draft release.
+Runs on a `v*` tag push; a tag containing `-` is a prerelease. It builds every platform into one draft release.
 
 - **The draft is made once, up front,** and its id passed to the build jobs. If each matrix job found or created the release itself, a tauri-action race ([tauri-action#914](https://github.com/tauri-apps/tauri-action/issues/914)) can split the assets across several drafts, each with an incomplete `latest.json`.
-- **A test build is published only once every platform has uploaded,** so a failed build never leaves a half-built prerelease for someone to download.
+- **A prerelease is published only once every platform has uploaded,** so a failed build never leaves a half-built one for someone to download.
 - **Only these builds send telemetry.** The build step sets `ASTRO_EDITOR_TELEMETRY` to whether the repo is `dannysmith/astro-editor`, and the app compiles telemetry in only when it's `true`. Forks that copy the workflow, `ci.yml` and local `tauri build`s never send anything, so they never show up as installs.
 - **Releases also get stable-named copies** of each installer (`astro-editor-latest.*`) and a `SHA256SUMS`. The website links to `/releases/latest/download/astro-editor-latest.*`, which always resolves to the newest published release, so the site never changes per release.
 
@@ -96,7 +96,7 @@ To test an update, install a published release, publish a newer one, and launch 
 Danny has no Linux machine, so:
 
 - `ci.yml` builds all three Linux formats and fails if bundling breaks.
-- To check `latest.json`, run `bun run test-build`, confirm the prerelease's `latest.json` has the AppImage and `-deb` keys with URLs and signatures, then delete it. Test builds have no `.rpm`, so its key only appears on a real release.
+- To check `latest.json`, run `bun run prerelease`, confirm the prerelease's `latest.json` has the AppImage and `-deb` keys with URLs and signatures, then delete it. Prereleases have no `.rpm`, so its key only appears on a real release.
 - To check that the packages install and their dependencies resolve, use Docker on a Mac:
 
   ```bash

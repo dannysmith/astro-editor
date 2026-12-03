@@ -1,5 +1,5 @@
 # shellcheck shell=bash disable=SC1111 # curly quotes in commit messages are meant
-# The git history of demo's external copy, run by scripts/git-history.sh
+# The git history of demo's external copy, run by scripts/lib/git-history.sh
 # (see it for the helpers). The website's Git screenshots use it. It leaves the copy:
 #   - with its own identity (Alex Morgan), no signing and no hooks, which
 #     Project Settings shows

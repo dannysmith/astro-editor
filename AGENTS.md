@@ -125,7 +125,7 @@ In `docs/developer/`. Read the ones for the area you're working in.
 - `testing.md`: what to test at which level, the conventions, the fakes and fixtures, snapshots, and tests worth copying
 - `ast-grep-linting.md`: the architecture lint rules
 - `optimization.md`: build and bundle settings
-- `releases.md`: cutting a release, hotfixes, test builds, CI, updates and signing
+- `releases.md`: cutting a release, hotfixes, prereleases, CI, updates and signing
 - `agent-tooling.md`: the dev identity, agent bridge, styleguide and logs
 - `git.md`: the experimental Git panel: what it's for and what it isn't, running the user's git and its environment, which files go with an entry, staging and committing, pushing and pulling safely, and the external test copies
 

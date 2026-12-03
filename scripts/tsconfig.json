@@ -30,7 +30,6 @@
   "exclude": [
     // Uses TypeScript 6's compiler API, which TypeScript 7 doesn't have. The
     // script installs TypeScript 6 when it runs
-    "starlight-components/generate.ts",
-    "release-version.test.ts"
+    "starlight-components/generate.ts"
   ]
 }

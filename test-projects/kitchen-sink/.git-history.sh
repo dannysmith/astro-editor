@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The git history of kitchen-sink's external copy, run by scripts/git-history.sh
+# The git history of kitchen-sink's external copy, run by scripts/lib/git-history.sh
 # (see it for the helpers). It leaves the copy:
 #   - with one commit, pushed
 #   - with a pre-commit hook that strips trailing spaces from staged Markdown

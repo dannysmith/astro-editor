@@ -4,6 +4,9 @@
     "src/main.tsx",
     "src/styleguide/main.tsx",
     "scripts/*.ts",
+    "scripts/app/cli.ts",
+    "scripts/lib/dev-slot.ts",
+    "scripts/release/*.ts",
     "scripts/starlight-components/generate.ts"
   ],
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts"],

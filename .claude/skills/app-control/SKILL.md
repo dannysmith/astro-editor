@@ -28,7 +28,7 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 | `state` | Project, file, dirty flag, panels, modes, theme, editor selection, open dialogs and toasts |
 | `tree` | Outline of the visible UI. Controls get `[n]` refs for `click @n` and `fill @n` |
 | `shot [name]` | Light and dark PNGs. `--theme=light\|dark`, `--size=WxH` |
-| `shots [name...]` | Retake the website's screenshots in light and dark from `scripts/app-shots.ts`, with a contact sheet in `docs/tasks-todo/temporary/`. Needs `bun run test-projects external demo`. `--list`, `--out=<dir>`, `--setup <name>` (add `--theme=dark` for its dark version) then `--restore` for native UI |
+| `shots [name...]` | Retake the website's screenshots in light and dark from `scripts/app/shot-list.ts`, with a contact sheet in `docs/tasks-todo/temporary/`. Needs `bun run test-projects external demo`. `--list`, `--out=<dir>`, `--setup <name>` (add `--theme=dark` for its dark version) then `--restore` for native UI |
 | `open-project [path]` | Defaults to `temp-test-projects/kitchen-sink` |
 | `reset` | Recreates kitchen-sink's copy and reloads the project |
 | `open <file>` | Relative to the project or its `src/content`. The extension is optional |
@@ -76,4 +76,4 @@ The internals, and how to add a command, are in `docs/developer/agent-tooling.md
 
 - `src-tauri/src/agent_bridge/`: debug-only HTTP server on `127.0.0.1` with a per-run token in `agent-bridge.json` in the dev app data folder. Endpoints are eval, native WKWebView snapshot, and window size, appearance and navigation
 - `src/lib/agent-bridge/`: the `window.__agentBridge` API. `page.ts` works on any page; `api.ts` adds the app actions
-- `scripts/app.ts`, `scripts/app-logs.ts` and `scripts/app-diff.ts`: the CLI
+- `scripts/app/`: the CLI

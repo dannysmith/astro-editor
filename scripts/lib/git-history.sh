@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the git history of an external copy of a test project. Run by
-# `bun run test-projects external <name>` (scripts/test-projects.ts) inside the
+# `bun run test-projects external <name>` (scripts/lib/test-projects.ts) inside the
 # copy, with NAME, REMOTES and HISTORY_DATE set. It runs `git init`, then the
 # project's own .git-history.sh if it has one, or else one initial commit,
 # pushed. "Days ago" count back from HISTORY_DATE, not today, so a copy's

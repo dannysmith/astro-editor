@@ -16,7 +16,7 @@ The identity comes from the overlay; the agent bridge and window title depend on
 
 ### Worktrees and dev slots
 
-Each git worktree of the repo can run its own dev app alongside the others. `scripts/dev-slot.ts` works out which one a checkout owns, so `tauri:dev` and `bun run app` need no flags or setup beyond `bun run setup`, and it doesn't matter what created the worktree.
+Each git worktree of the repo can run its own dev app alongside the others. `scripts/lib/dev-slot.ts` works out which one a checkout owns, so `tauri:dev` and `bun run app` need no flags or setup beyond `bun run setup`, and it doesn't matter what created the worktree.
 
 | Slot | Checkout       | Identifier                    | Product name       | Vite port  |
 | ---- | -------------- | ----------------------------- | ------------------ | ---------- |
@@ -44,9 +44,9 @@ Three parts, all debug-only:
   - `page.ts` works on any page: theme, `idle`, shot mode (transitions and caret off while screenshotting), `tree`, `click`, `fill` and `key`;
   - `api.ts` adds the app's actions: open project or file, run commands, type, state;
   - `AgentBridge` (in `components/agent-bridge/`) installs it, and `Layout` renders that only when `import.meta.env.DEV`.
-- **`scripts/app.ts`**: the `bun run app` CLI. `scripts/app-logs.ts` reads the logs, and `scripts/app-diff.ts` compares screenshots (pixelmatch).
+- **`scripts/app/`**: the `bun run app` CLI (`cli.ts`). `bridge.ts` calls the bridge and the page API, `shots.ts` takes screenshots, `logs.ts` reads the logs, and `diff.ts` compares screenshots (pixelmatch).
 
-To add an app action, add a method to `createAgentApi` (or `createPageApi` if it's useful on any page) and a CLI command that calls it with the `ae()` helper in `scripts/app.ts`. Prefer reusing app code (command palette commands, store actions, `openFileByPath`) over simulating clicks.
+To add an app action, add a method to `createAgentApi` (or `createPageApi` if it's useful on any page) and a CLI command in `scripts/app/cli.ts` that calls it with `callApi`. Prefer reusing app code (command palette commands, store actions, `openFileByPath`) over simulating clicks.
 
 **Hidden windows:** when the dev window is behind other windows, WebKit stops `requestAnimationFrame`, throttles timers, and doesn't fire media-query changes or start transitions until it next renders. The bridge works around it:
 
@@ -56,10 +56,10 @@ To add an app action, add a method to `createAgentApi` (or `createPageApi` if it
 
 ## Website screenshots
 
-`bun run app shots` retakes the website's screenshots from the list in `scripts/app-shots.ts`, each in light and dark (`<name>.screenshot.png` and `<name>.screenshot.dark.png`, which the website pairs up), into `website/src/assets`. Each entry gives the window size, open file, panels and the steps that set it up. Name shots to take only those, and use `--out=<dir>` to look at them before replacing anything. Every run also writes contact sheets of what it took to `docs/tasks-todo/temporary/` (`contact-sheet.png`, or several if one would be too tall), for checking a run at a glance. Afterwards the app goes back to the project, file, window, panels and settings it had.
+`bun run app shots` retakes the website's screenshots from the list in `scripts/app/shot-list.ts`, each in light and dark (`<name>.screenshot.png` and `<name>.screenshot.dark.png`, which the website pairs up), into `website/src/assets`. Each entry gives the window size, open file, panels and the steps that set it up. Name shots to take only those, and use `--out=<dir>` to look at them before replacing anything. Every run also writes contact sheets of what it took to `docs/tasks-todo/temporary/` (`contact-sheet.png`, or several if one would be too tall), for checking a run at a glance. Afterwards the app goes back to the project, file, window, panels and settings it had.
 
 - **Most shots use `demo`'s external copy,** made with `bun run test-projects external demo`. Every worktree shares it (see `git.md`), so don't remake it while another session is taking shots. Its git history gives the Git tab something to show, and it has its own identity with no signing or hooks, because Project Settings shows them and these images are public. The script sets the project settings demo is meant to have. Remake the copy if a shot fails part way through staging. A shot can name another project instead: the Starlight ones use `temp-test-projects/starlight`, since only a Starlight site lists Starlight's components.
-- **Unchanged shots come out byte for byte the same,** so retaking them all only changes the files whose pictures changed, and git history only grows by those. For that, the shots set the app's clock to `HISTORY_DATE` (in `scripts/test-projects.ts`), the day demo's git history counts back from, so relative times and today's date read the same whenever they're taken. The clock is set once per run and keeps ticking, so time never goes backwards between shots, and moving it marks every query stale, since data fetched under the real time would otherwise look fresh for days. Each shot also waits for images to decode and scrolling to stop before its capture. A few shots that scroll the editor to the cursor still land a few pixels apart now and then.
+- **Unchanged shots come out byte for byte the same,** so retaking them all only changes the files whose pictures changed, and git history only grows by those. For that, the shots set the app's clock to `HISTORY_DATE` (in `scripts/lib/test-projects.ts`), the day demo's git history counts back from, so relative times and today's date read the same whenever they're taken. The clock is set once per run and keeps ticking, so time never goes backwards between shots, and moving it marks every query stale, since data fetched under the real time would otherwise look fresh for days. Each shot also waits for images to decode and scrolling to stop before its capture. A few shots that scroll the editor to the cursor still land a few pixels apart now and then.
 - **Window sizes:** most shots use the home page's main image's window (`DEFAULT_SIZE`) and panel widths. Shots of an overlay use a smaller window so the overlay fills most of the frame, rather than being cropped. Crops are for zooming in on one part, cut from a full-size shot.
 - **Frames are added afterwards.** Snapshots have no shadow, so `frameWindow` adds a window's corners and shadow, using values measured from native macOS captures. Crops are mounted on `frameCrop`'s translucent mat instead, so they read as part of a window.
 - **The cursor:** CodeMirror blinks it and hides it while the window isn't focused, so shots of the writing view set `solidCursor`. `bun run app cursor solid` does the same for any screenshot.

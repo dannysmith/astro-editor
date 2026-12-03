@@ -105,20 +105,21 @@ Within `app`: `eval` 964, `click` 467, `tree` 432, `key` 376, `state` 331, `shot
 
 ### Phase 3: `scripts/app/`, `scripts/lib/` and one way of behaving
 
-- [ ] Move `app.ts`, `app-shots.ts`, `app-logs.ts`, `app-diff.ts` and their tests into `scripts/app/`, splitting the CLI, the bridge client and the shots runner. No change in behaviour. The package script stays `bun run app`
-- [ ] `scripts/lib/` for what more than one script uses (`run` and `exists`, now in `test-projects.ts`; usage and errors)
-- [ ] Bring `test-projects` and `setup` into line with the conventions above
-- [ ] Update the paths in `agent-tooling.md`, the `app-control` skill, AGENTS.md and knip's config
-- [ ] Check every `app` command still works against the running dev app, including `shots`
+- [x] Move `app.ts`, `app-shots.ts`, `app-logs.ts`, `app-diff.ts` and their tests into `scripts/app/`: `cli.ts` (usage, flags and the commands), `bridge.ts` (calling the bridge and the page API), `shots.ts` (`shot`, `styleguide` and the listed shots), `shot-list.ts`, `images.ts` (framing and contact sheets), `logs.ts` and `diff.ts`. The package script stays `bun run app`
+- [x] `scripts/lib/`: `cli.ts` (the conventions: `runCommands` and `runScript`, flag checking, `print`), `files.ts` (`root`, `exists`, `run`), `dev-slot.ts`, and `test-projects.ts` with `git-history.sh` (the copies, which `app`, `setup` and the `test-projects` CLI use)
+- [x] `test-projects` and `setup` use the same runner: `help`, strict flags, `<cli>: <message>` errors. `setup --help` no longer runs setup. Hidden folders in `test-projects/` (Claude Code leaves a `.claude` there) are no longer taken for projects, which broke `missing` and so `setup`
+- [x] Fix the paths that would otherwise be wrong: knip's entries, `tauri-dev.sh`, comments, `agent-tooling.md`, `testing.md`, `git.md` and the `app-control` skill
+- [x] Check the commands against the running dev app, errors included. `shots main-demo-image` comes out byte for byte the same with the old scripts and the new. (Both differ from the committed image in the cover image and its alt field, so the website's shots are due a retake)
 
 ### Phase 4: Release scripts
 
-- [ ] Move `prepare-release.js`, `test-build.js` and `release-version.js` (and its test) to `scripts/release/` as TypeScript, with one shared prompt helper from `scripts/lib/`
-- [ ] Rename `test-build` to `prerelease`, and "test build" to "prerelease" in `releases.md`, `release.yml`'s comments and job names, and the scripts. Check whether the `-test.N` tag suffix should change too
-- [ ] Tidy what the move turns up, without changing what the scripts do
-- [ ] Point `release.yml` at the new `release-version.ts` (run with bun, as now)
-- [ ] Remove the `scripts/*.js` Oxlint ignore and the `release-version.test.ts` exclude in `scripts/tsconfig.json`, so the release scripts are checked like the rest
-- [ ] Verify: Vitest for the version helpers; run both scripts up to their first prompt and answer no. Danny checks the next real prerelease
+- [x] Move `prepare-release.js`, `test-build.js` and `release-version.js` (and its test) to `scripts/release/` as TypeScript: `prepare-release.ts`, `prerelease.ts` and `version.ts`. `ask` and `confirm` are in `scripts/lib/cli.ts` (readline: Bun's own `prompt` and `confirm` misread piped input), and commands go through `lib/`'s `run` and `dev-slot`'s `git`
+- [x] Rename `test-build` to `prerelease` (and `nextTestVersion` to `nextPrereleaseVersion`), and "test build" to "prerelease" in `releases.md`, AGENTS.md, `release.yml` (comments, step and job names, env and matrix keys) and `publish-release-notes.yml`'s comment. The GitHub release's name is now "Prerelease 1.2.2-test.1 (branch)". `prerelease` checks for the `publish-prerelease` job, so it tells a branch from before this change to rebase onto main
+- [x] Keep the `-test.N` tag suffix and the app's "Test build" title bar pill: they're what testers see, and "test" describes them well
+- [x] Tidy: the scripts use `runScript`, so `help`, strict flags and `<cli>: <message>` errors; failures throw instead of printing and exiting; `prepare-release`'s git commands are listed once and run from the same list; `run` now passes the terminal's input through, which git needs for the GPG passphrase
+- [x] Point `release.yml` at `scripts/release/version.ts` (run with bun, as before)
+- [x] Remove the `scripts/*.js` Oxlint ignore and the `release-version.test.ts` exclude, so the release scripts are checked like the rest. knip has them as entries
+- [x] Verify: the version tests pass; `version.ts` sets all three files (and the WiX version) and refuses no version; `remoteTags` reads GitHub's 62 tags (next prerelease 1.2.2-test.1); `prepare-release` stops when told not to release from a branch; `prerelease` refuses a dirty tree; both reject unknown flags. Danny checks the next real release and prerelease, since nothing past the first prompt can run without tagging
 
 ### Phase 5: Deps tooling
 
