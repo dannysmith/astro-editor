@@ -47,8 +47,8 @@ Test each behaviour at the cheapest level that can see it go wrong. Logic goes a
 | TS logic | `lib/` functions and CodeMirror state logic, asserting on the resulting text and selection | Plain inputs; a real `EditorView` from a shared helper. No `vi.mock` of our own modules |
 | TS flows | Data-safety rules and anything spanning store, hooks, queries and IPC: saving, loading, switching, renaming, deleting, quitting, git writes. AE's most important TS tests | Real stores, a real `QueryClient`, the real bindings, IPC faked with `mockIPC`, fake timers. `useEditorActions.test.tsx` is the model |
 | Components in jsdom | Components with logic a writer relies on that jsdom can see (a field's value and the store, the tag input's keys) | `renderWithProviders`, fixtures. Pure logic inside a component gets its own table test instead |
-| The running app | A few scripted data-safety scenarios through the agent bridge; screenshots for visual changes | `temp-test-projects/` copies |
-| By hand | Native menus, quitting with Cmd+Q, native dialogs, update install | A short checklist |
+| The running app | Driving the dev app with `bun run app` when a change needs it; screenshots for visual changes | `temp-test-projects/` copies |
+| By hand | Native menus, quitting with Cmd+Q, native dialogs, update install | |
 
 Rules that go with it: fake the outside world (IPC), never our own modules; an unstubbed command fails loudly; fake errors look like Rust's (strings); test names say the behaviour (no "should", no `test_`); several cases of one behaviour are a table (`it.each`, or a `for` loop with the case in the message); assertions are exact; Rust tests never `set_var`, they pass the environment in.
 
@@ -168,17 +168,17 @@ Done first, out of order, at Danny's request. `check_snapshot` and the path to `
 
 ### Phase 8: CI and checks
 
-- [ ] **Bindings drift:** `check:all` runs `export_bindings` and fails if `src/lib/bindings.ts` changed.
-- [ ] **Run CI's `checks` job on macOS** (the repo is public, so the runners are free), so macOS-only code and APFS behaviour (case-only renames) are tested. The Linux build job still compiles Linux. Check how much slower it is with the Rust cache.
-- [ ] **Run the HEIC tests there** (`cargo test heic -- --ignored`) once we've confirmed GitHub's macOS runner can decode HEVC. If it can't, they stay by-hand.
+- [x] **Bindings drift:** `committed_bindings_match_the_rust` (`bindings.rs`) exports the bindings to a temporary file and compares them with `src/lib/bindings.ts`, so `cargo test` fails while it's out of date, locally and in CI, without touching the working tree.
+- [x] **Run CI's `checks` job on macOS,** so macOS-only code and APFS behaviour (case-only renames) are tested. The Linux build job still compiles Linux; Clippy no longer sees Linux-only code, of which there's little. Without a cache the job took 6m45s (Clippy 2m40s, the test build 1m47s, the Rust tests 25s against 5s locally), against about 2.5 minutes on Linux with one; only `main` saves the cache, so its warm time shows after merging. It finishes alongside the Windows build either way.
+- [x] **Run the HEIC tests there:** GitHub's macOS runner decodes HEVC, and all three pass (`cargo test heic -- --ignored`, a step after `check:all`).
+- Both branch runs had GitHub's "capacity constraints" annotation on macOS arm64 runners: `checks` waited 10 minutes for one, and the macOS build job (alone, on the re-run) was dropped after 15 minutes without one. If that persists after merging, run the checks inside the macOS build job so a run needs one macOS runner.
 
-### Phase 9: `bun run app check`
+### Phase 9: scripted checks in the running app
 
-- [ ] A small command in `scripts/app.ts` that resets kitchen-sink's copy and runs five or six data-safety scenarios through the agent bridge against the real dev app, reading the file on disk and the app's state: type and wait (disk has the text; the editor's document and undo history weren't replaced), including bodies starting with blank lines, MDX imports and CRLF; a clean file follows disk; a dirty file wins over an outside write; a frontmatter edit changes only that key's line; switching files saves first; renaming a dirty file keeps the edits. Poll state with a timeout rather than sleeping; on failure print the app's log tail. Run before releases and after touching saving, loading, the watcher or the frontmatter writer. It would have caught the blank-line bug. Task 3 decides where the command finally lives.
-- [ ] A short by-hand checklist for quitting (Cmd+Q straight after typing; a save made to fail), in `releases.md`.
+Dropped. Scripted data-safety scenarios against the dev app (and a by-hand quitting checklist) would mostly re-check rules the TS flow and Rust tests already cover, for more setup to maintain. A fuller version may come back one day as its own task.
 
 ### Phase 10: Docs
 
-- [ ] Rewrite `testing.md` around the model above: the levels and what belongs where, the fakes and fixtures (`mockIPC` and the typed helper, `fixtures.ts`, `tempfile`, `test-data/`), naming and table conventions, the files to copy (`useEditorActions.test.tsx`, `editorStore.test.ts`, `projectSwitch.test.ts`, `tag-input.test.tsx`, `JsonField.test.tsx`, `git/remote.rs`, `preferences.rs`, `frontmatter/write.rs`), the snapshot workflow (`UPDATE_SNAPSHOTS=1`, review the diff), the ignored tests and how to run them, and `app check`. Drop the stale query-client advice.
+- [ ] Rewrite `testing.md` around the model above: the levels and what belongs where, the fakes and fixtures (`mockIPC` and the typed helper, `fixtures.ts`, `tempfile`, `test-data/`), naming and table conventions, the files to copy (`useEditorActions.test.tsx`, `editorStore.test.ts`, `projectSwitch.test.ts`, `tag-input.test.tsx`, `JsonField.test.tsx`, `git/remote.rs`, `preferences.rs`, `frontmatter/write.rs`), the snapshot workflow (`UPDATE_SNAPSHOTS=1`, review the diff), the ignored tests and how to run them. Drop the stale query-client advice.
 - [ ] Update `test-data/README.md` and the sub-folder READMEs, `AGENTS.md` (scripts, rules that change) and `editor.md` where the data-safety rules name their tests.
 - [ ] `bun run check:all` passes; run the suite shuffled once more.
