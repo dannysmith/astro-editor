@@ -3,43 +3,12 @@ import nlp from 'compromise'
 import {
   isExcludedContent,
   isRangeBeingEdited,
-  buildExclusionSet,
   getMatchRanges,
   isValidRange,
   processPosType,
 } from './pos-matching'
 import { POS_CONFIGS } from './constants'
-import type {
-  CompromiseDocument,
-  CompromiseMatch,
-  CompromiseMatches,
-  PosConfig,
-} from './types'
-
-/**
- * A stand-in for a Compromise document, matching each tag to the words given,
- * for the filtering rules. `processPosType` is also tested on real Compromise
- */
-function fakeDoc(
-  matchesByTag: Record<
-    string,
-    Array<{ text: string; offset?: { start: number; length: number } }>
-  >
-): CompromiseDocument {
-  return {
-    match: (tag: string): CompromiseMatches => {
-      const items = matchesByTag[tag] ?? []
-      return {
-        length: items.length,
-        forEach: (callback: (match: CompromiseMatch) => void) => {
-          for (const item of items) {
-            callback({ text: () => item.text, offset: item.offset })
-          }
-        },
-      }
-    },
-  }
-}
+import type { PosConfig } from './types'
 
 const config = (settingKey: PosConfig['settingKey']) =>
   POS_CONFIGS.find(c => c.settingKey === settingKey)!
@@ -85,54 +54,29 @@ describe('isRangeBeingEdited', () => {
   })
 })
 
-describe('buildExclusionSet', () => {
-  it("holds every tag's words in lowercase, skipping empty ones", () => {
-    const doc = fakeDoc({
-      '#Auxiliary': [{ text: 'Is' }, { text: '' }],
-      '#Modal': [{ text: 'can' }],
-    })
-
-    expect(buildExclusionSet(doc, ['#Auxiliary', '#Modal'])).toEqual(
-      new Set(['is', 'can'])
-    )
-  })
-})
-
 describe('getMatchRanges', () => {
-  it('uses the offsets a match has', () => {
-    const doc = fakeDoc({
-      '#Noun': [{ text: 'cat', offset: { start: 4, length: 3 } }],
-    })
+  it('tags each occurrence of a word by its own sentence', () => {
+    const text = 'I run every day. The run was long.'
+    const doc = nlp(text)
 
-    expect(getMatchRanges(doc, '#Noun', 'The cat ran.', new Set())).toEqual([
-      { from: 4, to: 7, text: 'cat' },
+    expect(getMatchRanges(doc, config('verbs'))).toEqual([
+      { from: 2, to: 5, text: 'run' },
+      { from: 25, to: 28, text: 'was' },
+    ])
+    // "I" is a pronoun
+    expect(getMatchRanges(doc, config('nouns'))).toEqual([
+      { from: 12, to: 15, text: 'day' },
+      { from: 21, to: 24, text: 'run' },
     ])
   })
 
-  it('finds every whole-word occurrence of a match without offsets', () => {
-    const doc = fakeDoc({ '#Noun': [{ text: 'cat' }, { text: 'test+case' }] })
-    const text = 'The cat saw a test+case and another cat, not a catalogue.'
+  it('leaves the punctuation around a word out of its range', () => {
+    const text = 'The “café” had cats.'
 
-    expect(getMatchRanges(doc, '#Noun', text, new Set())).toEqual([
-      { from: 4, to: 7, text: 'cat' },
-      { from: 36, to: 39, text: 'cat' },
-      { from: 14, to: 23, text: 'test+case' },
+    expect(getMatchRanges(nlp(text), config('nouns'))).toEqual([
+      { from: 5, to: 9, text: 'café' },
+      { from: 15, to: 19, text: 'cats' },
     ])
-  })
-
-  it('skips excluded, empty and blank matches', () => {
-    const doc = fakeDoc({
-      '#Noun': [
-        { text: 'He', offset: { start: 0, length: 2 } },
-        { text: '', offset: { start: 0, length: 0 } },
-        { text: '   ', offset: { start: 0, length: 3 } },
-        { text: 'cat', offset: { start: 9, length: 3 } },
-      ],
-    })
-
-    expect(
-      getMatchRanges(doc, '#Noun', 'He has a cat.', new Set(['he']))
-    ).toEqual([{ from: 9, to: 12, text: 'cat' }])
   })
 })
 
@@ -153,7 +97,7 @@ describe('isValidRange', () => {
 })
 
 describe('processPosType', () => {
-  it('highlights nouns but not pronouns, as Compromise tags them', () => {
+  it('highlights nouns but not pronouns', () => {
     const text = 'He saw a big cat. The cat ran.'
 
     expect(
@@ -164,7 +108,7 @@ describe('processPosType', () => {
     ])
   })
 
-  it('highlights verbs but not modals, as Compromise tags them', () => {
+  it('highlights verbs but not modals', () => {
     const text = 'She can run.'
 
     expect(
@@ -172,32 +116,26 @@ describe('processPosType', () => {
     ).toEqual([{ from: 8, to: 11, text: 'run' }])
   })
 
-  it('leaves out words in code and words being edited', () => {
-    const doc = fakeDoc({
-      '#Noun': [
-        { text: 'variable', offset: { start: 11, length: 8 } },
-        { text: 'text', offset: { start: 30, length: 4 } },
-        { text: 'cat', offset: { start: 39, length: 3 } },
-      ],
-    })
+  it('leaves out words in code and the word being edited', () => {
     const text = 'Some text `variable` and more text and a cat.'
 
-    expect(processPosType(doc, text, config('nouns'), 40, new Set())).toEqual([
+    expect(
+      processPosType(nlp(text), text, config('nouns'), 42, new Set())
+    ).toEqual([
+      { from: 5, to: 9, text: 'text' },
       { from: 30, to: 34, text: 'text' },
     ])
   })
 
   it('highlights a range once across parts of speech', () => {
-    const doc = fakeDoc({
-      '#Noun': [{ text: 'cat', offset: { start: 4, length: 3 } }],
-      '#Adjective': [{ text: 'cat', offset: { start: 4, length: 3 } }],
-    })
+    const text = 'The cat ran.'
     const processed = new Set<string>()
 
-    processPosType(doc, 'The cat ran.', config('nouns'), -1, processed)
+    processPosType(nlp(text), text, config('nouns'), -1, processed)
 
+    expect(processed).toEqual(new Set(['4-7']))
     expect(
-      processPosType(doc, 'The cat ran.', config('adjectives'), -1, processed)
+      processPosType(nlp(text), text, config('nouns'), -1, processed)
     ).toEqual([])
   })
 })

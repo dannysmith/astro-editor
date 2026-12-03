@@ -22,7 +22,6 @@ import { useProjectStore } from '../../../../store/projectStore'
 import { POS_CONFIGS } from './constants'
 import { readHighlights } from './highlights'
 import { processPosType } from './pos-matching'
-import type { CompromiseDocument } from './types'
 
 // State effects for highlight control
 export const updatePosDecorations = StateEffect.define<DecorationSet>()
@@ -90,7 +89,7 @@ function createPosDecorations(
 
   try {
     // Parse the text with compromise.js
-    const doc = nlp(text) as CompromiseDocument
+    const doc = nlp(text)
 
     // Process each enabled POS type using config-driven approach
     for (const config of POS_CONFIGS) {

@@ -3,12 +3,7 @@
  * These functions have no side effects and are easily testable.
  */
 
-import type {
-  CompromiseDocument,
-  CompromiseMatch,
-  MatchRange,
-  PosConfig,
-} from './types'
+import type { CompromiseDocument, MatchRange, PosConfig } from './types'
 import { warn as logWarn } from '@tauri-apps/plugin-log'
 
 /**
@@ -84,77 +79,41 @@ export function isRangeBeingEdited(
   )
 }
 
-/**
- * Build exclusion set from Compromise document for specified tags.
- * Returns lowercase text of all matches for the exclusion tags.
- */
-export function buildExclusionSet(
-  doc: CompromiseDocument,
-  exclusionTags: string[]
-): Set<string> {
-  const exclusions = new Set<string>()
-
-  for (const tag of exclusionTags) {
-    const matches = doc.match(tag)
-    matches.forEach((match: CompromiseMatch) => {
-      const matchText = match.text()
-      if (matchText) {
-        exclusions.add(matchText.toLowerCase())
-      }
-    })
-  }
-
-  return exclusions
+/** A word as Compromise's `json({ offset: true })` gives it */
+interface CompromiseTerm {
+  /** The word without the punctuation around it */
+  text: string
+  /** Where the word starts in the text, and its length */
+  offset: { start: number; length: number }
 }
 
 /**
- * Get match ranges from a Compromise document for a specific POS tag.
- * Handles both offset-based and regex-fallback matching.
+ * The words Compromise tags as `config`'s part of speech, other than those
+ * also tagged with one of its exclusions, each where it is in the text. A
+ * word is tagged in its sentence, so "run" can be a verb in one place and a
+ * noun in the next. Positions come only from `json`: a match has no offset
  */
 export function getMatchRanges(
   doc: CompromiseDocument,
-  tag: string,
-  text: string,
-  exclusions: Set<string>
+  config: PosConfig
 ): MatchRange[] {
-  const ranges: MatchRange[] = []
-  const matches = doc.match(tag)
+  const matches = (config.exclusionTags ?? []).reduce(
+    (view, tag) => view.not(tag),
+    doc.match(config.tag)
+  )
+  const json = matches.json({ offset: true }) as Array<{
+    terms: CompromiseTerm[]
+  }>
 
-  matches.forEach((match: CompromiseMatch) => {
-    const matchText = match.text()
-    if (
-      !matchText ||
-      matchText.trim().length === 0 ||
-      exclusions.has(matchText.toLowerCase())
-    ) {
-      return
-    }
-
-    // Try to get offset from Compromise first
-    const offset = match.offset
-    if (offset && offset.start >= 0 && offset.length > 0) {
-      ranges.push({
+  return json.flatMap(match =>
+    match.terms
+      .filter(term => term.text.trim() !== '')
+      .map(({ text, offset }) => ({
         from: offset.start,
         to: offset.start + offset.length,
-        text: matchText,
-      })
-    } else {
-      // Fallback: find all occurrences with word boundary checking
-      const escapedText = matchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const wordBoundaryRegex = new RegExp(`\\b${escapedText}\\b`, 'g')
-      const regexMatches = Array.from(text.matchAll(wordBoundaryRegex))
-
-      for (const regexMatch of regexMatches) {
-        ranges.push({
-          from: regexMatch.index,
-          to: regexMatch.index + regexMatch[0].length,
-          text: matchText,
-        })
-      }
-    }
-  })
-
-  return ranges
+        text,
+      }))
+  )
 }
 
 /**
@@ -203,13 +162,7 @@ export function processPosType(
   cursorPosition: number,
   processedRanges: Set<string>
 ): MatchRange[] {
-  // Build exclusion set if needed
-  const exclusions = config.exclusionTags
-    ? buildExclusionSet(doc, config.exclusionTags)
-    : new Set<string>()
-
-  // Get all potential match ranges
-  const ranges = getMatchRanges(doc, config.tag, text, exclusions)
+  const ranges = getMatchRanges(doc, config)
 
   // Filter to valid ranges and mark as processed
   const validRanges: MatchRange[] = []
