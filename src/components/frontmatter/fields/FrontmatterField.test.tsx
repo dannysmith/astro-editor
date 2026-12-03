@@ -26,143 +26,114 @@ const textbox = () => screen.getByRole('textbox')
 // `lib/field-control.test.ts`. These check each control renders the right
 // component, and what `FrontmatterField` adds to the choice
 describe('FrontmatterField', () => {
-  // [control, name, schema field, value, a check that the component is that control's]
-  it.each<[FieldControl, string, SchemaField | undefined, unknown, () => void]>(
-    [
-      [
-        'boolean',
-        'thing',
-        typed(FieldType.Boolean),
-        undefined,
-        () => screen.getByRole('switch'),
-      ],
-      [
-        'number',
-        'thing',
-        typed(FieldType.Number),
-        undefined,
-        () => screen.getByRole('spinbutton'),
-      ],
-      [
-        'date',
-        'thing',
-        typed(FieldType.Date),
-        undefined,
-        () => screen.getByText('Select date...'),
-      ],
-      [
-        'enum',
-        'thing',
-        typed(FieldType.Enum, { enumValues: ['a'] }),
-        undefined,
-        () => expect(screen.getByRole('combobox')).toHaveTextContent('(None)'),
-      ],
-      [
-        'reference',
-        'thing',
-        typed(FieldType.Reference, { reference: 'authors' }),
-        undefined,
-        () =>
-          expect(screen.getByRole('combobox')).toHaveTextContent(
-            'Select thing...'
-          ),
-      ],
-      [
-        'references',
-        'thing',
-        typed(FieldType.Array, {
-          subType: FieldType.Reference,
-          subReference: 'authors',
-        }),
-        undefined,
-        () =>
-          expect(screen.getByRole('combobox')).toHaveTextContent(
-            'Select thing...'
-          ),
-      ],
-      [
-        'image',
-        'thing',
-        typed(FieldType.Image),
-        undefined,
-        () => screen.getByText('Select Image'),
-      ],
-      [
-        'images',
-        'thing',
-        typed(FieldType.Array, { subType: FieldType.Image }),
-        ['a.png'],
-        () => screen.getByText('Add Image'),
-      ],
-      [
-        'json',
-        'thing',
-        typed(FieldType.Object),
-        { a: 1 },
-        () => screen.getByText('Edit as JSON'),
-      ],
-      [
-        'list',
-        'thing',
-        typed(FieldType.Array),
-        undefined,
-        () =>
-          expect(screen.getByPlaceholderText('Enter thing...')).toHaveRole(
-            'combobox'
-          ),
-      ],
-      [
-        'email',
-        'thing',
-        typed(FieldType.Email),
-        undefined,
-        () => expect(textbox()).toHaveProperty('type', 'email'),
-      ],
-      [
-        'url',
-        'thing',
-        typed(FieldType.URL),
-        undefined,
-        () => expect(textbox()).toHaveProperty('type', 'url'),
-      ],
-      [
-        'title',
-        'title',
-        undefined,
-        'A',
-        () => {
-          expect(textbox()).toHaveProperty('type', 'textarea')
-          screen.getByLabelText('Copy as slug')
-        },
-      ],
-      [
-        'description',
-        'description',
-        undefined,
-        'A',
-        () => {
-          expect(textbox()).toHaveProperty('type', 'textarea')
-          expect(
-            screen.queryByLabelText('Copy as slug')
-          ).not.toBeInTheDocument()
-        },
-      ],
-      [
-        'text',
-        'thing',
-        undefined,
-        'A',
-        () => expect(textbox()).toHaveProperty('type', 'text'),
-      ],
-    ]
-  )('renders the %s control', (_, name, field, value, check) => {
-    useEditorStore.setState({ frontmatter: { [name]: value } })
-    renderWithProviders(
-      <FrontmatterField name={name} label="Thing" field={field} />
-    )
+  const combobox = (text: string) => () =>
+    expect(screen.getByRole('combobox')).toHaveTextContent(text)
+  const inputType = (type: string) => () =>
+    expect(textbox()).toHaveProperty('type', type)
 
-    check()
-  })
+  // Each control, a field that gets it (named `thing` unless `name` says
+  // otherwise), and a check that the component is that control's
+  it.each<{
+    control: FieldControl
+    name?: string
+    field?: SchemaField
+    value?: unknown
+    check: () => void
+  }>([
+    {
+      control: 'boolean',
+      field: typed(FieldType.Boolean),
+      check: () => screen.getByRole('switch'),
+    },
+    {
+      control: 'number',
+      field: typed(FieldType.Number),
+      check: () => screen.getByRole('spinbutton'),
+    },
+    {
+      control: 'date',
+      field: typed(FieldType.Date),
+      check: () => screen.getByText('Select date...'),
+    },
+    {
+      control: 'enum',
+      field: typed(FieldType.Enum, { enumValues: ['a'] }),
+      check: combobox('(None)'),
+    },
+    {
+      control: 'reference',
+      field: typed(FieldType.Reference, { reference: 'authors' }),
+      check: combobox('Select thing...'),
+    },
+    {
+      control: 'references',
+      field: typed(FieldType.Array, {
+        subType: FieldType.Reference,
+        subReference: 'authors',
+      }),
+      check: combobox('Select thing...'),
+    },
+    {
+      control: 'image',
+      field: typed(FieldType.Image),
+      check: () => screen.getByText('Select Image'),
+    },
+    {
+      control: 'images',
+      field: typed(FieldType.Array, { subType: FieldType.Image }),
+      value: ['a.png'],
+      check: () => screen.getByText('Add Image'),
+    },
+    {
+      control: 'json',
+      field: typed(FieldType.Object),
+      value: { a: 1 },
+      check: () => screen.getByText('Edit as JSON'),
+    },
+    {
+      control: 'list',
+      field: typed(FieldType.Array),
+      check: () =>
+        expect(screen.getByPlaceholderText('Enter thing...')).toHaveRole(
+          'combobox'
+        ),
+    },
+    {
+      control: 'email',
+      field: typed(FieldType.Email),
+      check: inputType('email'),
+    },
+    { control: 'url', field: typed(FieldType.URL), check: inputType('url') },
+    {
+      control: 'title',
+      name: 'title',
+      value: 'A',
+      check: () => {
+        inputType('textarea')()
+        screen.getByLabelText('Copy as slug')
+      },
+    },
+    {
+      control: 'description',
+      name: 'description',
+      value: 'A',
+      check: () => {
+        inputType('textarea')()
+        expect(screen.queryByLabelText('Copy as slug')).not.toBeInTheDocument()
+      },
+    },
+    { control: 'text', value: 'A', check: inputType('text') },
+  ])(
+    'renders the $control control',
+    ({ name = 'thing', field, value, check }) => {
+      useEditorStore.setState({ frontmatter: { [name]: value } })
+      renderWithProviders(
+        <FrontmatterField name={name} label="Thing" field={field} />
+      )
+
+      check()
+    }
+  )
 
   it("gives the collection's own title field the title control", async () => {
     const notes = makeCollection({ name: 'notes' })
