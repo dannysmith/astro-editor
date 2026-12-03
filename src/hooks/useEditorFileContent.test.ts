@@ -1,37 +1,20 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { renderHook } from '@testing-library/react'
-import { useEditorFileContent } from './useEditorFileContent'
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
+import { createElement, type ReactNode } from 'react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import type { MarkdownContent } from '@/lib/bindings'
+import { makeFileEntry } from '@/test/fixtures'
+import { commandError, mockCommands } from '@/test/ipc'
+import { queryClient } from '../lib/query-client'
+import { queryKeys } from '../lib/query-keys'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
-import type { FileEntry } from '@/types'
+import { useEditorFileContent } from './useEditorFileContent'
 
-const query = vi.hoisted(() => ({
-  data: undefined as unknown,
-  dataUpdatedAt: 0,
-  error: null as Error | null,
-}))
-vi.mock('./queries/useFileContentQuery', () => ({
-  useFileContentQuery: () => ({
-    data: query.data,
-    dataUpdatedAt: query.dataUpdatedAt,
-    isLoading: false,
-    isError: query.error !== null,
-    error: query.error,
-  }),
-}))
+const file = makeFileEntry('blog/post')
+const contentKey = queryKeys.fileContent('/site', file.path)
 
-const file: FileEntry = {
-  id: 'post',
-  name: 'post.md',
-  path: '/test/content/blog/post.md',
-  extension: 'md',
-  collection: 'blog',
-  last_modified: null,
-  frontmatter: null,
-  is_entry: true,
-}
-
-const fromDisk = (raw: string, title: string) => ({
+const fromDisk = (raw: string, title: string): MarkdownContent => ({
   content: 'Body',
   frontmatter: { title },
   raw_frontmatter: raw,
@@ -39,30 +22,49 @@ const fromDisk = (raw: string, title: string) => ({
   frontmatter_error: null,
 })
 
+/** What reading the file gives: its content, or the error reading it fails with */
+let onDisk: MarkdownContent | Error
+
+/** Loads the open file as the editor does, and waits for the first read */
+async function loadFile() {
+  mockCommands({
+    parseMarkdownContent: () =>
+      onDisk instanceof Error ? commandError(onDisk.message) : onDisk,
+  })
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children)
+  renderHook(() => useEditorFileContent(), { wrapper })
+  await waitFor(() => {
+    const state = queryClient.getQueryState(contentKey)
+    expect(state?.status).not.toBe('pending')
+    expect(state?.fetchStatus).toBe('idle')
+  })
+}
+
+/** Reads the file again, as after a save or a change on disk */
+async function readAgain(content: MarkdownContent | Error) {
+  onDisk = content
+  await act(async () => {
+    await queryClient.refetchQueries({ queryKey: contentKey })
+    // Query tells components about new data on the next tick
+    await new Promise(resolve => setTimeout(resolve, 0))
+  })
+}
+
 describe('useEditorFileContent', () => {
   beforeEach(() => {
-    query.data = undefined
-    query.dataUpdatedAt = 0
-    query.error = null
-    useProjectStore.setState({ projectPath: '/test' })
-    useEditorStore.setState({
-      currentFile: file,
-      frontmatterBaseline: null,
-      lastSaveTimestamp: null,
-      isDirty: false,
-      isLoaded: false,
-      loadError: null,
-      frontmatterError: null,
-    })
+    onDisk = fromDisk('title: Hello', 'Hello')
+    useProjectStore.setState({ projectPath: '/site' })
+    useEditorStore.setState({ currentFile: file })
   })
 
-  it("marks the file loaded, with its frontmatter's error", () => {
-    query.data = {
+  it("marks the file loaded, with its frontmatter's error", async () => {
+    onDisk = {
       ...fromDisk('title: [', ''),
       frontmatter: {},
       frontmatter_error: 'did not find expected node content',
     }
-    renderHook(() => useEditorFileContent())
+    await loadFile()
 
     expect(useEditorStore.getState()).toMatchObject({
       isLoaded: true,
@@ -71,57 +73,59 @@ describe('useEditorFileContent', () => {
     })
   })
 
-  it("records why a file couldn't be loaded", () => {
-    query.error = new Error('Failed to read file')
-    renderHook(() => useEditorFileContent())
+  it("records why a file couldn't be loaded", async () => {
+    onDisk = new Error('Failed to read file')
+    await loadFile()
 
     expect(useEditorStore.getState().loadError).toBe('Failed to read file')
   })
 
-  it('stops showing the previous file once the file loads', () => {
+  it('stops showing the previous file once the file loads', async () => {
     useEditorStore.setState({
       heldFrontmatter: {
         values: { title: 'Previous' },
-        path: '/test/content/blog/previous.md',
+        path: '/site/src/content/blog/previous.md',
         collection: 'blog',
       },
     })
-    query.data = fromDisk('title: Hello', 'Hello')
-    renderHook(() => useEditorFileContent())
+    await loadFile()
 
     expect(useEditorStore.getState().heldFrontmatter).toBeNull()
   })
 
-  it("stops showing the previous file when the file can't be loaded", () => {
+  it("stops showing the previous file when the file can't be loaded", async () => {
     useEditorStore.setState({
       heldFrontmatter: {
         values: { title: 'Previous' },
-        path: '/test/content/blog/previous.md',
+        path: '/site/src/content/blog/previous.md',
         collection: 'blog',
       },
     })
-    query.error = new Error('Failed to read file')
-    renderHook(() => useEditorFileContent())
+    onDisk = new Error('Failed to read file')
+    await loadFile()
 
     expect(useEditorStore.getState().heldFrontmatter).toBeNull()
   })
 
-  it('keeps a loaded file when it fails to reload', () => {
-    useEditorStore.setState({ isLoaded: true })
-    query.error = new Error('Failed to read file')
-    renderHook(() => useEditorFileContent())
+  it('keeps a loaded file when it fails to reload', async () => {
+    await loadFile()
 
-    expect(useEditorStore.getState().loadError).toBeNull()
+    await readAgain(new Error('Failed to read file'))
+
+    expect(useEditorStore.getState()).toMatchObject({
+      isLoaded: true,
+      loadError: null,
+      editorContent: 'Body',
+    })
   })
 
-  it('keeps the first load as the baseline when our own save reloads', () => {
-    query.data = fromDisk('title: "Hello"', 'Hello')
-    const { rerender } = renderHook(() => useEditorFileContent())
+  it('keeps the first load as the baseline when our own save reloads', async () => {
+    onDisk = fromDisk('title: "Hello"', 'Hello')
+    await loadFile()
 
     // Our save wrote new text, which it keeps in the store, then the reload
     useEditorStore.setState({ rawFrontmatter: 'title: Hello!' })
-    query.data = fromDisk('title: Hello!', 'Hello!')
-    rerender()
+    await readAgain(fromDisk('title: Hello!', 'Hello!'))
 
     const state = useEditorStore.getState()
     expect(state.rawFrontmatter).toBe('title: Hello!')
@@ -131,50 +135,52 @@ describe('useEditorFileContent', () => {
     })
   })
 
-  it('keeps unsaved edits when the file changes on disk', () => {
+  it('keeps unsaved edits when the file changes on disk', async () => {
+    await loadFile()
     const editing = {
-      isLoaded: true,
       isDirty: true,
       editorContent: 'Unsaved words',
       frontmatter: { title: 'Mine' },
-      rawFrontmatter: 'title: Before',
+      rawFrontmatter: 'title: Hello',
     }
     useEditorStore.setState(editing)
-    query.data = { ...fromDisk('title: Theirs', 'Theirs'), content: 'Theirs' }
-    query.dataUpdatedAt = 1000
-    renderHook(() => useEditorFileContent())
+
+    await readAgain({
+      ...fromDisk('title: Theirs', 'Theirs'),
+      content: 'Theirs',
+    })
 
     expect(useEditorStore.getState()).toMatchObject(editing)
   })
 
-  it('ignores a read from before the last save, then takes the next one', () => {
+  it('ignores a read from before the last save, then takes the next one', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
     useEditorStore.setState({
       isLoaded: true,
       editorContent: 'Newer text',
       lastSaveTimestamp: 2000,
     })
-    query.data = { ...fromDisk('title: Old', 'Old'), content: 'Older text' }
-    query.dataUpdatedAt = 1000
-    const { rerender } = renderHook(() => useEditorFileContent())
 
+    vi.setSystemTime(1000)
+    onDisk = { ...fromDisk('title: Old', 'Old'), content: 'Older text' }
+    await loadFile()
     expect(useEditorStore.getState().editorContent).toBe('Newer text')
 
-    query.data = { ...fromDisk('title: New', 'New'), content: 'Newer text' }
-    query.dataUpdatedAt = 3000
-    rerender()
-
+    vi.setSystemTime(3000)
+    await readAgain({ ...fromDisk('title: New', 'New'), content: 'Newer text' })
     expect(useEditorStore.getState().rawFrontmatter).toBe('title: New')
   })
 
-  it('takes a change made outside the app as the baseline', () => {
-    query.data = fromDisk('title: "Hello"', 'Hello')
-    const { rerender } = renderHook(() => useEditorFileContent())
+  it('takes a change made outside the app as the baseline', async () => {
+    onDisk = fromDisk('title: "Hello"', 'Hello')
+    await loadFile()
 
-    query.data = fromDisk(
-      '# A comment added elsewhere\ntitle: "Hello"',
-      'Hello'
+    await readAgain(
+      fromDisk('# A comment added elsewhere\ntitle: "Hello"', 'Hello')
     )
-    rerender()
 
     expect(useEditorStore.getState().frontmatterBaseline).toEqual({
       values: { title: 'Hello' },
