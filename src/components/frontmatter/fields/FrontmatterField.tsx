@@ -37,8 +37,9 @@ export const FrontmatterField: React.FC<FrontmatterFieldProps> = ({
   const control = fieldControl(name, field, fieldValue, mappings)
 
   // A value the schema doesn't type, or a list that doesn't fit its type, is
-  // JSON because of what it holds. Once it has been in a file it stays JSON,
-  // so clearing or fixing it doesn't swap the control (and lose focus) mid-edit
+  // JSON because of what it holds. Once it has been in a file it stays JSON
+  // while that file is shown, so clearing or fixing it doesn't swap the
+  // control (and lose focus) mid-edit
   const [jsonFile, setJsonFile] = React.useState<string | null | undefined>(
     undefined
   )
@@ -46,6 +47,8 @@ export const FrontmatterField: React.FC<FrontmatterFieldProps> = ({
     control === 'json' &&
     fieldControl(name, field, undefined, mappings) !== 'json'
   if (isJsonForItsValue && jsonFile !== filePath) setJsonFile(filePath)
+  else if (jsonFile !== undefined && jsonFile !== filePath)
+    setJsonFile(undefined)
 
   switch (jsonFile === filePath ? 'json' : control) {
     case 'boolean':

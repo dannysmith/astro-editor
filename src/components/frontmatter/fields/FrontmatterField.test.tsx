@@ -232,7 +232,7 @@ describe('FrontmatterField', () => {
       expect(screen.getByText('Edit as JSON')).toBeInTheDocument()
     })
 
-    it('edits a list that does not fit its type as JSON, until the file changes', () => {
+    it('edits a list that does not fit its type as JSON, while the file is shown', () => {
       const strings = typed(FieldType.Array, { subType: FieldType.String })
       useEditorStore.setState({ frontmatter: { tags: ['react', 123] } })
       renderWithProviders(
@@ -248,6 +248,15 @@ describe('FrontmatterField', () => {
       act(() =>
         useEditorStore.setState({
           currentFile: makeFileEntry('posts/two'),
+          frontmatter: { tags: ['react'] },
+        })
+      )
+      expect(screen.queryByText('Edit as JSON')).not.toBeInTheDocument()
+
+      // Back in the first file, the fixed list gets the tag input
+      act(() =>
+        useEditorStore.setState({
+          currentFile: file,
           frontmatter: { tags: ['react'] },
         })
       )
