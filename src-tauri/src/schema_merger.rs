@@ -402,8 +402,10 @@ fn parse_field(
                 .map(|r| r.iter().cloned().collect())
                 .unwrap_or_default();
 
+            // A writer can leave out an object that isn't required, fields and all
+            let object_required = is_required && field_schema.default.is_none();
             for (nested_name, nested_schema) in properties {
-                let is_nested_required = nested_required.contains(nested_name);
+                let is_nested_required = object_required && nested_required.contains(nested_name);
                 let parsed =
                     parse_field(nested_name, nested_schema, is_nested_required, &full_path)?;
                 nested_fields.extend(parsed);
@@ -1262,7 +1264,9 @@ mod tests {
                 // (`additionalProperties: false`), which aren't records
                 "metadata.category: string, required, in metadata",
                 "metadata.priority: number, in metadata",
-                "meta.author.name: string, required, in meta.author",
+                // Required in `author`, but `meta` and `author` are optional, so a writer can
+                // leave the whole object out
+                "meta.author.name: string, in meta.author",
                 r#"meta.author.email: email, constraints {"format":"email"}, in meta.author"#,
                 "seo.image: image, in seo",
             ]
