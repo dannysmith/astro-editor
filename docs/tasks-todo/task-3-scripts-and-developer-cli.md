@@ -6,21 +6,59 @@ A review of `scripts/`, the package.json scripts and the developer workflow arou
 
 ## Where we are
 
-| Script                                           | Run by                                         | What                                                     |
-| ------------------------------------------------ | ---------------------------------------------- | -------------------------------------------------------- |
-| `app.ts` (+ `app-diff`, `app-logs`, `app-shots`) | Agents and Danny: `bun run app`                | Drive the dev app, screenshots, logs, website shots      |
-| `test-projects.ts`, `git-history.sh`             | `bun run test-projects`, `setup`               | Temp and external copies of the test projects (task 1)   |
-| `dev-slot.ts`                                    | `setup.ts`, `app.ts`, `tauri-dev.sh`           | Dev slots for worktrees                                  |
-| `setup.ts`                                       | `bun run setup`, worktrunk's `pre-start`       | Install, temp copies, slot, clone the Rust build         |
-| `tauri-dev.sh`                                   | `bun run tauri:dev`                            | Dev app with the slot's identity, log capture            |
-| `react-compiler-check.ts`                        | `check:all`                                    | Fails if the React Compiler skips a component            |
-| `prepare-release.js`, `test-build.js`            | Danny: `bun run prepare-release`, `test-build` | Releases (run with `node`, unlike the rest)              |
-| `release-version.js`                             | The two above and `release.yml`                | Version helpers                                          |
-| `starlight-components/generate.ts`               | By hand, when Starlight is upgraded            | Generates the bundled Starlight component list           |
+`scripts/` holds about 5,000 lines, more than half of it `bun run app`.
 
-`website/scripts/` has its own (`compose-images.mjs`, `generate-release-pages.ts`).
+| Script                                              | Lines | Run by                                         | What                                                                   |
+| --------------------------------------------------- | ----- | ---------------------------------------------- | ---------------------------------------------------------------------- |
+| `app.ts`                                            | 988   | Agents and Danny: `bun run app`                | The CLI, the bridge client, and the `shots` runner (about 330 lines)   |
+| `app-shots.ts`                                      | 1,048 | `app.ts`                                       | The website's shot list, plus framing, cropping and contact sheets     |
+| `app-logs.ts`, `app-diff.ts`                        | 450   | `app.ts`                                       | `app logs` and `app diff`                                              |
+| `test-projects.ts`, `git-history.sh`                | 240   | `bun run test-projects`, `setup`, `app`        | Temp and external copies of the test projects; also exports `run` and `exists` that `setup` uses |
+| `dev-slot.ts`                                       | 150   | `setup.ts`, `app.ts`, `test-projects.ts`, `tauri-dev.sh` | Dev slots for worktrees                                      |
+| `setup.ts`                                          | 127   | `bun run setup`, worktrunk's `pre-start`       | Install (app and website, then the website's `astro sync`), missing temp copies, `docs/tasks-todo/temporary`; in a worktree, a slot and clones of `src-tauri/target` and `.serena` |
+| `tauri-dev.sh`                                      | 25    | `bun run tauri:dev`                            | Dev app with the slot's identity, log capture                          |
+| `react-compiler-check.ts`                           | 78    | `check:all`                                    | Fails if the React Compiler skips a component                          |
+| `generate-icons.ts`                                 | 263   | Danny: `bun run generate-icons`                | Every copy of the app icon from `icons/` (needs Xcode, no sandbox)     |
+| `prepare-release.js`, `test-build.js`               | 370   | Danny: `bun run prepare-release`, `test-build` | Releases. Run with `node`, unlike the rest; each has its own `askQuestion` |
+| `release-version.js`                                | 124   | The two above, and `release.yml` (with `bun`)  | Version helpers                                                        |
+| `starlight-components/generate.ts`, `overrides.ts`  | 640   | By hand: `bun scripts/starlight-components/generate.ts` | The bundled Starlight component list                          |
 
-package.json has about 36 scripts. Several are only called through `check:all` and `fix:all` (`lint:fix`, `ast:fix`, `rust:clippy:fix`, `rust:fmt`…). Possible leftovers to check: `dev`, `preview`, `build` (may be Tauri's `beforeBuildCommand`), `tauri:check`, `test:all`, `test:coverage`, `knip`, `jscpd`. How often agents actually use each can be checked from session transcripts.
+Tests for `app-diff`, `app-logs`, `app-shots`, `dev-slot` and `release-version` run in Vitest. `website/scripts/` has its own (`compose-images.mjs`, `generate-release-pages.ts`), and `website/` its own package scripts.
+
+**`scripts/` is formatted but isn't typechecked or linted.** `tsconfig.json` includes only `src`, `tsconfig.node.json` only the two configs, and `.oxlintrc.json` ignores `scripts/**`. There's no `@types/bun`. A trial typecheck with Node's types found 113 errors: 76 in the Starlight generator, which uses TypeScript 6's JS API (TypeScript 7 has none; the script installs 6 into `node_modules/.cache`), 28 from the missing Bun types, and about ten real ones (`app.ts:909`, `test-projects.ts:160`, an unused import and unchecked indexing in `generate-icons.ts`, an implicit `any` in `setup.ts`, and `@babel/core` and the `.js` release helpers having no types).
+
+**package.json has 34 scripts.** `dev` and `build` are Tauri's `beforeDevCommand` and `beforeBuildCommand`, and CI's frontend job runs `build`. Use by agents, from 182 session transcripts (including subagents) since 2026-10-16:
+
+| Script | Uses | | Script | Uses |
+| --- | --- | --- | --- | --- |
+| `app` | 5,098 | | `ast:lint` | 36 |
+| `check:all` | 439 | | `compiler:check` | 33 |
+| `typecheck` | 297 | | `knip` | 22 (the hygiene skill) |
+| `test:run` | 129 | | `tauri:dev` | 12 (in docs; agents never run it) |
+| `lint` | 126 | | `test` (watch) | 11 |
+| `build` | 107 (about 40 in `website/` or test projects) | | `setup` | 10 |
+| `fix:all` | 104 | | `rust:test`, `rust:clippy` | 5 each |
+| `test-projects` | 57 | | `generate-icons`, `rust:fmt`, `tauri:build` | 2–3 each |
+| `format`, `format:check` | 51 each | | `jscpd` | 1 |
+
+Never used: `preview`, `test:coverage`, `tauri:check`, `test:all`, and directly `lint:fix`, `ast:fix`, `rust:clippy:fix` (`fix:all` runs them). `prepare-release` and `test-build` are Danny's and run by hand. `preview` came with the `npm create tauri` scaffold: it serves the built frontend in a browser, where none of the Tauri APIs exist. `tauri:check` and `test:all` are subsets of `check:all`.
+
+`bun run <name>` runs a `pre<name>` script first, as npm does, so a script can't be called `prerelease` alongside `release`.
+
+Within `app`: `eval` 964, `click` 467, `tree` 432, `key` 376, `state` 331, `shot` 313, `open` 303, `run` 279, `logs` 278, `status` 218, `open-project` 197, `reload` 121, `shots` 102, `fill` 89, `reset` 86, `styleguide` 77, `type` 62, `diff` 52, `resize` 28, `goto` 14, `cursor` 1. Most `eval`s are debugging that no command could anticipate: measuring layout and scroll positions, reading the CodeMirror view, waiting with `setTimeout`.
+
+**`check:all`** runs nine steps in sequence and takes about 22s warm (Vitest 9s, `cargo test` 7s, the rest 0–2s each). It stops at the first failure. `cargo test` prints about 360 lines, one per test. Agents usually redirect it to a log and grep.
+
+**Worktrees.** `.config/wt.toml` runs `setup` as worktrunk's `pre-start` hook. README and `CONTRIBUTING.md` show `wt switch -c <branch> -x claude`. What worktrunk 0.83 already does:
+
+- `wt switch -c <branch> --base origin/main` branches from the remote. Its default base is the local default branch, and nothing fetches first. A branch based on `origin/main` gets no upstream, since the names differ. There's no config setting for a default base, but an alias (`[aliases]` in user or project config) can fetch and then switch, and `wt switch` called from an alias still changes the shell's directory.
+- `wt list` shows uncommitted changes, commits ahead of and behind main, and unpushed commits, and dims worktrees that are safe to remove. It spots squash-merged branches too. `wt list --full` adds CI and PR status. `wt switch` with no branch opens a picker with diffs, and Alt-x removes the selected worktree.
+- `wt remove` deletes the branch only if it's merged (squash merges included). `wt step prune` removes every merged worktree older than a day. `--reap` stops processes running in the worktree, but not ones attached to a terminal, such as a `tauri:dev` started by hand.
+- `wt step copy-ignored` was considered when worktrees were set up and left out, so that `setup` doesn't depend on worktrunk.
+
+**Leftovers:** `.claude/settings.local.json` still allows writing to `~/dev/temp-git-repos-for-ae-testing`, which task 1 deleted. README's quick start says `setup` "creates a test Astro project".
+
+**Dependencies:** `bun outdated` takes about 0.3s per project. The test projects that track the current Astro are out of step with each other: `version-astro-7` is on `^7.4.14`, while the rest and `test-data/project-scan` are on `^7.4.13`. The frozen ones (`version-astro-5`, `-5-legacy`, `-6`, `version-starlight-astro-5`) pin exact versions, and the `deps-update` skill lists them by name. Every test project and `test-data/project-scan` commits what `astro sync` writes to `.astro/` (the collection schemas and type files). Only `project-scan` commits `.astro/data-store.json`, which only `astro dev` writes there.
 
 ## Goals
 
@@ -32,20 +70,70 @@ package.json has about 36 scripts. Several are only called through `check:all` a
 - **`setup` does everything a new worktree needs.** Task 1 added the test projects' temp copies and `website/`'s install and sync. Check nothing else is still done by hand.
 - **Rationalise package.json scripts.** Check how often agents use each, and look at naming. Clear out any that aren't useful, but keep the useful ones: agents know about them.
 
-## Open questions
+## Decisions
 
-- A single internal CLI, or keep `bun run app` for the app and add separate scripts?
-- Should the `.js` release scripts become `.ts` run with bun, like the rest?
-- Does the worktree helper live in this repo, in worktrunk config, or in Danny's dotfiles?
-- What should the deps tooling do: report only, or also apply mechanical updates to the test projects?
+- **No umbrella CLI.** `bun run <name>` is already the top level. `bun run app` stays the app's CLI and only the app's; the other scripts stay separate.
+- **The CLIs behave alike** (`app`, `test-projects`, `deps`, the release scripts, `setup` where it applies): `help` and `--help` print usage, unknown commands and flags are errors, and errors print as `<cli>: <message>` to stderr with exit code 1. They're allowed to differ where there's a reason to, not by accident. `app` already works this way, so the others follow it.
+- **`scripts/` gets the same checks as `src/`:** typechecked (with Bun's types) and linted by Oxlint, as well as formatted, wherever that makes sense. The Starlight generator runs on TypeScript 6's API, so it may stay out of the typecheck.
+- **`app` becomes a folder,** `scripts/app/` (the CLI, the bridge client, the shots runner, the shot list, images, logs, diff, with their tests). Code more than one CLI uses goes in `scripts/lib/` (running commands, `exists`, the prompt helper, usage and errors). Nothing goes there for a single caller.
+- **Release scripts move to `scripts/release/`,** in TypeScript run with bun, sharing one prompt helper. They're Danny's and run by hand. Names: `bun run prepare-release` stays, since preparing is what it does (CI does the releasing), and `test-build` becomes `bun run prerelease`, since it makes a prerelease on GitHub. The docs and comments call those "prereleases" rather than "test builds". There must be no `release` script, or bun would run `prerelease` before it. The `-test.N` tag suffix stays unless we decide otherwise: `release.yml` and the version helpers read it.
+- **`check:all` stays as it is.** It takes about 22s, its output is predictable, and agents can grep a log of it.
+- **package.json:** remove `preview`, `tauri:check`, `test:all` and `test:coverage`, with `@vitest/coverage-v8`, Vitest's coverage config and the `coverage/` ignore. An agent that wants coverage can run it directly.
+- **Worktrees: worktrunk does it.** Danny adds an alias to his user worktrunk config (it works in any repo): `new = "git fetch origin {{ default_branch }} && wt switch --create {{ args }} --base origin/{{ default_branch }}"`. Then `wt list` shows them, and `wt remove` and `wt step prune` clean up. The repo's docs stop suggesting `-x claude`.
+- **`setup` stays as it is.** Creating a worktree is quick, and a few minutes would be fine anyway.
+- **Test-project settings per dev slot: deferred.** A settings file per test project could make the dev app behave differently from a user's, and newer work on `main` touches local config files. New slots keep applying settings with `app eval` as the READMEs say.
+- **Deps tooling** (`scripts/deps.ts`):
+  - `bun run deps` reports what's outdated across the app, every Astro site that isn't frozen (`test-projects/` and `test-data/project-scan`), `website/` and Cargo. It's read-only and should be quick to take in: one section per project, majors marked, up-to-date and frozen projects listed on one line each, versions that differ between the sites called out, and any nested `@codemirror/*` or `@lezer/*` copies in the lockfile flagged.
+  - `bun run deps update-sites` updates every non-frozen Astro site to the same versions, then runs `astro sync` and `astro build` in each, and briefly `astro dev` where `.astro/data-store.json` is committed, so every committed generated file is current. It ends by listing what changed. It stops at a new Astro major: the skill freezes the old `version-astro-<n>` first. Reviewing changes, snapshots and `test-projects reset` stay with the `deps-update` skill.
+  - The list of frozen projects lives in one place in the scripts, and the skill points to it.
+- **Leftovers** (Phase 7): README's `setup` wording, the stale `temp-git-repos-for-ae-testing` path in `.claude/settings.local.json` (Danny's file; the sandbox can't write it), and the version drift between the tracking test projects, which `update-sites` fixes.
 
 ## Phases
 
 ### Phase 1: Review and decide
 
-- [ ] Review the scripts and package.json scripts (with usage from session transcripts), and the worktree workflow against what worktrunk already does
-- [ ] Settle the open questions with Danny and record the decisions here
+- [x] Review the scripts and package.json scripts (with usage from session transcripts), and the worktree workflow against what worktrunk already does
+- [x] Settle the open questions with Danny and record the decisions here
 
-### Phase X: [TO PLAN]
+### Phase 2: Check `scripts/`, and trim package.json
 
-To plan from the decisions.
+- [ ] Add `@types/bun`, and typecheck `scripts/` as part of `typecheck` (in `tsconfig.node.json` or a config of its own); decide whether the Starlight generator is typed or left out
+- [ ] Stop Oxlint ignoring `scripts/**`, with overrides only where a script needs one (`console` is how a CLI talks)
+- [ ] Fix what they find (the trial run found about ten real errors). The `.js` release scripts stay out until Phase 4
+- [ ] Remove `preview`, `tauri:check`, `test:all`, `test:coverage`, `@vitest/coverage-v8`, Vitest's coverage config and the `coverage/` ignore
+- [ ] `check:all`, and knip for anything the removals left behind
+
+### Phase 3: `scripts/app/`, `scripts/lib/` and one way of behaving
+
+- [ ] Move `app.ts`, `app-shots.ts`, `app-logs.ts`, `app-diff.ts` and their tests into `scripts/app/`, splitting the CLI, the bridge client and the shots runner. No change in behaviour. The package script stays `bun run app`
+- [ ] `scripts/lib/` for what more than one script uses (`run` and `exists`, now in `test-projects.ts`; usage and errors)
+- [ ] Bring `test-projects` and `setup` into line with the conventions above
+- [ ] Update the paths in `agent-tooling.md`, the `app-control` skill, AGENTS.md and knip's config
+- [ ] Check every `app` command still works against the running dev app, including `shots`
+
+### Phase 4: Release scripts
+
+- [ ] Move `prepare-release.js`, `test-build.js` and `release-version.js` (and its test) to `scripts/release/` as TypeScript, with one shared prompt helper from `scripts/lib/`
+- [ ] Rename `test-build` to `prerelease`, and "test build" to "prerelease" in `releases.md`, `release.yml`'s comments and job names, and the scripts. Check whether the `-test.N` tag suffix should change too
+- [ ] Tidy what the move turns up, without changing what the scripts do
+- [ ] Point `release.yml` at the new `release-version.ts` (run with bun, as now)
+- [ ] Verify: Vitest for the version helpers; run both scripts up to their first prompt and answer no. Danny checks the next real prerelease
+
+### Phase 5: Deps tooling
+
+- [ ] `scripts/deps.ts` with `bun run deps` (the report) and `bun run deps update-sites`, as decided above
+- [ ] The frozen projects listed once, in the scripts
+- [ ] Run `update-sites` for real, which fixes the drift between the tracking projects, and commit the result
+- [ ] Update the `deps-update` skill to use both commands (its files are write-protected in the sandbox, so Danny approves the edit)
+
+### Phase 6: Worktrees
+
+- [ ] Danny adds the `new` alias to his user worktrunk config (`~/.config/worktrunk/config.toml`)
+- [ ] README, `CONTRIBUTING.md` and `agent-tooling.md`: `wt switch -c <branch>` without `-x claude`, branching from `origin/main` (`--base origin/main`), and `wt list`, `wt remove` and `wt step prune` for cleaning up
+
+### Phase 7: Leftovers and docs
+
+- [ ] README's quick start: what `setup` actually does
+- [ ] Danny removes the stale path from `.claude/settings.local.json`
+- [ ] AGENTS.md's Scripts list and "Where things live", `releases.md` and `agent-tooling.md` match the new layout and names
+- [ ] `check:all`, then move this doc to `docs/tasks-done/`
