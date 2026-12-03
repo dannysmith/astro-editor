@@ -61,7 +61,7 @@ Release builds have no Rust cache and always build cold. They couldn't restore `
 
 Runs on pushes to `main`, on a PR while it has the `ci` label, and by manual dispatch. Changes only to `docs/`, `website/` or top-level `*.md` don't trigger it.
 
-- **`checks`** runs `bun run check:all` on Ubuntu.
+- **`checks`** runs `bun run check:all` on macOS, so the macOS-only code and APFS's case-insensitive paths are tested, then the HEIC conversion tests, which are ignored elsewhere. Linux-only code is only compiled, by the `build` job.
 - **`build`** runs `tauri build` on each platform without Apple signing or a release. It builds native arm64 only on macOS and turns off LTO and allows 16 codegen units through `CARGO_PROFILE_RELEASE_*`, to save time. It doesn't use `--debug`, which would compile dev-only code such as the agent bridge.
 - **The Windows build is launched as a smoke test.** The step fails if `astro-editor.exe` exits within 20 seconds, and prints its stdout and stderr, where a Rust panic lands. A build that compiles can still crash at startup, and Windows is the one platform that isn't tried by hand before a release. CI builds have no telemetry compiled in, so these runs never count as installs.
 - **Only `main` saves the Rust cache.** A PR can restore caches from its own branch and from `main`, not from other PRs, so this gives every PR a warm cache without filling the 10 GB repo limit.

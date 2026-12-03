@@ -29,7 +29,9 @@ jobs:
       cancel-in-progress: true
     permissions:
       contents: read
-    runs-on: ubuntu-22.04
+    # macOS, so the macOS-only code and APFS (case-insensitive paths) are
+    # tested. The build job still compiles for Linux and Windows
+    runs-on: macos-15
     timeout-minutes: 20
     # No debug info: faster test builds and a smaller cache. Failing tests still
     # report file:line, but backtraces lose line numbers.
@@ -49,11 +51,6 @@ jobs:
         with:
           node-version: 'lts/*'
 
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
@@ -68,6 +65,11 @@ jobs:
 
       - name: Run checks
         run: bun run check:all
+
+      # Ignored by default, since a sandbox can't reach macOS's HEVC decoder
+      - name: Convert HEIC photos
+        working-directory: src-tauri
+        run: cargo test heic -- --ignored
 
   build:
     if: >-
