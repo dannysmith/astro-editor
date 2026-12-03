@@ -1,4 +1,5 @@
 import type { Tag } from '../ui/tag-input'
+import { booleanDefault, type SchemaField } from '../../lib/schema'
 
 /**
  * Helper function to convert Tag objects back to string arrays
@@ -13,6 +14,20 @@ export const tagsToStringArray = (tags: Tag[]): string[] =>
  */
 export const showsEmojiButton = (name: string, platform?: string): boolean =>
   platform === 'macos' && name.split('.').at(-1) === 'emoji'
+
+/**
+ * Whether a boolean field's switch is on: the file's value (`true`, or the
+ * text "true") when it sets one, otherwise the schema's default
+ */
+export const switchIsOn = (
+  value: unknown,
+  field: SchemaField | undefined
+): boolean => {
+  if (value === undefined || value === null || value === '') {
+    return booleanDefault(field)
+  }
+  return value === true || value === 'true'
+}
 
 /**
  * Helper function to safely convert frontmatter values to strings

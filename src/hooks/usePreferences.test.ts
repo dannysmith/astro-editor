@@ -9,7 +9,7 @@ describe('usePreferences', () => {
     vi.fn<(settings: ProjectSettingsData) => Promise<void>>()
 
   beforeEach(() => {
-    updateProjectSettings.mockReset().mockResolvedValue(undefined)
+    updateProjectSettings.mockResolvedValue(undefined)
     useProjectStore.setState({
       currentProjectId: 'site-1234',
       projectSettings: {

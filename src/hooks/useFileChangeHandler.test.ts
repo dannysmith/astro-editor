@@ -42,7 +42,6 @@ const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
 
 describe('useFileChangeHandler', () => {
   beforeEach(() => {
-    invalidateSpy.mockClear()
     useProjectStore.setState({ projectPath: '/project' })
     useEditorStore.setState({
       currentFile: openFile,

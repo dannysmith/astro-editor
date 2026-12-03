@@ -1,33 +1,21 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import type { GlobalSettings, Highlights } from '@/lib/bindings'
+import { describe, it, expect, beforeEach } from 'vitest'
+import type { Highlights } from '@/lib/bindings'
 import { useProjectStore } from '@/store/projectStore'
+import { makeGlobalSettings } from '@/test/fixtures'
+import { mockCommands } from '@/test/ipc'
 import {
   readHighlights,
   toggleAllHighlights,
   toggleHighlight,
 } from './highlights'
 
-vi.mock('@/lib/bindings', () => ({
-  commands: {
-    saveGlobalSettings: vi.fn(() =>
-      Promise.resolve({ status: 'ok', data: null })
-    ),
-  },
-}))
-
-const off: Highlights = {
-  nouns: false,
-  verbs: false,
-  adjectives: false,
-  adverbs: false,
-  conjunctions: false,
-}
+const off: Highlights = makeGlobalSettings().general.highlights
 
 function withHighlights(highlights: Partial<Highlights>) {
   useProjectStore.setState({
-    globalSettings: {
-      general: { highlights: { ...off, ...highlights } },
-    } as unknown as GlobalSettings,
+    globalSettings: makeGlobalSettings({
+      highlights: { ...off, ...highlights },
+    }),
   })
 }
 
@@ -35,7 +23,10 @@ function withHighlights(highlights: Partial<Highlights>) {
 const current = () => readHighlights(useProjectStore.getState().globalSettings)
 
 describe('copyedit highlights', () => {
-  beforeEach(() => withHighlights({}))
+  beforeEach(() => {
+    mockCommands({ saveGlobalSettings: () => null })
+    withHighlights({})
+  })
 
   it('treats every highlight as off until the settings have loaded', () => {
     expect(readHighlights(null)).toEqual(off)

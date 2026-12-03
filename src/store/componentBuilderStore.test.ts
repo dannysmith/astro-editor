@@ -1,36 +1,22 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
 import type { EditorView } from '@codemirror/view'
 import type { ImportPlan, MdxComponent, PropImports } from '@/types'
-import { commands } from '@/lib/bindings'
+import type { commands } from '@/lib/bindings'
+import { queryClient } from '../lib/query-client'
+import { queryKeys } from '../lib/query-keys'
 import { toast } from '../lib/toast'
-import { insertSnippet } from '../lib/editor/commands/insertSnippet'
+import { commandError, mockCommands } from '../test/ipc'
+import { makeEditor } from '../test/editor'
+import { makeCollection, makeFileEntry, makeScan } from '../test/fixtures'
 import { useComponentBuilderStore } from './componentBuilderStore'
 import { useEditorStore } from './editorStore'
 import { useProjectStore } from './projectStore'
 
-vi.mock('@/lib/bindings', () => ({
-  commands: { planComponentImport: vi.fn() },
-}))
-// Whether the project adds component imports
-const addsImports = vi.hoisted(() => ({ value: true }))
-vi.mock('../lib/project-scan', async () => {
-  const { makeCollection, makeScan } = await import('../test/fixtures')
-  return {
-    getProjectScan: () =>
-      makeScan([], {
-        addComponentImports: { value: addsImports.value, source: 'set' },
-      }),
-    getCollection: (name: string) =>
-      name === 'notes' ? makeCollection({ name }) : undefined,
-  }
-})
-vi.mock('../lib/editor/commands/insertSnippet', () => ({
-  insertSnippet: vi.fn(),
-  isOnEmptyLine: () => true,
-}))
-vi.mock('../lib/toast', () => ({ toast: { error: vi.fn() } }))
+type PlanComponentImport = (
+  ...args: Parameters<typeof commands.planComponentImport>
+) => Promise<ImportPlan | null>
 
-const planComponentImport = vi.mocked(commands.planComponentImport)
+let planComponentImport: ReturnType<typeof vi.fn<PlanComponentImport>>
 
 /** A component with an image prop and a collection-entry prop */
 const figure: MdxComponent = {
@@ -75,8 +61,14 @@ function planWith(names: Record<string, string> = {}): ImportPlan {
   }
 }
 
-function answer(plan: ImportPlan | null) {
-  return { status: 'ok' as const, data: plan }
+/** The site's scan, with the project setting that decides whether to plan imports */
+function seedScan(addComponentImports: boolean) {
+  queryClient.setQueryData(
+    queryKeys.collections('/site'),
+    makeScan([makeCollection({ name: 'notes' })], {
+      addComponentImports: { value: addComponentImports, source: 'set' },
+    })
+  )
 }
 
 /** The picks the last plan was asked for */
@@ -84,88 +76,77 @@ function lastPicks(): PropImports | undefined {
   return planComponentImport.mock.lastCall?.[6]
 }
 
-/** The snippet the last insert put in the editor */
-function inserted(): string | undefined {
-  return vi.mocked(insertSnippet).mock.lastCall?.[1]
-}
-
-const view = { state: { doc: { toString: () => 'Body' } } } as EditorView
-
-/** Opens the builder on Figure and waits for its first plan */
-async function select() {
+/** Opens the builder on Figure in an empty editor, and waits for its first plan */
+async function select(): Promise<EditorView> {
+  const view = makeEditor('')
   useComponentBuilderStore.getState().open(view)
   useComponentBuilderStore.getState().selectComponent(figure)
   await vi.waitFor(() =>
     expect(useComponentBuilderStore.getState().planning).toBe(false)
   )
+  return view
 }
 
 /** Promises that settle when told to, for answers that arrive out of order */
 function deferred() {
   let resolve: (plan: ImportPlan | null) => void = () => {}
-  const promise = new Promise<ReturnType<typeof answer>>(r => {
-    resolve = plan => r(answer(plan))
-  })
+  const promise = new Promise<ImportPlan | null>(r => (resolve = r))
   return { promise, resolve }
 }
 
 const flush = () => new Promise(r => setTimeout(r, 0))
 
 describe('componentBuilderStore imports', () => {
+  beforeAll(() => {
+    // Inserting focuses the editor, which measures it on the next frame, and
+    // jsdom has no layout to measure
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  })
+
   beforeEach(() => {
-    vi.clearAllMocks()
-    planComponentImport.mockResolvedValue(answer(planWith()))
-    addsImports.value = true
+    planComponentImport = vi.fn<PlanComponentImport>(() =>
+      Promise.resolve(planWith())
+    )
+    mockCommands({ planComponentImport })
+    seedScan(true)
     useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       isLoaded: true,
-      currentFile: {
-        id: 'notes/a',
-        path: '/site/src/content/notes/a.mdx',
-        name: 'a',
-        extension: 'mdx',
-        collection: 'notes',
-        last_modified: null,
-        frontmatter: null,
-        is_entry: true,
-      },
+      currentFile: makeFileEntry('notes/a', { extension: 'mdx' }),
       imports: '',
       isDirty: false,
     })
   })
 
   it('adds the planned import on insert', async () => {
-    await select()
+    const view = await select()
     await useComponentBuilderStore.getState().insert()
+    expect(view.state.doc.toString()).toBe('<Figure />')
     expect(useEditorStore.getState().imports).toBe(planWith().imports)
     expect(useEditorStore.getState().isDirty).toBe(true)
   })
 
   it("doesn't insert into a file opened while it plans", async () => {
-    await select()
+    const view = await select()
     const pending = deferred()
     planComponentImport.mockReturnValueOnce(pending.promise)
 
     const inserting = useComponentBuilderStore.getState().insert()
     useEditorStore.setState({
       isLoaded: true,
-      currentFile: {
-        ...useEditorStore.getState().currentFile!,
-        id: 'notes/b',
-        path: '/site/src/content/notes/b.mdx',
-      },
+      currentFile: makeFileEntry('notes/b', { extension: 'mdx' }),
     })
     pending.resolve(planWith())
     await inserting
 
-    expect(insertSnippet).not.toHaveBeenCalled()
+    expect(view.state.doc.toString()).toBe('')
     expect(useEditorStore.getState().imports).toBe('')
   })
 
   it('plans again on insert, against the file as it is then', async () => {
     const pending = deferred()
     planComponentImport.mockReturnValueOnce(pending.promise)
-    useComponentBuilderStore.getState().open(view)
+    useComponentBuilderStore.getState().open(makeEditor(''))
     useComponentBuilderStore.getState().selectComponent(figure)
 
     // Insert before the first plan arrives, after the block changed on disk
@@ -176,15 +157,16 @@ describe('componentBuilderStore imports', () => {
   })
 
   it('still inserts, and can insert again, when planning throws', async () => {
-    await select()
+    const view = await select()
+    // An IPC failure, which the bindings rethrow, rather than a Rust error
     planComponentImport.mockRejectedValue(new Error('IPC failed'))
     await useComponentBuilderStore.getState().insert()
-    expect(insertSnippet).toHaveBeenCalledTimes(1)
+    expect(view.state.doc.toString()).toBe('<Figure />')
     expect(useEditorStore.getState().imports).toBe('')
 
-    await select()
+    const again = await select()
     await useComponentBuilderStore.getState().insert()
-    expect(insertSnippet).toHaveBeenCalledTimes(2)
+    expect(again.state.doc.toString()).toBe('<Figure />')
   })
 
   it('adds nothing with the switch off', async () => {
@@ -195,7 +177,7 @@ describe('componentBuilderStore imports', () => {
   })
 
   it("doesn't plan when the project setting is off", async () => {
-    addsImports.value = false
+    seedScan(false)
     await select()
     expect(planComponentImport).not.toHaveBeenCalled()
     expect(useComponentBuilderStore.getState().importPlan).toBeNull()
@@ -204,7 +186,7 @@ describe('componentBuilderStore imports', () => {
   it('drops a plan that arrives after going back to the list', async () => {
     const pending = deferred()
     planComponentImport.mockReturnValueOnce(pending.promise)
-    useComponentBuilderStore.getState().open(view)
+    useComponentBuilderStore.getState().open(makeEditor(''))
     useComponentBuilderStore.getState().selectComponent(figure)
     useComponentBuilderStore.getState().back()
 
@@ -223,6 +205,7 @@ describe('componentBuilderStore imports', () => {
     void useComponentBuilderStore.getState().setImage('image', rocket)
     void useComponentBuilderStore.getState().setEntry('related', first)
     // The second pick builds on the first
+    await vi.waitFor(() => expect(planComponentImport).toHaveBeenCalledTimes(3))
     expect(lastPicks()).toEqual({
       images: [{ ...rocket, prop: 'image' }],
       entries: [{ ...first, prop: 'related' }],
@@ -238,44 +221,44 @@ describe('componentBuilderStore imports', () => {
   })
 
   it('inserts picks as the names they were imported and loaded as', async () => {
-    await select()
+    const view = await select()
     planComponentImport.mockResolvedValue(
-      answer(planWith({ image: 'rocket', related: 'firstArticle' }))
+      planWith({ image: 'rocket', related: 'firstArticle' })
     )
     await useComponentBuilderStore.getState().setImage('image', rocket)
     await useComponentBuilderStore.getState().setEntry('related', first)
     await useComponentBuilderStore.getState().insert()
-    expect(inserted()).toContain('image={rocket}')
-    expect(inserted()).toContain('related={firstArticle}')
+    expect(view.state.doc.toString()).toBe(
+      '<Figure image={rocket} related={firstArticle} />'
+    )
   })
 
   it('inserts picks as their path and id when there are no imports', async () => {
     // With the switch off, or when nothing could be planned
     for (const off of [true, false]) {
-      await select()
+      const view = await select()
       await useComponentBuilderStore.getState().setImage('image', rocket)
       await useComponentBuilderStore.getState().setEntry('related', first)
       if (off) {
         useComponentBuilderStore.getState().setAddImport(false)
       } else {
-        planComponentImport.mockResolvedValue(answer(null))
+        planComponentImport.mockResolvedValue(null)
       }
       await useComponentBuilderStore.getState().insert()
-      expect(inserted()).toContain('image="./rocket.png"')
-      expect(inserted()).toContain('related="first-article"')
+      expect(view.state.doc.toString(), `switch off: ${off}`).toBe(
+        '<Figure image="./rocket.png" related="first-article" />'
+      )
     }
   })
 
   it("drops an image that can't be imported", async () => {
+    const error = vi.spyOn(toast, 'error')
     await select()
-    planComponentImport.mockResolvedValueOnce({
-      status: 'error',
-      error: 'b.png is in public/',
-    })
+    planComponentImport.mockReturnValueOnce(commandError('b.png is in public/'))
     await useComponentBuilderStore
       .getState()
       .setImage('image', { file_name: 'b.png', specifier: '/public/b.png' })
-    expect(toast.error).toHaveBeenCalledWith('Couldn’t use that image', {
+    expect(error).toHaveBeenCalledWith('Couldn’t use that image', {
       description: 'b.png is in public/',
     })
     expect(useComponentBuilderStore.getState().images).toEqual({})

@@ -1,14 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { useGitPanelStore } from './gitPanelStore'
-
-beforeEach(() =>
-  useGitPanelStore.setState({
-    added: {},
-    renamedFrom: {},
-    staging: null,
-    messages: {},
-  })
-)
 
 describe('rememberAdded', () => {
   it('keeps each file once', () => {

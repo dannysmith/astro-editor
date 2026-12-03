@@ -79,14 +79,45 @@ Rules that go with it: fake the outside world (IPC), never our own modules; an u
 
 ### Phase 4: TypeScript sweep
 
-Go file by file, moving each to the new fakes and fixtures as it's touched, so nothing is migrated twice. Run the suite shuffled (`--sequence.shuffle`) at the end.
+Done by four agents working in parallel on separate files, then reviewed. Their per-file reports are in `docs/tasks-todo/temporary/phase-4-*.md`. Vitest went from 1,177 tests to 956, passing on three shuffled seeds. Each agent broke the main rules in the source one at a time and saw the tests fail (about 25 checks in all).
 
-- [ ] **Delete** `editorCommands.test.ts` and `useEditorSetup.test.ts`, first moving any real tests out (the two store integration files went in phase 3).
-- [ ] **Trim** to the behaviour that matters, using tables for repeated cases: `urls/detection` (49 → ~15), `headings` (after the dead code), `dragdrop/fileProcessing`, `paste/handlers` (its `isClipboardUrl` part is done), `formatting`, `CommandRegistry`, `pos-matching`, `schema` (one rename map tested three times; consider testing it against real Rust output), `object-utils`, `dates`, `files/sorting`, `files/fileProcessing`, `files/filtering`, `updateStore` (24 tests of setters → ~4), `uiStore`, `useEditorHandlers`, `CommandPalette`.
-- [ ] **Rewrite on a real view:** the editor tests that assert the exact transaction passed to a mocked `dispatch` (five files), and the URL click tests with the real detection functions instead of hand-typed ranges.
-- [ ] **Frontmatter components:** move `fieldControl()` dispatch and the boolean switch's on/off rule into table tests of the pure functions; keep only wiring, label and stickiness tests as renders. `fields/utils.test.tsx` (45 tests of a `map` and a switch) shrinks to ~8. Component tests use the real `updateFrontmatterField` (as `JsonField` does), not a copy. Add the gaps next to them: number arrays in `ArrayField`, the panel's load-error and unreadable-frontmatter states, `showsEmojiButton`.
-- [ ] `globalSettings.test.ts` only drives `projectStore`: move it to `src/store/projectStore.test.ts`. `__tests__/` keeps `projectSwitch` and `settingsChange`, which are real integration tests; move both to the real `queryClient` and `mockCommands` (they mock `lib/query-client` and `@/lib/bindings`).
-- [ ] Move the other files that `vi.mock('@/lib/bindings')` to `mockCommands`: `useCollectionEntriesQuery`, `copyedit-mode/highlights`, `harper/settings`, `files/fileProcessing`, `quit`, `componentBuilderStore` (and the two above).
+- [x] **Deleted** `editorCommands.test.ts` and `useEditorSetup.test.ts`; both only checked that mocks were called. `CommandRegistry.test.ts` now runs `createEditorCommandRegistry()` on a real view and checks the text.
+- [x] **Trimmed into tables:**
+  - `urls/detection` 59 → 43 (the unused `urlRegex` export is gone)
+  - `pos-matching` 43 → 34 (wrong hand-typed offsets fixed; two tests on real `nlp()`)
+  - `dragdrop/fileProcessing` 29 → 9 and `files/fileProcessing` 17 → 13 (one `extractFilename` now, in `lib/files`)
+  - `schema` 32 → 11
+  - `object-utils` 42 → 29
+  - `dates` 23 → 20 (`todayIsoDate` checked at 23:30 local)
+  - `files/sorting` 26 → 17 (added "the first mapped date field wins")
+  - `files/filtering` 8 → 5
+  - `updateStore` 24 → 5
+  - `uiStore` 11 → 5
+  - `useEditorHandlers` 12 → 4
+  - `CommandPalette` 4 → 3
+
+  No contract test for `schema` against real Rust output: nothing in the repo holds the JSON Rust sends, so it would need a Rust test writing a fixture.
+- [x] **Real views:**
+  - `formatting`, `headings`, `handlePaste`, `addCursorsToLineEnds` and `urls/handlers` assert the text and selection.
+  - `urls/handlers` uses the real `findUrlsInText` and stubs only `posAtCoords` and the opener.
+  - `editorWith('Hello «world»')` and `marked(view)` in `src/test/editor.ts` read and write the selection as markup.
+- [x] **Frontmatter components:**
+  - `fieldControl` is one table in `src/lib/field-control.test.ts`.
+  - The switch rule is `switchIsOn` in `components/frontmatter/utils.ts`, tested as a table.
+  - `utils.test.tsx` (45) became `utils.test.ts` (25 rows, including `showsEmojiButton`).
+  - Renders kept for wiring, labels and stickiness: `BooleanField` 26 → 3, `FrontmatterField` 30 → 26, `ArrayField` 19 → 10 (number lists added), `FrontmatterPanel` 13 → 7.
+  - The panel tests now cover the previous file's values while the next loads, the load error and unreadable frontmatter, and no longer mock `useCollectionsQuery`.
+  - Every component test uses the real `updateFrontmatterField`.
+- [x] **Moved to `projectStore.test.ts` and `mockCommands`:** `globalSettings.test.ts` became `projectStore.test.ts`.
+  - `projectSwitch` and `settingsChange` keep every case, on the real `queryClient` and `mockCommands`.
+  - `quit`, `componentBuilderStore`, `useCollectionEntriesQuery`, `files/fileProcessing`, `copyedit-mode/highlights` and `harper/settings` use `mockCommands` too.
+  - No test mocks `@/lib/bindings`, `lib/query-client` or `lib/toast` now: `src/test/mocks/toast.ts` is deleted, and tests spy on `toast`.
+  - The "`invalidateQueries` can hang" claim turned out to be a failing refetch retrying three times (about 7s), past the 5s test timeout; `testing.md` says so.
+- **Found along the way, not fixed:**
+  - `useCollectionEntriesQuery` calls `load_file_based_collection` for every collection, glob ones included, until the scan answers (wasted calls).
+  - A settings change waits about 7s before restarting the watcher when a shown listing is failing.
+  - A URL pasted over a selection keeps a trailing space inside the link text (`[this awesome ](url)`).
+  - Also see the two bugs under phase 6.
 
 ### Phase 5: Rust sweep
 
@@ -100,6 +131,8 @@ Go file by file, moving each to the new fakes and fixtures as it's touched, so n
 - [ ] **Unsaved edits win over disk:** a test in `useEditorFileContent.test.ts` with a dirty store and newer query data, asserting the store is unchanged.
 - [ ] **Git tab order:** tests for `pullBranch` and `commitFiles` in `lib/git/actions.ts` with faked IPC and the real editor store: fetch, pause editing, save, pull, reload, unpause (also on failure), and no commit or pull if the save failed.
 - [ ] **Recovery files:** split `save_recovery_data`'s logic from its `AppHandle` (as `preferences.rs` does) and test that the recovery file holds the content.
+- [ ] **Copyedit highlights ignore the part of speech (Danny to decide).** Found in phase 4 and checked: `getMatchRanges` (`copyedit-mode/pos-matching.ts`) reads `match.offset`, which Compromise 14 never sets (offsets only come from `.json({ offset: true })`). So it always falls back to a regex and highlights every occurrence of a matched word. In "I run every day. The run was long.", both "run"s show as nouns. Fix with the offsets from `json({ offset: true })`, and test it on real `nlp()`.
+- [ ] **A list field drops values that don't fit its schema (Danny to decide).** Found in phase 4 and checked in the code: `fieldControl` gives every typed array of strings or numbers the tag input. `ArrayField` shows no tags when the file's list doesn't fit (`['react', 123]` for strings), and for a number list it shows only the numbers (`[1, 'x', 2]`). The first edit then writes only what it showed, dropping the rest. Astro's build would reject such a file anyway, so it's rare. A fix could send a list that doesn't fit its schema to the JSON control, as untyped values already are.
 - [ ] **Typed events:** declare the events with tauri-specta (`collect_events!`), at least `quit-requested` and `file-changed`, so renaming one side is a type error. A code change rather than a test.
 
 ### Phase 7: `test-data/`

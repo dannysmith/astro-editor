@@ -129,12 +129,9 @@ async function toBase64(blob: Blob): Promise<string> {
 }
 
 /**
- * Extract filename from a file path
- * @param filePath - Full file path
- * @returns Just the filename portion
+ * The file name at the end of a path, with either separator: `C:\a\b.png` is
+ * `b.png`. Empty for a path ending in a separator
  */
-function extractFilename(filePath: string): string {
-  const parts = filePath.split(/[/\\]/)
-  const filename = parts[parts.length - 1]
-  return filename || filePath
+export function extractFilename(filePath: string): string {
+  return filePath.split(/[/\\]/).at(-1) ?? ''
 }

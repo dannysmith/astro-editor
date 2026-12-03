@@ -28,7 +28,6 @@ export {
   processDroppedFile,
   processDroppedFiles,
   isImageFile,
-  extractFilename,
   formatAsMarkdown,
 } from './fileProcessing'
 export { validateDropContext, buildFallbackMarkdownForPaths } from './edgeCases'

@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { linter, setDiagnostics, type Diagnostic } from '@codemirror/lint'
-import { EditorView } from '@codemirror/view'
+import { makeEditor } from '@/test/editor'
 import { addIssue, applyFix, currentIssues, type Fix } from './issues'
 
 /** A view of `doc` with one issue on `text`, which `fix` fixes */
 function withIssue(doc: string, text: string, fix: Fix) {
-  const view = new EditorView({ doc, extensions: [linter(null)] })
+  const view = makeEditor(doc, { extensions: linter(null) })
   const from = doc.indexOf(text)
   const diagnostic: Diagnostic = {
     from,

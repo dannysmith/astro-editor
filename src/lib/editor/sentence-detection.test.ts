@@ -1,4 +1,4 @@
-import { describe, test, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { EditorState } from '@codemirror/state'
 import {
   detectSentencesInLine,
@@ -7,7 +7,7 @@ import {
 
 describe('Sentence Detection', () => {
   describe('detectSentencesInLine', () => {
-    test('detects simple sentences', () => {
+    it('detects simple sentences', () => {
       const text = 'First sentence. Second sentence!'
       const sentences = detectSentencesInLine(text)
 
@@ -17,21 +17,21 @@ describe('Sentence Detection', () => {
       ])
     })
 
-    test('handles single sentence', () => {
+    it('handles single sentence', () => {
       const text = 'This is a single sentence.'
       const sentences = detectSentencesInLine(text)
 
       expect(sentences).toEqual([{ from: 0, to: 26 }])
     })
 
-    test('handles text without ending punctuation', () => {
+    it('handles text without ending punctuation', () => {
       const text = 'This has no ending punctuation'
       const sentences = detectSentencesInLine(text)
 
       expect(sentences).toEqual([{ from: 0, to: 30 }])
     })
 
-    test('handles multiple question marks', () => {
+    it('handles multiple question marks', () => {
       const text = 'What is this??? And this!'
       const sentences = detectSentencesInLine(text)
 
@@ -41,14 +41,14 @@ describe('Sentence Detection', () => {
       ])
     })
 
-    test('handles empty string', () => {
+    it('handles empty string', () => {
       const text = ''
       const sentences = detectSentencesInLine(text)
 
       expect(sentences).toEqual([])
     })
 
-    test('handles text with only punctuation', () => {
+    it('handles text with only punctuation', () => {
       const text = '...'
       const sentences = detectSentencesInLine(text)
 
@@ -57,7 +57,7 @@ describe('Sentence Detection', () => {
   })
 
   describe('findCurrentSentence', () => {
-    test('finds sentence containing cursor position', () => {
+    it('finds sentence containing cursor position', () => {
       const doc = 'First sentence. Second sentence! Third sentence.'
       const state = EditorState.create({ doc })
 
@@ -74,7 +74,7 @@ describe('Sentence Detection', () => {
       expect(sentence3).toEqual({ from: 33, to: 48 })
     })
 
-    test('handles cursor at sentence boundaries', () => {
+    it('handles cursor at sentence boundaries', () => {
       const doc = 'First sentence. Second sentence!'
       const state = EditorState.create({ doc })
 
@@ -87,13 +87,13 @@ describe('Sentence Detection', () => {
       expect(sentenceAtStart).toEqual({ from: 0, to: 16 })
     })
 
-    test('returns range for empty document', () => {
+    it('returns range for empty document', () => {
       const state = EditorState.create({ doc: '' })
       const sentence = findCurrentSentence(state, 0)
       expect(sentence).toEqual({ from: 0, to: 0 })
     })
 
-    test('handles multiline documents', () => {
+    it('handles multiline documents', () => {
       const doc = 'First line sentence.\nSecond line sentence.'
       const state = EditorState.create({ doc })
 

@@ -121,7 +121,6 @@ describe('reading files from disk', () => {
   const stale = { content: 'An earlier file at this path' }
 
   beforeEach(() => {
-    queryClient.clear()
     useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       currentFile: fileEntry('first'),

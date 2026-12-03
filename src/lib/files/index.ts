@@ -1,5 +1,9 @@
 // File processing exports
-export { processFileToAssets, savePastedImage } from './fileProcessing'
+export {
+  extractFilename,
+  processFileToAssets,
+  savePastedImage,
+} from './fileProcessing'
 export { copyImageToAssets, resolveImageSrc, showAddImageError } from './images'
 export type {
   ProcessFileToAssetsOptions,

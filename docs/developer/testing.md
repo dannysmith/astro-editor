@@ -6,7 +6,7 @@ TypeScript tests use Vitest with React Testing Library in jsdom. Rust tests are 
 
 - **Unit tests sit next to their source:** `formatting.ts` and `formatting.test.ts` in the same folder. This covers single modules, hooks and components.
 - **`__tests__/` is only for integration tests** that span modules, like store + query + Tauri flows. For example `src/store/__tests__/`.
-- **`src/test/` is infrastructure only:** the global setup, the fake Rust side (`ipc.ts`), `renderWithProviders` (`test-utils.tsx`), fixtures (`fixtures.ts`), a real editor view (`editor.ts`) and the toast mock (`mocks/toast.ts`). No tests.
+- **`src/test/` is infrastructure only:** the global setup, the fake Rust side (`ipc.ts`), `renderWithProviders` (`test-utils.tsx`), fixtures (`fixtures.ts`) and real editor views (`editor.ts`). No tests.
 - **`scripts/*.test.ts` run in the same suite.** `vitest.config.ts` has no `include`, so Vitest's default pattern picks them up alongside `src/`.
 
 ## Running them
@@ -21,7 +21,7 @@ TypeScript tests use Vitest with React Testing Library in jsdom. Rust tests are 
 
 - **A fake Rust side** (`src/test/ipc.ts`), installed with Tauri's own `mockIPC`. The real bindings, event API and plugin-log run on top of it. Any command the test hasn't stubbed fails the test, even when the app code catches the error, so nothing "succeeds" by accident.
 - **Every Zustand store back at its initial state.** Setup mocks Zustand's `create` to remember each store's initial state and puts it back after each test.
-- **An empty `queryClient` singleton** (`lib/query-client`), which `projectStore` and `editorStore` use directly. Tests seed it with `setQueryData` and read it back.
+- **An empty `queryClient` singleton** (`lib/query-client`), which `projectStore` and `editorStore` use directly. Tests seed it with `setQueryData` and read it back. `invalidateQueries` waits for the queries something is subscribed to (a mounted hook) to refetch, and the singleton retries a failing query three times, which takes longer than a test's 5s timeout: stub every command such a refetch calls.
 - **Mocks reset** (`mockReset`): calls cleared and implementations back to the ones each `vi.fn` was made with.
 - **New York time and US English** (`TZ` and `LC_ALL` in `vitest.config.ts`). West of UTC, `new Date('YYYY-MM-DD')` lands on the day before, so the date tests can catch it; in UTC, where CI runs, they couldn't.
 
@@ -36,13 +36,13 @@ mockCommands({ saveMarkdownContent, saveRecoveryData: () => commandError('disk f
 expect(saveMarkdownContent.mock.calls[0]![4]).toBe(imports)
 ```
 
-Don't `vi.mock` `@/lib/bindings` or other modules of our own: a hand-written stand-in for our code can drift from it and still pass. Fake only the outside world: IPC, and plugins like `@tauri-apps/plugin-dialog` that open native UI. Rust's events go through the same fake: `emit('file-changed', payload)` from `@tauri-apps/api/event` reaches the app's `listen` handlers. `src/hooks/editor/useEditorActions.test.tsx` is the model for tests of a flow.
+Don't `vi.mock` `@/lib/bindings` or other modules of our own: a hand-written stand-in for our code can drift from it and still pass. To check a toast, spy on it: `vi.spyOn(toast, 'error')`. Fake only the outside world: IPC, and plugins like `@tauri-apps/plugin-dialog` that open native UI. Rust's events go through the same fake: `emit('file-changed', payload)` from `@tauri-apps/api/event` reaches the app's `listen` handlers. `src/hooks/editor/useEditorActions.test.tsx` is the model for tests of a flow.
 
 ## Fixtures
 
 - `makeCollection` and `makeScan` build collections and a project scan as Rust resolves them, settings included (settings reach the frontend in the scan).
 - `makeFileEntry('blog/post')` is an entry as `scan_directory` lists it, and `makeGlobalSettings()` the global settings at their defaults.
-- `makeEditor(doc, { selection, extensions })` (`src/test/editor.ts`) is a real CodeMirror view, destroyed when the test ends. Test editor commands on one and assert on the resulting text and selection.
+- `makeEditor(doc, { selection, extensions })` (`src/test/editor.ts`) is a real CodeMirror view, destroyed when the test ends. `editorWith('Hello «world»')` makes one with the selection marked in the text (`|` for a cursor), and `marked(view)` gives the text back marked the same way, so editor command tests read as before and after: `expect(marked(view)).toBe('**«world»**')`.
 - `renderWithProviders` (`src/test/test-utils.tsx`) wraps a component in a fresh `QueryClient` with `retry: false` and `refetchOnWindowFocus: false`, so a failing query fails at once instead of retrying until the test times out. It returns the `queryClient` too.
 
 ## Test projects

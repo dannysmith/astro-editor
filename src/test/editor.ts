@@ -24,3 +24,23 @@ export function makeEditor(
   onTestFinished(() => view.destroy())
   return view
 }
+
+/**
+ * A view of `markup`: its text with `«…»` around the selected text, or `|` at
+ * the cursor. `editorWith('Hello «world»')` selects "world"
+ */
+export function editorWith(markup: string, extensions?: Extension): EditorView {
+  const doc = markup.replace(/[«»|]/g, '')
+  const anchor = markup.search(/[«|]/)
+  const head = markup.includes('»') ? markup.indexOf('»') - 1 : anchor
+  return makeEditor(doc, { selection: { anchor, head }, extensions })
+}
+
+/** The view's text with its main selection marked as `editorWith` reads it */
+export function marked(view: EditorView): string {
+  const { from, to } = view.state.selection.main
+  const text = view.state.doc.toString()
+  return from === to
+    ? `${text.slice(0, from)}|${text.slice(from)}`
+    : `${text.slice(0, from)}«${text.slice(from, to)}»${text.slice(to)}`
+}

@@ -1,6 +1,10 @@
 import { ProcessedFile } from './types'
 import { useEditorStore } from '../../../store/editorStore'
-import { processFileToAssets, ADDABLE_IMAGE_EXTENSIONS } from '../../files'
+import {
+  extractFilename,
+  processFileToAssets,
+  ADDABLE_IMAGE_EXTENSIONS,
+} from '../../files'
 import { assetSettings } from '../../project-scan'
 import { toast } from '../../toast'
 
@@ -16,24 +20,6 @@ export const isImageFile = (filename: string): boolean => {
   return ADDABLE_IMAGE_EXTENSIONS.includes(
     filename.slice(dot + 1).toLowerCase()
   )
-}
-
-/**
- * Extract filename from a file path
- * @param filePath - Full file path
- * @returns Just the filename portion
- */
-export const extractFilename = (filePath: string): string => {
-  // Handle both Unix and Windows path separators
-  const parts = filePath.split(/[/\\]/)
-  const filename = parts[parts.length - 1]
-
-  // If the filename is empty (path ends with separator), return empty string
-  if (filename === '') {
-    return ''
-  }
-
-  return filename || filePath
 }
 
 /**

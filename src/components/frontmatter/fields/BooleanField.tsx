@@ -3,7 +3,7 @@ import { useFrontmatterValue } from '../../../hooks/useFrontmatterValue'
 import { Switch } from '../../ui/switch'
 import { FieldWrapper } from './FieldWrapper'
 import type { FieldControlProps } from './types'
-import { booleanDefault } from '../../../lib/schema'
+import { switchIsOn } from '../utils'
 
 export const BooleanField: React.FC<FieldControlProps> = ({
   name,
@@ -11,15 +11,6 @@ export const BooleanField: React.FC<FieldControlProps> = ({
   field,
 }) => {
   const [value, setValue] = useFrontmatterValue(name)
-
-  // The file's value (boolean or text), otherwise the schema's default
-  const getBooleanValue = (value: unknown) => {
-    if (value !== undefined && value !== null && value !== '') {
-      return value === true || value === 'true'
-    }
-    return booleanDefault(field)
-  }
-
   const id = React.useId()
 
   return (
@@ -34,7 +25,7 @@ export const BooleanField: React.FC<FieldControlProps> = ({
     >
       <Switch
         id={id}
-        checked={getBooleanValue(value)}
+        checked={switchIsOn(value, field)}
         onCheckedChange={checked => setValue(checked)}
       />
     </FieldWrapper>

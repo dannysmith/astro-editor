@@ -1,272 +1,72 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { EditorView } from '@codemirror/view'
+import { describe, it, expect } from 'vitest'
 import { EditorState, EditorSelection } from '@codemirror/state'
 import { markdown } from '@codemirror/lang-markdown'
+import { editorWith, marked } from '@/test/editor'
 import { handlePaste, isClipboardUrl, markdownToPaste } from './handlers'
 
-// Mock dispatch function
-const mockDispatch = vi.fn()
+/** A paste of plain text as WebKit gives it, or of nothing */
+const paste = (text: string | null) =>
+  ({
+    clipboardData:
+      text === null
+        ? null
+        : {
+            types: ['text/plain'],
+            files: [],
+            getData: (type: string) => (type === 'text/plain' ? text : ''),
+          },
+  }) as unknown as ClipboardEvent
 
-const createMockView = (
-  content: string,
-  selection?: { from: number; to: number }
-) => {
-  const state = EditorState.create({
-    doc: content,
-    selection: selection
-      ? EditorSelection.range(selection.from, selection.to)
-      : undefined,
+describe('isClipboardUrl', () => {
+  it.each([
+    ['https://example.com', true],
+    ['  https://example.com  ', true],
+    ['not a url', false],
+    ['', false],
+    [null, false],
+  ])('%j: %s', (text, expected) => {
+    expect(isClipboardUrl(text)).toBe(expected)
   })
+})
 
-  return {
-    state,
-    dispatch: mockDispatch,
-  } as unknown as EditorView
-}
+describe('handlePaste', () => {
+  it.each([
+    [
+      'https://example.com',
+      '«Hello» world',
+      '[Hello](«https://example.com») world',
+    ],
+    [
+      '  https://example.com\n',
+      '«Hello» world',
+      '[Hello](«https://example.com») world',
+    ],
+    [
+      'https://example.com',
+      '«Hello\nworld»',
+      '[Hello\nworld](«https://example.com»)',
+    ],
+  ])(
+    'pasting %j over selected text links it and selects the URL: %j',
+    (clipboard, before, after) => {
+      const view = editorWith(before)
 
-/** A paste of plain text, as a real clipboard gives it */
-const createMockClipboardEvent = (text: string): ClipboardEvent => {
-  return {
-    clipboardData: {
-      types: ['text/plain'],
-      getData: vi.fn((type: string) => (type === 'text/plain' ? text : '')),
-    },
-  } as unknown as ClipboardEvent
-}
+      expect(handlePaste(view, paste(clipboard))).toBe(true)
+      expect(marked(view)).toBe(after)
+    }
+  )
 
-describe('Paste Handlers', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
+  it.each([
+    ['text that is not a URL', 'just text', '«Hello» world'],
+    ['a URL with nothing selected', 'https://example.com', 'Hello| world'],
+    ['a URL over selected spaces', 'https://example.com', 'Hello«   »world'],
+    ['an empty clipboard', '', '«Hello» world'],
+    ['no clipboard', null, '«Hello» world'],
+  ])('leaves %s to the default paste', (_, clipboard, markup) => {
+    const view = editorWith(markup)
 
-  describe('isClipboardUrl', () => {
-    it.each([
-      ['https://example.com', true],
-      ['  https://example.com  ', true],
-      ['not a url', false],
-      ['', false],
-      [null, false],
-    ])('%j: %s', (text, expected) => {
-      expect(isClipboardUrl(text)).toBe(expected)
-    })
-  })
-
-  describe('handlePaste', () => {
-    it('should return false when no clipboard data', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = {
-        clipboardData: null,
-      } as unknown as ClipboardEvent
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(false)
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should return false when clipboard text is not a URL', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = createMockClipboardEvent('just text')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(false)
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should return false when no text is selected', () => {
-      const view = createMockView('Hello world', { from: 5, to: 5 })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(false)
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should return false when selected text is whitespace only', () => {
-      const view = createMockView('Hello   world', { from: 5, to: 8 })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(false)
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should create markdown link when pasting URL over selected text', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      expect(mockDispatch).toHaveBeenCalledWith({
-        changes: { from: 0, to: 5, insert: '[Hello](https://example.com)' },
-        selection: EditorSelection.range(8, 27), // Select URL part (8 + 19 = 27)
-      })
-    })
-
-    it('should handle URLs with whitespace', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = createMockClipboardEvent('  https://example.com  ')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      expect(mockDispatch).toHaveBeenCalledWith({
-        changes: { from: 0, to: 5, insert: '[Hello](https://example.com)' },
-        selection: EditorSelection.range(8, 27), // Select URL part
-      })
-    })
-
-    it('should handle selected text with special characters', () => {
-      const view = createMockView('Visit "Example Site" today', {
-        from: 6,
-        to: 20,
-      })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      expect(mockDispatch).toHaveBeenCalledWith({
-        changes: {
-          from: 6,
-          to: 20,
-          insert: '["Example Site"](https://example.com)',
-        },
-        selection: EditorSelection.range(23, 42), // Select URL part
-      })
-    })
-
-    it('should handle long URLs', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const longUrl =
-        'https://very-long-domain.example.com/path/to/resource?param1=value1&param2=value2#section'
-      const event = createMockClipboardEvent(longUrl)
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      expect(mockDispatch).toHaveBeenCalledWith({
-        changes: { from: 0, to: 5, insert: `[Hello](${longUrl})` },
-        selection: EditorSelection.range(8, 8 + longUrl.length), // Select URL part
-      })
-    })
-
-    it('should handle empty selected text', () => {
-      const view = createMockView('Hello world', { from: 0, to: 0 })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(false)
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should handle multiple word selection', () => {
-      const view = createMockView('Check out this awesome site', {
-        from: 10,
-        to: 23,
-      })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      expect(mockDispatch).toHaveBeenCalledWith({
-        changes: {
-          from: 10,
-          to: 23,
-          insert: '[this awesome ](https://example.com)',
-        },
-        selection: EditorSelection.range(26, 45), // Select URL part
-      })
-    })
-
-    it('should handle selection at document boundaries', () => {
-      const view = createMockView('Hello', { from: 0, to: 5 })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      expect(mockDispatch).toHaveBeenCalledWith({
-        changes: { from: 0, to: 5, insert: '[Hello](https://example.com)' },
-        selection: EditorSelection.range(8, 27), // Select URL part
-      })
-    })
-
-    it('should handle selection with newlines', () => {
-      const view = createMockView('Hello\nworld', { from: 0, to: 11 })
-      const event = createMockClipboardEvent('https://example.com')
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      expect(mockDispatch).toHaveBeenCalledWith({
-        changes: {
-          from: 0,
-          to: 11,
-          insert: '[Hello\nworld](https://example.com)',
-        },
-        selection: EditorSelection.range(14, 33), // Select URL part
-      })
-    })
-
-    it('should call isValidUrl with trimmed clipboard text', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = createMockClipboardEvent('  https://example.com  ')
-
-      handlePaste(view, event)
-    })
-
-    it('should handle clipboard data with different MIME types', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = {
-        clipboardData: {
-          getData: vi.fn().mockImplementation(type => {
-            if (type === 'text/plain') return 'https://example.com'
-            return ''
-          }),
-        },
-      } as unknown as ClipboardEvent
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(true)
-      // oxlint-disable-next-line @typescript-eslint/unbound-method
-      expect(event.clipboardData!.getData).toHaveBeenCalledWith('text/plain')
-    })
-
-    it('should handle clipboard data.getData returning null', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = {
-        clipboardData: {
-          getData: vi.fn().mockReturnValue(null),
-        },
-      } as unknown as ClipboardEvent
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(false)
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
-
-    it('should handle clipboard data.getData returning undefined', () => {
-      const view = createMockView('Hello world', { from: 0, to: 5 })
-      const event = {
-        clipboardData: {
-          getData: vi.fn().mockReturnValue(undefined),
-        },
-      } as unknown as ClipboardEvent
-
-      const result = handlePaste(view, event)
-
-      expect(result).toBe(false)
-      expect(mockDispatch).not.toHaveBeenCalled()
-    })
+    expect(handlePaste(view, paste(clipboard))).toBe(false)
+    expect(marked(view)).toBe(markup)
   })
 })
 

@@ -11,7 +11,7 @@ export interface UrlMatch {
 }
 
 // URL detection regex
-export const urlRegex = /^https?:\/\/[^\s]+$/
+const urlRegex = /^https?:\/\/[^\s]+$/
 
 /**
  * Enhanced URL detection for both plain URLs and markdown links

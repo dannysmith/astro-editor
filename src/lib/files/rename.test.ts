@@ -3,7 +3,7 @@ import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
 import { makeCollection, makeFileEntry, makeScan } from '../../test/fixtures'
 import { mockCommands, type CommandHandlers } from '../../test/ipc'
-import { mockToast, resetToastMocks } from '../../test/mocks/toast'
+import { toast } from '../toast'
 import { queryClient } from '../query-client'
 import { queryKeys } from '../query-keys'
 import {
@@ -26,7 +26,6 @@ describe('renameOpenFile', () => {
 
   beforeEach(() => {
     mockCommands({ renameEntry, resolveFileEntry: () => entry('trip-lake') })
-    resetToastMocks()
     useProjectStore.setState({ projectPath: '/site' })
     queryClient.setQueryData(queryKeys.collections('/site'), makeScan([blog]))
     useEditorStore.setState({
@@ -56,13 +55,14 @@ describe('renameOpenFile', () => {
   })
 
   it("doesn't rename index files, which Astro names by their folder", async () => {
+    const info = vi.spyOn(toast, 'info')
     useEditorStore.setState({
       currentFile: { ...entry('trip'), path: `${blog.path}/trip/index.md` },
     })
 
     await renameOpenFile('trip-lake')
     expect(renameEntry).not.toHaveBeenCalled()
-    expect(mockToast.info).toHaveBeenCalled()
+    expect(info).toHaveBeenCalled()
   })
 })
 

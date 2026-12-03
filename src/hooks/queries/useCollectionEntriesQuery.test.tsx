@@ -1,37 +1,11 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { FileEntry } from '@/types'
-import { commands } from '@/lib/bindings'
-import { makeCollection, makeScan } from '../../test/fixtures'
+import { commandError, mockCommands } from '../../test/ipc'
+import { makeCollection, makeFileEntry, makeScan } from '../../test/fixtures'
 import { useProjectStore } from '../../store/projectStore'
 import { useCollectionEntriesQuery } from './useCollectionEntriesQuery'
-
-vi.mock('@/lib/bindings', () => ({
-  commands: {
-    scanProject: vi.fn(),
-    scanCollectionFilesRecursive: vi.fn(),
-    loadFileBasedCollection: vi.fn(),
-  },
-}))
-
-function file(
-  collection: string,
-  id: string,
-  frontmatter: FileEntry['frontmatter']
-): FileEntry {
-  return {
-    id: `${collection}/${id}`,
-    path: `/site/src/content/${collection}/${id}.md`,
-    name: id,
-    extension: 'md',
-    collection,
-    last_modified: null,
-    frontmatter,
-    is_entry: true,
-  }
-}
 
 function entries(collection: string) {
   const client = new QueryClient({
@@ -45,20 +19,24 @@ function entries(collection: string) {
 
 describe('useCollectionEntriesQuery', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
     useProjectStore.setState({ projectPath: '/site' })
-    vi.mocked(commands.scanProject).mockResolvedValue({
-      status: 'ok',
-      data: makeScan([makeCollection({ name: 'articles' })]),
+    mockCommands({
+      scanProject: () => makeScan([makeCollection({ name: 'articles' })]),
+      // Rust's answer for any name that isn't a file-based collection
+      loadFileBasedCollection: () =>
+        commandError('not a file-based collection'),
     })
   })
 
   it("gives a collection's files Astro's ids", async () => {
-    vi.mocked(commands.scanCollectionFilesRecursive).mockResolvedValue({
-      status: 'ok',
-      data: [
-        file('articles', '2024/My Post', { title: 'My post' }),
-        file('articles', 'second', { title: 'Second', slug: 'advanced' }),
+    mockCommands({
+      scanCollectionFilesRecursive: () => [
+        makeFileEntry('articles/2024/My Post', {
+          frontmatter: { title: 'My post' },
+        }),
+        makeFileEntry('articles/second', {
+          frontmatter: { title: 'Second', slug: 'advanced' },
+        }),
       ],
     })
     const { result } = entries('articles')
@@ -71,9 +49,12 @@ describe('useCollectionEntriesQuery', () => {
   })
 
   it("gives a file-based collection's entries their own ids", async () => {
-    vi.mocked(commands.loadFileBasedCollection).mockResolvedValue({
-      status: 'ok',
-      data: [file('authors', 'jane-doe', { name: 'Jane Doe' })],
+    mockCommands({
+      loadFileBasedCollection: () => [
+        makeFileEntry('authors/jane-doe', {
+          frontmatter: { name: 'Jane Doe' },
+        }),
+      ],
     })
     const { result } = entries('authors')
     await waitFor(() => expect(result.current.options).toHaveLength(1))
@@ -84,10 +65,6 @@ describe('useCollectionEntriesQuery', () => {
   })
 
   it("isn't found when no collection has the name", async () => {
-    vi.mocked(commands.loadFileBasedCollection).mockResolvedValue({
-      status: 'error',
-      error: 'not a file-based collection',
-    })
     const { result } = entries('missing')
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.found).toBe(false)
