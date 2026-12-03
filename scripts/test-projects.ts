@@ -156,7 +156,7 @@ if (import.meta.main) {
     for (const name of names.length > 0 ? names : all) await resetCopy(name)
   } else if (command === 'missing') {
     await copyMissing()
-  } else if (command === 'external' && names.length === 1) {
+  } else if (command === 'external' && names.length === 1 && names[0]) {
     await copyExternal(names[0], !args.includes('--no-git'))
   } else {
     console.error(USAGE)

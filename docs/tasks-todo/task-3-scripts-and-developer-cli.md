@@ -97,11 +97,11 @@ Within `app`: `eval` 964, `click` 467, `tree` 432, `key` 376, `state` 331, `shot
 
 ### Phase 2: Check `scripts/`, and trim package.json
 
-- [ ] Add `@types/bun`, and typecheck `scripts/` as part of `typecheck` (in `tsconfig.node.json` or a config of its own); decide whether the Starlight generator is typed or left out
-- [ ] Stop Oxlint ignoring `scripts/**`, with overrides only where a script needs one (`console` is how a CLI talks)
-- [ ] Fix what they find (the trial run found about ten real errors). The `.js` release scripts stay out until Phase 4
-- [ ] Remove `preview`, `tauri:check`, `test:all`, `test:coverage`, `@vitest/coverage-v8`, Vitest's coverage config and the `coverage/` ignore
-- [ ] `check:all`, and knip for anything the removals left behind
+- [x] Add `@types/bun`, and typecheck `scripts/` as part of `typecheck`, with `scripts/tsconfig.json`. `src` now loads only Node's global types, so Bun's don't leak into the app. The scripts' config has DOM, JSX and the `@/` paths, because `app` and the shot list import the agent bridge's and the bindings' types from `src`. The Starlight generator stays out: it uses TypeScript 6's API, which TypeScript 7 has no types for
+- [x] Stop Oxlint ignoring `scripts/**`. The Starlight generator turns off the `no-unsafe-*` rules for the same reason
+- [x] Fix what they found: `--source` in `app logs` (now `parseSource`, like `parseLevel`), an unused import and unchecked gradient stops in `generate-icons`, a typed `tauri.conf.json` there, an argument in `test-projects`, the ANSI regex in `app-logs`, the Zod shape in the Starlight generator, and `@types/babel__core` for the compiler check
+- [x] Remove `preview`, `tauri:check`, `test:all`, `test:coverage`, `@vitest/coverage-v8`, Vitest's coverage config and the `coverage/` ignore
+- [x] `check:all` passes, and knip shows nothing new
 
 ### Phase 3: `scripts/app/`, `scripts/lib/` and one way of behaving
 
@@ -117,6 +117,7 @@ Within `app`: `eval` 964, `click` 467, `tree` 432, `key` 376, `state` 331, `shot
 - [ ] Rename `test-build` to `prerelease`, and "test build" to "prerelease" in `releases.md`, `release.yml`'s comments and job names, and the scripts. Check whether the `-test.N` tag suffix should change too
 - [ ] Tidy what the move turns up, without changing what the scripts do
 - [ ] Point `release.yml` at the new `release-version.ts` (run with bun, as now)
+- [ ] Remove the `scripts/*.js` Oxlint ignore and the `release-version.test.ts` exclude in `scripts/tsconfig.json`, so the release scripts are checked like the rest
 - [ ] Verify: Vitest for the version helpers; run both scripts up to their first prompt and answer no. Danny checks the next real prerelease
 
 ### Phase 5: Deps tooling
@@ -135,5 +136,5 @@ Within `app`: `eval` 964, `click` 467, `tree` 432, `key` 376, `state` 331, `shot
 
 - [ ] README's quick start: what `setup` actually does
 - [ ] Danny removes the stale path from `.claude/settings.local.json`
-- [ ] AGENTS.md's Scripts list and "Where things live", `releases.md` and `agent-tooling.md` match the new layout and names
+- [ ] Bring the docs in line with everything this task changed: AGENTS.md (its Scripts list and "Where things live"), README, `CONTRIBUTING.md`, `docs/developer/` (`releases.md`, `agent-tooling.md`, `testing.md` and any other that names a script or path) and the skills. Earlier phases only fix what would otherwise be wrong
 - [ ] `check:all`, then move this doc to `docs/tasks-done/`

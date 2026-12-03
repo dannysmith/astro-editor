@@ -19,19 +19,6 @@ export default defineConfig({
     mockReset: true,
     // The website is a separate project with its own tests
     exclude: [...configDefaults.exclude, 'website/**'],
-    coverage: {
-      exclude: [
-        'test-data/**',
-        'test-projects/**',
-        'temp-test-projects/**',
-        'node_modules/**',
-        'dist/**',
-        'src-tauri/**',
-        '**/*.config.{js,ts}',
-        '**/test/**',
-        '**/*.test.{js,ts,jsx,tsx}',
-      ],
-    },
   },
   resolve: {
     alias: {

@@ -15,9 +15,9 @@
     "test-projects/**",
     "src-tauri/src/test_fixtures/**",
     "*.config.{js,ts}",
-    "scripts/**",
     "website/**",
-    "src/lib/bindings.ts"
+    "src/lib/bindings.ts",
+    "scripts/*.js"
   ],
   "rules": {
     "constructor-super": "error",
@@ -180,6 +180,19 @@
         "typescript/no-explicit-any": "warn"
       },
       "plugins": ["react"]
+    },
+    {
+      // Uses TypeScript 6's compiler API, which the installed TypeScript 7
+      // has no types for, so every compiler value reads as an error type
+      "files": ["scripts/starlight-components/generate.ts"],
+      "rules": {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-redundant-type-constituents": "off"
+      }
     }
   ]
 }

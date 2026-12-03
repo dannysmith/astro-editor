@@ -16,7 +16,7 @@
 // GPU, so this doesn't run inside a sandbox.
 import { Resvg } from '@resvg/resvg-js'
 import { $ } from 'bun'
-import { copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -107,9 +107,12 @@ function glass(name: string, shadow: string, shadowOpacity: number) {
 }
 
 const stops = [...element('background').matchAll(/stop-color="([^"]+)"/g)]
+const top = stops[0]?.[1]
+const bottom = stops.at(-1)?.[1]
+if (!top || !bottom) throw new Error("icon.svg's background has no gradient")
 const document = {
   fill: {
-    'linear-gradient': [colour(stops[0][1]), colour(stops.at(-1)![1])],
+    'linear-gradient': [colour(top), colour(bottom)],
     orientation: { start: { x: 0.5, y: 0 }, stop: { x: 0.5, y: 1 } },
   },
   // Front to back
@@ -130,15 +133,19 @@ await writeFile(
 
 // --- src-tauri/icons -------------------------------------------------------------
 
+// The parts of tauri.conf.json this reads
+interface TauriConfig {
+  bundle: { icon: string[]; macOS: { minimumSystemVersion: string } }
+}
 const config = JSON.parse(
   await readFile(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')
-)
+) as TauriConfig
 const tauriOut = path.join(work, 'tauri')
 await $`bunx tauri icon ${path.join(icons, 'icon.svg')} --output ${tauriOut}`
   .cwd(root)
   .quiet()
 
-for (const listed of config.bundle.icon as string[]) {
+for (const listed of config.bundle.icon) {
   const file = path.join('src-tauri', listed)
   if (path.extname(listed) === '.car') {
     // The minimum is the app's, so the file also holds the flattened icon
@@ -208,8 +215,8 @@ const sections: [string, string[]][] = [
     'App icon files, at their real size',
     [
       ...config.bundle.icon
-        .filter((f: string) => f.endsWith('.png') || f.endsWith('.ico'))
-        .map((f: string) =>
+        .filter(f => f.endsWith('.png') || f.endsWith('.ico'))
+        .map(f =>
           image(
             at(`src-tauri/${f}`),
             f.includes('@2x') ? 128 : Number(f.match(/(\d+)x/)?.[1] ?? 32),

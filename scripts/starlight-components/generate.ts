@@ -340,7 +340,12 @@ async function zodDefaults(id: TS.Identifier) {
   const jsFile = declFile.replace(/\.d\.ts$/, '.js')
   const mod = await import(jsFile)
   const schema = mod[target!.getName()]
-  const shape = schema?.shape as Record<string, any> | undefined
+  // The parts of a Zod 4 field this reads
+  type ZodField = {
+    description?: unknown
+    _zod?: { def?: { type?: string; defaultValue?: unknown } }
+  }
+  const shape = schema?.shape as Record<string, ZodField> | undefined
   if (!shape) return { defaults, descriptions }
   for (const [key, field] of Object.entries(shape)) {
     const def = field?._zod?.def

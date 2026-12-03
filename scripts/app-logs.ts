@@ -9,7 +9,8 @@ import path from 'node:path'
 
 const LEVELS = ['trace', 'debug', 'info', 'warn', 'error'] as const
 type Level = (typeof LEVELS)[number]
-type Source = 'rust' | 'js' | 'dev'
+const SOURCES = ['rust', 'js', 'dev'] as const
+type Source = (typeof SOURCES)[number]
 
 interface Entry {
   time: Date | null
@@ -32,6 +33,8 @@ export interface LogOptions {
 // tauri-plugin-log's default format, with UTC timestamps
 const PLUGIN_LINE =
   /^\[(\d{4}-\d{2}-\d{2})\]\[(\d{2}:\d{2}:\d{2})\]\[([^\]]*)\]\[(TRACE|DEBUG|INFO|WARN|ERROR)\] ?(.*)$/
+// Terminal colour codes, which start with the escape character
+// oxlint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g
 
 const MAX_MESSAGE = 400
@@ -198,6 +201,15 @@ export function parseLevel(value: string): Level {
     )
   }
   return value as Level
+}
+
+export function parseSource(value: string): Source {
+  if (!(SOURCES as readonly string[]).includes(value)) {
+    throw new Error(
+      `--source must be one of ${SOURCES.join(', ')}, got "${value}"`
+    )
+  }
+  return value as Source
 }
 
 const CRASH_DIR = path.join(homedir(), 'Library/Logs/DiagnosticReports')

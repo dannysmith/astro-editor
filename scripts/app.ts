@@ -36,7 +36,13 @@ import {
   type Theme,
 } from './app-shots'
 import { devIdentity } from './dev-slot'
-import { parseDuration, parseLevel, readCrashes, readLogs } from './app-logs'
+import {
+  parseDuration,
+  parseLevel,
+  parseSource,
+  readCrashes,
+  readLogs,
+} from './app-logs'
 import { COPIES_DIR, exists, HISTORY_DATE, resetCopy } from './test-projects'
 
 const USAGE = `Usage: bun run app <command> [args] [flags]
@@ -901,12 +907,9 @@ const commands: Record<string, () => Promise<void>> = {
     const value = (name: string) =>
       typeof flags[name] === 'string' ? flags[name] : undefined
     const source = value('source')
-    if (source && source !== 'rust' && source !== 'js' && source !== 'dev') {
-      throw new Error(`--source must be rust, js or dev, got "${source}"`)
-    }
     print(
       await readLogs(identifier, productName, {
-        source,
+        source: source === undefined ? undefined : parseSource(source),
         level: parseLevel(value('level') ?? 'warn'),
         sinceMs: parseDuration(value('since') ?? '30m'),
         grep: value('grep') ? new RegExp(value('grep')!, 'i') : undefined,
