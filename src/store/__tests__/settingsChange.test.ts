@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
+import { QueryObserver } from '@tanstack/react-query'
 import { useEditorStore } from '../editorStore'
 import { useProjectStore } from '../projectStore'
 import { queryClient } from '../../lib/query-client'
@@ -64,6 +65,32 @@ describe('changing the open file’s collection folder', () => {
 
     expect(useEditorStore.getState().currentFile).toEqual(file)
     expect(useEditorStore.getState().editorContent).toBe('unsaved words')
+  })
+})
+
+describe('moving a collection folder', () => {
+  it('restarts the watcher without waiting for a failing listing to retry', async () => {
+    openSite(
+      makeScan([makeCollection({ name: 'blog' })]),
+      makeScan([makeCollection({ name: 'blog', path: '/site/src/posts' })])
+    )
+    const startWatchingProject = vi.fn(() => null)
+    mockCommands({ startWatchingProject })
+    // A listing on screen whose refetch keeps failing, retrying for a minute
+    const listing = new QueryObserver(queryClient, {
+      queryKey: queryKeys.collectionFiles('/site', 'blog'),
+      queryFn: () => Promise.reject(new Error('unreadable')),
+      retry: 3,
+      retryDelay: 60_000,
+    })
+    const unsubscribe = listing.subscribe(() => {})
+    onTestFinished(unsubscribe)
+
+    const update = useProjectStore.getState().updateProjectSettings(settings)
+
+    await vi.waitFor(() => expect(startWatchingProject).toHaveBeenCalled())
+    await queryClient.cancelQueries()
+    await update
   })
 })
 

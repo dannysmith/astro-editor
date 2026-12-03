@@ -146,10 +146,14 @@ async function showRescan(
     }
   }
 
-  await queryClient.invalidateQueries({
-    predicate: ({ queryKey }) => isFileListing(queryKey, projectPath),
-  })
-  await watchFolders(after)
+  // Side by side: a listing that fails retries for seconds, which the watcher
+  // shouldn't wait for
+  await Promise.all([
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => isFileListing(queryKey, projectPath),
+    }),
+    watchFolders(after),
+  ])
 }
 
 /** Merges `patch` into `settings`, object by object */
