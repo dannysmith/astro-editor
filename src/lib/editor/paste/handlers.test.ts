@@ -46,6 +46,17 @@ describe('handlePaste', () => {
       '«Hello\nworld»',
       '[Hello\nworld](«https://example.com»)',
     ],
+    // Spaces selected around the text stay outside the link
+    [
+      'https://example.com',
+      'Read «this awesome »post',
+      'Read [this awesome](«https://example.com») post',
+    ],
+    [
+      'https://example.com',
+      'Read« this» post',
+      'Read [this](«https://example.com») post',
+    ],
   ])(
     'pasting %j over selected text links it and selects the URL: %j',
     (clipboard, before, after) => {
