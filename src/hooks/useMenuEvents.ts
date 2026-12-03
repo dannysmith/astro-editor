@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { listen } from '@tauri-apps/api/event'
+import { events } from '@/lib/bindings'
 import { warn as logWarn } from '@tauri-apps/plugin-log'
 import { openPath } from '@tauri-apps/plugin-opener'
 import { useEditorStore } from '../store/editorStore'
@@ -15,27 +15,22 @@ import {
 } from '../lib/right-sidebar'
 import type { HeadingLevel } from '../lib/editor/markdown/types'
 
-/**
- * Format menu event mapping for reducing duplication.
- * Maps event names to command names and optional arguments.
- */
+/** The editor command each Format menu event runs */
 type FormatCommand =
   | { command: 'toggleBold' | 'toggleItalic' | 'createLink' }
   | { command: 'formatHeading'; level: HeadingLevel }
 
-const FORMAT_EVENT_MAP: Record<string, FormatCommand> = {
-  'menu-format-bold': { command: 'toggleBold' },
-  'menu-format-italic': { command: 'toggleItalic' },
-  'menu-format-link': { command: 'createLink' },
-  'menu-format-h1': { command: 'formatHeading', level: 1 as HeadingLevel },
-  'menu-format-h2': { command: 'formatHeading', level: 2 as HeadingLevel },
-  'menu-format-h3': { command: 'formatHeading', level: 3 as HeadingLevel },
-  'menu-format-h4': { command: 'formatHeading', level: 4 as HeadingLevel },
-  'menu-format-paragraph': {
-    command: 'formatHeading',
-    level: 0 as HeadingLevel,
-  },
-}
+// The format events have no payload, so they all have the same type
+const FORMAT_EVENTS: Array<[typeof events.menuFormatBold, FormatCommand]> = [
+  [events.menuFormatBold, { command: 'toggleBold' }],
+  [events.menuFormatItalic, { command: 'toggleItalic' }],
+  [events.menuFormatLink, { command: 'createLink' }],
+  [events.menuFormatH1, { command: 'formatHeading', level: 1 }],
+  [events.menuFormatH2, { command: 'formatHeading', level: 2 }],
+  [events.menuFormatH3, { command: 'formatHeading', level: 3 }],
+  [events.menuFormatH4, { command: 'formatHeading', level: 4 }],
+  [events.menuFormatParagraph, { command: 'formatHeading', level: 0 }],
+]
 
 /**
  * Handles all Tauri menu events from the native macOS menu bar.
@@ -64,19 +59,19 @@ export function useMenuEvents(
     const setupListeners = async () => {
       // File operations
       const fileUnlisteners = await Promise.all([
-        listen('menu-open-project', () => {
+        events.menuOpenProject.listen(() => {
           showProjectList()
         }),
-        listen('menu-project-settings', () => {
+        events.menuProjectSettings.listen(() => {
           showProjectSettings()
         }),
-        listen('menu-save', () => {
+        events.menuSave.listen(() => {
           const { currentFile, isDirty, saveFile } = useEditorStore.getState()
           if (currentFile && isDirty) {
             void saveFile()
           }
         }),
-        listen('menu-new-file', () => {
+        events.menuNewFile.listen(() => {
           const { selectedCollection } = useProjectStore.getState()
           if (selectedCollection) {
             void createFileRef.current()
@@ -86,15 +81,15 @@ export function useMenuEvents(
 
       // View operations
       const viewUnlisteners = await Promise.all([
-        listen('menu-toggle-left-sidebar', () => {
+        events.menuToggleLeftSidebar.listen(() => {
           useUIStore.getState().toggleLeftSidebar()
         }),
-        listen('menu-toggle-right-sidebar', () => {
+        events.menuToggleRightSidebar.listen(() => {
           useUIStore.getState().toggleRightSidebar()
         }),
         // The payload is a tab id, from the menu item ids in lib.rs
         // (toggle_right_sidebar_tab_<tab id>), which are written by hand
-        listen<string>('menu-toggle-right-sidebar-tab', event => {
+        events.menuToggleRightSidebarTab.listen(event => {
           const tab = RIGHT_SIDEBAR_TABS.find(({ id }) => id === event.payload)
           if (tab) {
             if (isRightSidebarTabAvailableNow(tab.id)) {
@@ -108,10 +103,10 @@ export function useMenuEvents(
         }),
       ])
 
-      // Format operations (using map-based approach)
+      // Format operations
       const formatUnlisteners = await Promise.all(
-        Object.entries(FORMAT_EVENT_MAP).map(([eventName, formatCmd]) =>
-          listen(eventName, () => {
+        FORMAT_EVENTS.map(([event, formatCmd]) =>
+          event.listen(() => {
             const { currentFile } = useEditorStore.getState()
             if (currentFile) {
               if (formatCmd.command === 'formatHeading') {
@@ -125,16 +120,16 @@ export function useMenuEvents(
       )
 
       // Preferences
-      const preferencesUnlistener = await listen('menu-preferences', () => {
+      const preferencesUnlistener = await events.menuPreferences.listen(() => {
         openPreferencesRef.current(true)
       })
 
       // Help (opens documentation in the default browser)
       const helpUnlisteners = await Promise.all([
-        listen('menu-help-user-guide', () => {
+        events.menuHelpUserGuide.listen(() => {
           void openPath(DOCS_URLS.userGuide)
         }),
-        listen('menu-help-keyboard-shortcuts', () => {
+        events.menuHelpKeyboardShortcuts.listen(() => {
           void openPath(DOCS_URLS.keyboardShortcuts)
         }),
       ])

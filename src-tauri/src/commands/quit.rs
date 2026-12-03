@@ -26,7 +26,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
+use tauri_specta::Event as _;
 
 const QUIT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -52,7 +53,7 @@ pub fn request_quit(app: &AppHandle) {
     };
 
     log::info!("Quit requested, asking the frontend to save first");
-    let _ = app.emit("quit-requested", ());
+    let _ = crate::events::QuitRequested.emit(app);
 
     let app = app.clone();
     std::thread::spawn(move || {

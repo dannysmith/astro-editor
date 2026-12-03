@@ -6,7 +6,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
+use tauri_specta::Event as _;
 
 use super::run_blocking;
 use crate::git::commit;
@@ -206,7 +207,7 @@ pub async fn git_watch_start(app: AppHandle, project_path: String) -> Result<Opt
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
-        let _ = app.emit("git-changed", &project_path);
+        let _ = crate::events::GitChanged(project_path.clone()).emit(&app);
     });
     Ok(Some(id))
 }

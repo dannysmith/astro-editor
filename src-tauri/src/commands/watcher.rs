@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Manager, State};
+use tauri_specta::Event as _;
 
 /// A project's watcher and the generation that started it. Each start gets a new
 /// generation, so an event loop can tell a watcher that was stopped or replaced
@@ -200,7 +201,7 @@ async fn run_event_loop(
                 // Periodic rescan as safety net for missed changes
                 if last_rescan.elapsed() >= RESCAN_INTERVAL {
                     log::debug!("Periodic rescan for {project_path}");
-                    let _ = app.emit("watcher-rescan", &project_path);
+                    let _ = crate::events::WatcherRescan(project_path.clone()).emit(&app);
                     last_rescan = Instant::now();
                 }
             }
@@ -231,7 +232,7 @@ async fn run_event_loop(
                     Ok(built) => built,
                     Err(e) => {
                         log::error!("Failed to rebuild file watcher for {project_path}: {e}");
-                        let _ = app.emit("watcher-error", &project_path);
+                        let _ = crate::events::WatcherError(project_path.clone()).emit(&app);
                         break;
                     }
                 };
@@ -254,7 +255,7 @@ async fn run_event_loop(
                 watches_schemas = rebuilt.watches_schemas;
                 last_rescan = Instant::now();
                 log::info!("File watcher rebuilt for {project_path}");
-                let _ = app.emit("watcher-rebuilt", &project_path);
+                let _ = crate::events::WatcherRebuilt(project_path.clone()).emit(&app);
             }
         }
     }
@@ -291,7 +292,7 @@ fn watch_new_schemas_dir(
     }
 
     log::info!("Watching new schemas directory for {project_path}");
-    let _ = app.emit("schema-changed", ());
+    let _ = crate::events::SchemaChanged.emit(app);
     true
 }
 
@@ -324,13 +325,11 @@ async fn process_events(app: &AppHandle, events: &mut [Event]) {
                             // Emit event to frontend with normalized path
                             let normalized_path =
                                 crate::utils::path::normalize_path_for_serialization(path);
-                            if let Err(e) = app.emit(
-                                "file-changed",
-                                FileChangeEvent {
-                                    path: normalized_path,
-                                    kind: format!("{:?}", event.kind),
-                                },
-                            ) {
+                            let changed = crate::events::FileChanged {
+                                path: normalized_path,
+                                kind: format!("{:?}", event.kind),
+                            };
+                            if let Err(e) = changed.emit(app) {
                                 log::warn!(
                                     "Astro Editor [WATCHER] Failed to emit file change event: {e}"
                                 );
@@ -346,7 +345,7 @@ async fn process_events(app: &AppHandle, events: &mut [Event]) {
 
     // Emit schema-changed event once if any schema files changed
     if schema_changed {
-        if let Err(e) = app.emit("schema-changed", ()) {
+        if let Err(e) = crate::events::SchemaChanged.emit(app) {
             log::warn!("Astro Editor [WATCHER] Failed to emit schema change event: {e}");
         }
     }
@@ -374,12 +373,6 @@ fn is_schema_file(path: &std::path::Path) -> bool {
     }
 
     false
-}
-
-#[derive(serde::Serialize, Clone)]
-struct FileChangeEvent {
-    path: String,
-    kind: String,
 }
 
 // Initialize the watcher map when the app starts

@@ -36,7 +36,7 @@ mockCommands({ saveMarkdownContent, saveRecoveryData: () => commandError('disk f
 expect(saveMarkdownContent.mock.calls[0]![4]).toBe(imports)
 ```
 
-Don't `vi.mock` `@/lib/bindings` or other modules of our own: a hand-written stand-in for our code can drift from it and still pass. To check a toast, spy on it: `vi.spyOn(toast, 'error')`. Fake only the outside world: IPC, and plugins like `@tauri-apps/plugin-dialog` that open native UI. Rust's events go through the same fake: `emit('file-changed', payload)` from `@tauri-apps/api/event` reaches the app's `listen` handlers. `src/hooks/editor/useEditorActions.test.tsx` is the model for tests of a flow.
+Don't `vi.mock` `@/lib/bindings` or other modules of our own: a hand-written stand-in for our code can drift from it and still pass. To check a toast, spy on it: `vi.spyOn(toast, 'error')`. Fake only the outside world: IPC, and plugins like `@tauri-apps/plugin-dialog` that open native UI. Rust's events go through the same fake: `events.fileChanged.emit(payload)` (from `@/lib/bindings`) reaches the app's listeners. `src/hooks/editor/useEditorActions.test.tsx` is the model for tests of a flow.
 
 ## Fixtures
 

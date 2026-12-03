@@ -1,4 +1,4 @@
-use tauri_specta::{collect_commands, Builder};
+use tauri_specta::{collect_commands, collect_events, Builder};
 
 /// Export TypeScript bindings to the frontend (debug mode only)
 #[cfg(debug_assertions)]
@@ -105,6 +105,35 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
             crate::commands::updater::fetch_release_notes,
             // fonts.rs commands
             crate::commands::fonts::get_linux_ui_font,
+        ])
+        .events(collect_events![
+            crate::events::MenuOpenProject,
+            crate::events::MenuProjectSettings,
+            crate::events::MenuNewFile,
+            crate::events::MenuSave,
+            crate::events::MenuToggleLeftSidebar,
+            crate::events::MenuToggleRightSidebar,
+            crate::events::MenuToggleRightSidebarTab,
+            crate::events::MenuCheckUpdates,
+            crate::events::MenuPreferences,
+            crate::events::MenuHelpUserGuide,
+            crate::events::MenuHelpKeyboardShortcuts,
+            crate::events::MenuFormatBold,
+            crate::events::MenuFormatItalic,
+            crate::events::MenuFormatLink,
+            crate::events::MenuFormatH1,
+            crate::events::MenuFormatH2,
+            crate::events::MenuFormatH3,
+            crate::events::MenuFormatH4,
+            crate::events::MenuFormatParagraph,
+            crate::events::QuitRequested,
+            crate::events::SchemaChanged,
+            crate::events::FileChanged,
+            crate::events::WatcherRescan,
+            crate::events::WatcherError,
+            crate::events::WatcherRebuilt,
+            crate::events::GitChanged,
+            crate::events::RustToast,
         ])
 }
 

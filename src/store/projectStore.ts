@@ -1,12 +1,13 @@
 import { create } from 'zustand'
 import {
   commands,
+  events,
   type GlobalSettings,
   type ProjectRegistry,
   type ProjectScan,
   type ProjectSettingsData,
 } from '@/lib/bindings'
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import type { UnlistenFn } from '@tauri-apps/api/event'
 import {
   error as logError,
   info,
@@ -363,21 +364,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       set({ _watchedFolders: folders })
 
       // Listen for file change events
-      const unlistenFileChanged = await listen(
-        'file-changed',
-        (event: { payload: unknown }) => {
-          // Handled by useFileChangeHandler (refreshes the sidebar and the open file)
-          window.dispatchEvent(
-            new CustomEvent('file-changed', {
-              detail: event.payload,
-            })
-          )
-        }
-      )
+      const unlistenFileChanged = await events.fileChanged.listen(event => {
+        // Handled by useFileChangeHandler (refreshes the sidebar and the open file)
+        window.dispatchEvent(
+          new CustomEvent('file-changed', {
+            detail: event.payload,
+          })
+        )
+      })
 
       // The content config or a generated schema changed, which can change
       // the collections and where they are
-      const unlistenSchemaChanged = await listen('schema-changed', () => {
+      const unlistenSchemaChanged = await events.schemaChanged.listen(() => {
         void get().refreshProjectScan()
       })
 
@@ -389,21 +387,21 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         await watchFolders(getProjectScan())
       }
 
-      const unlistenWatcherRescan = await listen('watcher-rescan', () => {
+      const unlistenWatcherRescan = await events.watcherRescan.listen(() => {
         void debug(
           'Astro Editor [WATCHER] Periodic rescan — refreshing queries'
         )
         void refreshAll()
       })
 
-      const unlistenWatcherRebuilt = await listen('watcher-rebuilt', () => {
+      const unlistenWatcherRebuilt = await events.watcherRebuilt.listen(() => {
         void info(
           'Astro Editor [WATCHER] File watcher rebuilt after disconnection'
         )
         void refreshAll()
       })
 
-      const unlistenWatcherError = await listen('watcher-error', () => {
+      const unlistenWatcherError = await events.watcherError.listen(() => {
         toast.warning('File watcher stopped unexpectedly', {
           description:
             'Changes to files may not be automatically detected. Try reopening the project.',

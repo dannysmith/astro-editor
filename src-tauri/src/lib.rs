@@ -5,6 +5,7 @@ mod collections;
 mod commands;
 mod content_config;
 mod data_store;
+mod events;
 mod frontmatter;
 mod git;
 mod heic;
@@ -27,8 +28,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::{
     menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu},
-    Emitter, Manager,
+    Manager,
 };
+use tauri_specta::Event as _;
 
 // Store menu item references for later access
 struct MenuState {
@@ -50,6 +52,7 @@ pub fn run() {
     bindings::export_bindings();
 
     let builder = bindings::generate_bindings();
+    let invoke_handler = builder.invoke_handler();
 
     #[allow(unused_mut)]
     let mut tauri_builder = tauri::Builder::default();
@@ -112,7 +115,10 @@ pub fn run() {
         .manage(commands::watcher::init_watcher_state())
         .manage(commands::git::GitWatcherState::default())
         .manage(window_state::WindowStateCache::default())
-        .setup(|app| {
+        .setup(move |app| {
+            // Before anything can send one of the typed events
+            builder.mount_events(app);
+
             // Log app startup information
             let package_info = app.package_info();
             log::info!("Astro Editor v{} starting up", package_info.version);
@@ -424,26 +430,26 @@ pub fn run() {
             // Handle menu events
             app.on_menu_event(move |app, event| match event.id().as_ref() {
                 "open_project" => {
-                    let _ = app.emit("menu-open-project", ());
+                    let _ = crate::events::MenuOpenProject.emit(app);
                 }
                 "project_settings" => {
-                    let _ = app.emit("menu-project-settings", ());
+                    let _ = crate::events::MenuProjectSettings.emit(app);
                 }
                 "new_file" => {
-                    let _ = app.emit("menu-new-file", ());
+                    let _ = crate::events::MenuNewFile.emit(app);
                 }
                 "save" => {
-                    let _ = app.emit("menu-save", ());
+                    let _ = crate::events::MenuSave.emit(app);
                 }
                 "toggle_left_sidebar" => {
-                    let _ = app.emit("menu-toggle-left-sidebar", ());
+                    let _ = crate::events::MenuToggleLeftSidebar.emit(app);
                 }
                 "toggle_right_sidebar" => {
-                    let _ = app.emit("menu-toggle-right-sidebar", ());
+                    let _ = crate::events::MenuToggleRightSidebar.emit(app);
                 }
                 id if id.starts_with("toggle_right_sidebar_tab_") => {
                     let tab = id.trim_start_matches("toggle_right_sidebar_tab_");
-                    let _ = app.emit("menu-toggle-right-sidebar-tab", tab);
+                    let _ = crate::events::MenuToggleRightSidebarTab(tab.to_string()).emit(app);
                 }
                 "enter_fullscreen" => {
                     // Toggle, so Ctrl+Cmd+F also leaves full screen
@@ -455,50 +461,50 @@ pub fn run() {
                 }
                 "check_updates" => {
                     log::info!("Check for Updates menu item clicked");
-                    let _ = app.emit("menu-check-updates", ());
+                    let _ = crate::events::MenuCheckUpdates.emit(app);
                 }
                 "preferences" => {
-                    let _ = app.emit("menu-preferences", ());
+                    let _ = crate::events::MenuPreferences.emit(app);
                 }
                 "help_user_guide" => {
-                    let _ = app.emit("menu-help-user-guide", ());
+                    let _ = crate::events::MenuHelpUserGuide.emit(app);
                 }
                 "help_keyboard_shortcuts" => {
-                    let _ = app.emit("menu-help-keyboard-shortcuts", ());
+                    let _ = crate::events::MenuHelpKeyboardShortcuts.emit(app);
                 }
                 // Windows and Linux (macOS uses AppKit's Quit item)
                 "quit" => commands::quit::request_quit(app),
                 // Text formatting menu items
                 "format_bold" => {
-                    let _ = app.emit("menu-format-bold", ());
+                    let _ = crate::events::MenuFormatBold.emit(app);
                 }
                 "format_italic" => {
-                    let _ = app.emit("menu-format-italic", ());
+                    let _ = crate::events::MenuFormatItalic.emit(app);
                 }
                 "format_link" => {
-                    let _ = app.emit("menu-format-link", ());
+                    let _ = crate::events::MenuFormatLink.emit(app);
                 }
                 "format_h1" => {
-                    let _ = app.emit("menu-format-h1", ());
+                    let _ = crate::events::MenuFormatH1.emit(app);
                 }
                 "format_h2" => {
-                    let _ = app.emit("menu-format-h2", ());
+                    let _ = crate::events::MenuFormatH2.emit(app);
                 }
                 "format_h3" => {
-                    let _ = app.emit("menu-format-h3", ());
+                    let _ = crate::events::MenuFormatH3.emit(app);
                 }
                 "format_h4" => {
-                    let _ = app.emit("menu-format-h4", ());
+                    let _ = crate::events::MenuFormatH4.emit(app);
                 }
                 "format_paragraph" => {
-                    let _ = app.emit("menu-format-paragraph", ());
+                    let _ = crate::events::MenuFormatParagraph.emit(app);
                 }
                 _ => {}
             });
 
             Ok(())
         })
-        .invoke_handler(builder.invoke_handler())
+        .invoke_handler(invoke_handler)
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app_handle, event| match event {

@@ -4,6 +4,7 @@ use crate::commands::run_blocking;
 use crate::content_config::pattern::{EntryPattern, MARKDOWN_EXTENSIONS};
 use crate::content_config::{self, Loader};
 use crate::data_store::{self, StoredLocation};
+use crate::events::{RustToast, ToastKind};
 use crate::models::collection::ProjectScan;
 use crate::models::preferences::{FileType, SkippedFiles};
 use crate::models::{Collection, DirectoryInfo, FileEntry};
@@ -15,8 +16,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use tauri::Emitter;
 use tauri_plugin_dialog::DialogExt;
+use tauri_specta::Event as _;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DirectoryScanResult {
@@ -24,30 +25,19 @@ pub struct DirectoryScanResult {
     pub files: Vec<FileEntry>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-struct RustToastEvent {
-    r#type: String,
-    message: String,
-    description: Option<String>,
-    duration: Option<u64>,
-}
-
 /// Send a toast notification to the frontend
 pub(crate) fn send_toast_notification(
     app: &tauri::AppHandle,
-    toast_type: &str,
+    kind: ToastKind,
     message: &str,
     description: Option<&str>,
 ) -> Result<(), tauri::Error> {
-    let toast_event = RustToastEvent {
-        r#type: toast_type.to_string(),
+    RustToast {
+        kind,
         message: message.to_string(),
         description: description.map(|s| s.to_string()),
-        duration: None,
-    };
-
-    app.emit("rust-toast", toast_event)?;
-    Ok(())
+    }
+    .emit(app)
 }
 
 /// Folders a project can't be opened in, on one platform: system folders,
@@ -174,7 +164,7 @@ pub async fn select_project_folder(app: tauri::AppHandle) -> Result<Option<Strin
                 // Send toast notification to user
                 let _ = send_toast_notification(
                     &app,
-                    "error",
+                    ToastKind::Error,
                     "Cannot open project in this directory",
                     Some("This directory is restricted for security reasons. Please choose a different location."),
                 );
