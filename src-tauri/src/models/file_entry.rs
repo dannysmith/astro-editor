@@ -79,11 +79,6 @@ impl FileEntry {
         self.frontmatter = Some(frontmatter);
         self
     }
-
-    #[allow(dead_code)]
-    pub fn is_markdown(&self) -> bool {
-        matches!(self.extension.as_str(), "md" | "mdx")
-    }
 }
 
 #[cfg(test)]
