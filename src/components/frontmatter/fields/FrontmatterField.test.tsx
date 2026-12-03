@@ -232,6 +232,28 @@ describe('FrontmatterField', () => {
       expect(screen.getByText('Edit as JSON')).toBeInTheDocument()
     })
 
+    it('edits a list that does not fit its type as JSON, until the file changes', () => {
+      const strings = typed(FieldType.Array, { subType: FieldType.String })
+      useEditorStore.setState({ frontmatter: { tags: ['react', 123] } })
+      renderWithProviders(
+        <FrontmatterField name="tags" label="Tags" field={strings} />
+      )
+
+      expect(textbox()).toHaveValue(JSON.stringify(['react', 123], null, 2))
+
+      // Fixed in the JSON, it stays JSON while the writer is editing it
+      act(() => useEditorStore.setState({ frontmatter: { tags: ['react'] } }))
+      expect(screen.getByText('Edit as JSON')).toBeInTheDocument()
+
+      act(() =>
+        useEditorStore.setState({
+          currentFile: makeFileEntry('posts/two'),
+          frontmatter: { tags: ['react'] },
+        })
+      )
+      expect(screen.queryByText('Edit as JSON')).not.toBeInTheDocument()
+    })
+
     it('goes back to text for a plain value in another file', () => {
       renderWithProviders(<FrontmatterField name="seo" label="Seo" />)
 

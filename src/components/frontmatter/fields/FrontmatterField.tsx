@@ -3,7 +3,7 @@ import { shownFilePath, useEditorStore } from '../../../store/editorStore'
 import { useFieldMappings } from '../../../hooks/settings'
 import { useFrontmatterValue } from '../../../hooks/useFrontmatterValue'
 import { fieldControl } from '../../../lib/field-control'
-import { FieldType, type SchemaField } from '../../../lib/schema'
+import type { SchemaField } from '../../../lib/schema'
 import { StringField } from './StringField'
 import { TextareaField } from './TextareaField'
 import { NumberField } from './NumberField'
@@ -36,15 +36,16 @@ export const FrontmatterField: React.FC<FrontmatterFieldProps> = ({
   const props = { name, label, field }
   const control = fieldControl(name, field, fieldValue, mappings)
 
-  // A value the schema doesn't type is JSON because of what it holds. Once it
-  // has been in a file it stays JSON, so clearing it or typing a plain value
-  // doesn't swap the control (and lose focus) mid-edit
+  // A value the schema doesn't type, or a list that doesn't fit its type, is
+  // JSON because of what it holds. Once it has been in a file it stays JSON,
+  // so clearing or fixing it doesn't swap the control (and lose focus) mid-edit
   const [jsonFile, setJsonFile] = React.useState<string | null | undefined>(
     undefined
   )
-  const isUntypedJson =
-    control === 'json' && (!field || field.type === FieldType.Unknown)
-  if (isUntypedJson && jsonFile !== filePath) setJsonFile(filePath)
+  const isJsonForItsValue =
+    control === 'json' &&
+    fieldControl(name, field, undefined, mappings) !== 'json'
+  if (isJsonForItsValue && jsonFile !== filePath) setJsonFile(filePath)
 
   switch (jsonFile === filePath ? 'json' : control) {
     case 'boolean':

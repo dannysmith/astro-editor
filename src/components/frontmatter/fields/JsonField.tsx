@@ -20,8 +20,9 @@ const toJson = (value: unknown): string =>
   value === undefined || value === null ? '' : JSON.stringify(value, null, 2)
 
 /**
- * JsonField - A fallback field for complex arrays (dates, objects, tuples) and
- * objects without fixed fields (records, discriminated unions), edited as JSON
+ * JsonField - A fallback field for complex arrays (dates, objects, tuples),
+ * objects without fixed fields (records, discriminated unions) and lists whose
+ * value doesn't fit their type, edited as JSON
  *
  * The text is a local draft, so it can be invalid JSON while the writer types;
  * the store only gets valid values. The draft is replaced when the stored value

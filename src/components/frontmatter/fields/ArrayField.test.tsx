@@ -42,12 +42,6 @@ describe('ArrayField', () => {
     ])
   })
 
-  it('shows no tags for a list holding values other than strings', () => {
-    renderList(['react', 123])
-
-    expect(tags()).toEqual([])
-  })
-
   it.each([
     ['typescript', ['react', 'typescript']],
     ['  typescript  ', ['react', 'typescript']],

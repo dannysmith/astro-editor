@@ -24,31 +24,13 @@ export const ArrayField: React.FC<FieldControlProps> = ({
   // Lists of strings suggest the values the collection already uses
   const suggestions = useTagSuggestions(name, focused && !isNumberArray)
 
-  // Convert frontmatter array to tags
-  const currentValue = value
-  const tags = React.useMemo(() => {
-    if (!Array.isArray(currentValue)) return []
-
-    // For number arrays, convert numbers to strings
-    if (isNumberArray) {
-      return currentValue
-        .filter((item): item is number => typeof item === 'number')
-        .map((num, index) => ({
-          id: `${name}-${num}-${index}`,
-          text: String(num),
-        }))
-    }
-
-    // For string arrays
-    return currentValue.every(
-      (item): item is string => typeof item === 'string'
-    )
-      ? currentValue.map((str, index) => ({
-          id: `${name}-${str}-${index}`,
-          text: str,
-        }))
-      : []
-  }, [currentValue, isNumberArray, name])
+  // A list that doesn't fit, which this would show only part of, is edited as
+  // JSON instead (see `fieldControl`)
+  const items = Array.isArray(value) ? (value as Array<string | number>) : []
+  const tags = items.map((item, index) => ({
+    id: `${name}-${item}-${index}`,
+    text: String(item),
+  }))
 
   const handleTagsChange = React.useCallback(
     (newTags: Tag[]) => {
