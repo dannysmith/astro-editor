@@ -822,6 +822,15 @@ fn is_reference_field(any_of: &[JsonSchemaProperty]) -> bool {
     })
 }
 
+/// The patterns Zod 4 puts on an email field (`z.regexes`): its default, then
+/// the ones `z.email({ pattern })` offers (`browserEmail` is `html5Email`)
+const ZOD_EMAIL_PATTERNS: [&str; 4] = [
+    r##"^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$"##,
+    r##"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"##,
+    r##"^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$"##,
+    r##"^[^\s@"]{1,64}@[^\s@]{1,255}$"##,
+];
+
 /// Extract constraints from field schema
 fn extract_constraints(
     field_schema: &JsonSchemaProperty,
@@ -871,10 +880,13 @@ fn extract_constraints(
     if let Some(max_length) = field_schema.max_length {
         constraints.max_length = Some(max_length);
     }
-    // Zod 4 gives `z.email()` its own pattern, which isn't the writer's rule
-    // and would be shown as one. The form checks emails itself
+    // Zod 4 gives `z.email()` one of its own patterns, which isn't the site's
+    // rule and would be shown as one. The form checks emails itself. A pattern
+    // the site gives (`z.email({ pattern })`) is kept
     if let Some(pattern) = &field_schema.pattern {
-        if field_schema.format.as_deref() != Some("email") {
+        let is_zods_email = field_schema.format.as_deref() == Some("email")
+            && ZOD_EMAIL_PATTERNS.contains(&pattern.as_str());
+        if !is_zods_email {
             constraints.pattern = Some(pattern.clone());
         }
     }
@@ -1456,19 +1468,36 @@ mod tests {
     }
 
     #[test]
-    fn an_email_field_drops_zods_pattern() {
-        let constraints = |schema: serde_json::Value| {
-            let field: JsonSchemaProperty = serde_json::from_value(schema).unwrap();
-            extract_constraints(&field, "email").unwrap()
+    fn an_email_field_drops_only_zods_own_pattern() {
+        let pattern = |schema: &str| {
+            let field: JsonSchemaProperty = serde_json::from_str(schema).unwrap();
+            extract_constraints(&field, "email").unwrap().pattern
         };
-        let email = constraints(serde_json::json!({
-            "type": "string", "format": "email", "pattern": "^[^@]+@[^@]+$"
-        }));
-        assert_eq!(email.format.as_deref(), Some("email"));
-        assert_eq!(email.pattern, None);
-        // A pattern on a plain string is the writer's rule
-        let code = constraints(serde_json::json!({ "type": "string", "pattern": "^[A-Z]{3}$" }));
-        assert_eq!(code.pattern.as_deref(), Some("^[A-Z]{3}$"));
+        // `z.email()` and `z.email({ pattern: z.regexes.html5Email })`, as Zod 4.6 writes them
+        assert_eq!(
+            pattern(
+                r#"{ "type": "string", "format": "email", "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$" }"#
+            ),
+            None
+        );
+        assert_eq!(
+            pattern(
+                r#"{ "type": "string", "format": "email", "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$" }"#
+            ),
+            None
+        );
+        // The site's own pattern (`z.email({ pattern })`) is its rule
+        assert_eq!(
+            pattern(
+                r#"{ "type": "string", "format": "email", "pattern": "^[^@]+@example\\.com$" }"#
+            )
+            .as_deref(),
+            Some(r"^[^@]+@example\.com$")
+        );
+        assert_eq!(
+            pattern(r#"{ "type": "string", "pattern": "^[A-Z]{3}$" }"#).as_deref(),
+            Some("^[A-Z]{3}$")
+        );
     }
 
     #[test]
