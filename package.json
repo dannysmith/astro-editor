@@ -31,6 +31,7 @@
     "rust:test": "cd src-tauri && cargo test",
     "tauri": "tauri",
     "app": "bun scripts/app/cli.ts",
+    "linux": "bun scripts/linux.ts",
     "tauri:dev": "scripts/tauri-dev.sh",
     "tauri:build": "bun run tauri build",
     "check:all": "bun run typecheck && bun run lint && bun run ast:lint && bun run compiler:check && bun run format:check && bun run rust:fmt:check && bun run rust:clippy && bun run test:run && bun run rust:test",

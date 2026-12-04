@@ -41,7 +41,7 @@ Three parts, all debug-only:
 
 - **`src-tauri/src/agent_bridge/`**: an HTTP server on `127.0.0.1` (port 1422, or a random one if that's taken) with endpoints for eval, snapshot, window (size, appearance and navigation) and health. On startup it writes `{ port, token, pid }` to `agent-bridge.json` in the app data folder, and removes it on exit. Requests must send the token in `x-agent-bridge-token`, so a web page open in a browser can't call it.
   - **Eval:** wraps the snippet in an async function. `eval_with_callback` can't await, so the result is stored on `window.__agentBridgeResults` and polled for.
-  - **Snapshots:** use `WKWebView.takeSnapshot`. It needs no Screen Recording permission, doesn't raise or focus the window, and works while the window is hidden. It captures the webview only, so native menus, dialogs and the vibrancy blur are missing. macOS only; elsewhere the endpoint returns an error.
+  - **Snapshots:** use `WKWebView.takeSnapshot`. It needs no Screen Recording permission, doesn't raise or focus the window, and works while the window is hidden. It captures the webview only, so native menus, dialogs and the vibrancy blur are missing. macOS only; elsewhere the endpoint returns an error (on Linux, `app shot` captures the X window instead).
 - **`src/lib/agent-bridge/`**: the `window.__agentBridge` API the CLI calls through eval:
   - `page.ts` works on any page: theme, `idle`, shot mode (transitions and caret off while screenshotting), `tree`, `click`, `fill` and `key`;
   - `api.ts` adds the app's actions: open project or file, run commands, type, state;
@@ -93,9 +93,20 @@ What to ask users for when they report a problem is on the website's troubleshoo
 
 ### Dev logs
 
-Dev logs go to `~/Library/Logs/is.danny.astroeditor.dev/` (`.dev<n>` for a worktree's slot):
+Dev logs go to `~/Library/Logs/is.danny.astroeditor.dev/` (`.dev<n>` for a worktree's slot), or `~/.local/share/is.danny.astroeditor.dev/logs/` on Linux:
 
 - **`Astro Editor Dev.log`:** Rust `log` output and webview logging. In dev builds `console.*` is forwarded there too, marked `[console]` (`lib/agent-bridge/console.ts`). It rotates like the release log.
 - **`tauri-dev.log`:** the `tauri:dev` terminal output (Vite and cargo), replaced on each run
 
 `bun run app logs` searches both. See the skill for the flags.
+
+## Linux
+
+`bun run linux` (`scripts/linux.ts`) runs the checkout's dev app on Ubuntu in Docker, to see how it looks and works on Linux. It's not a routine check: agents use it only when Danny asks.
+
+- **`up`** builds the image from `scripts/linux/` (Ubuntu 24.04 with CI's WebKitGTK packages, Ubuntu's fonts, Xvfb, a window manager and VNC), copies the checkout into the container and restarts `tauri:dev` there. Run it again after changing code. The copy leaves out `.git`, `node_modules`, `target` and the test project copies, so the container never writes to the checkout; an empty git repo on the checkout's branch is all `dev-slot.ts` needs.
+- **`app <command>`** runs `bun run app` in the container. `shot` captures the X window, native title bar and menu bar included (they stay light in dark shots). `docs/tasks-todo/temporary/` is mounted in, so shots land in the checkout.
+- **`down`** stops the container, which keeps its build for the next `up`; `--purge` removes it and the image.
+- **VNC:** `vnc://localhost:<5900 + slot>`, password `astro`, to watch or use it.
+
+Each checkout gets its own container (`astro-editor-linux-<slot>`). It's arm64 and X11 with a simple window manager, so it doesn't test the amd64 release packages or Wayland desktops. `docker` doesn't work in Claude's sandbox, so run the script outside it.

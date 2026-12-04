@@ -9,7 +9,8 @@ import { usePlatform } from './usePlatform'
  * Rules:
  * - macOS: always rounded (never square)
  * - Windows: square only when fullscreen
- * - Linux: square only when fullscreen
+ * - Linux: always square, because the webview sits below the native title bar
+ *   and menu bar rather than filling the window
  */
 export function useSquareCornersEffect() {
   const platform = usePlatform()
@@ -22,13 +23,18 @@ export function useSquareCornersEffect() {
       return
     }
 
+    if (platform === 'linux') {
+      setSquareCorners(true)
+      return
+    }
+
     let cancelled = false
     const window = getCurrentWindow()
 
     const updateCorners = async () => {
       const isFullscreen = await window.isFullscreen()
       if (cancelled) return
-      // Windows/Linux: square corners only in fullscreen
+      // Windows: square corners only in fullscreen
       setSquareCorners(isFullscreen)
     }
 

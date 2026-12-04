@@ -389,13 +389,18 @@ pub fn run() {
                         Some("CmdOrCtrl+,"),
                     )?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::hide(app, Some("Hide Astro Editor"))?,
-                    &PredefinedMenuItem::hide_others(app, Some("Hide Others"))?,
-                    &PredefinedMenuItem::show_all(app, Some("Show All"))?,
-                    &PredefinedMenuItem::separator(app)?,
-                    &quit_item,
                 ],
             )?;
+            // Hiding apps is a macOS idea. On Linux muda shows these items disabled,
+            // still holding Ctrl+H and Ctrl+Alt+H.
+            #[cfg(target_os = "macos")]
+            app_menu.append_items(&[
+                &PredefinedMenuItem::hide(app, Some("Hide Astro Editor"))?,
+                &PredefinedMenuItem::hide_others(app, Some("Hide Others"))?,
+                &PredefinedMenuItem::show_all(app, Some("Show All"))?,
+                &PredefinedMenuItem::separator(app)?,
+            ])?;
+            app_menu.append(&quit_item)?;
 
             let help_menu = Submenu::with_items(
                 app,

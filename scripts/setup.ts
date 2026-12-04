@@ -12,7 +12,6 @@
 //
 // worktrunk runs it when it creates a worktree (.config/wt.toml).
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import path from 'node:path'
 import {
   type Checkout,
@@ -25,6 +24,7 @@ import {
   SLOT_FILE,
   slotIdentity,
 } from './lib/dev-slot'
+import { appDataDir } from './lib/app-dirs'
 import { runScript } from './lib/cli'
 import { exists, portInUse, run } from './lib/files'
 import { copyMissing } from './lib/test-projects'
@@ -71,11 +71,7 @@ async function claimSlot(current: Checkout) {
   }
 
   const { identifier } = await slotIdentity(slot, current)
-  const dataDir = path.join(
-    homedir(),
-    'Library/Application Support',
-    identifier
-  )
+  const dataDir = appDataDir(identifier)
   const leftovers = await readdir(dataDir).catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return []

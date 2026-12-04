@@ -73,6 +73,7 @@ A small round: the last sweep merged on 2026-10-05. Includes `website/` (Danny a
 | typescript (website)       | 6.0.3          | 7.0.2          | `@astrojs/check` 0.9.12 still peers `^5 \|\| ^6`        |
 | Rust edition 2024          | 2021           | —              | Optional, low value                                    |
 | Tauri 3                    | —              | alpha          | Alpha                                                  |
+| Tauri 2.13 (CLI and crates)| 2.12.4         | 2.13.0         | Left for a full update (Dec 4). Its bundler ends the Linux desktop entry with `%U`, so `astro-editor://` links work from GNOME: check the `.deb`'s entry reads `Exec=astro-editor %U` |
 
 Holds from the September doc that no longer apply: pnpm (moved to bun), specta rc.25 stack overflow (fixed, now on rc.26), TypeScript 7 for the app (done).
 

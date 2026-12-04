@@ -22,6 +22,7 @@ Product principles (from `website/src/content/docs/getting-started/philosophy.md
 These are for AI agents working with Danny.
 
 - **Start of a session:** check `docs/tasks-todo/` for the current task, and `git status`. Read `docs/developer/architecture-guide.md` before changing anything structural, and the area doc for what you're touching.
+- **Check the app on Linux only when Danny asks.** `bun run linux` runs it in Docker; it isn't part of routine checks.
 - **Never start a dev server.** Danny keeps `bun run tauri:dev` running in each checkout. To see the app, use `bun run app` (the `app-control` skill). If it isn't running, ask.
 - **You may be in a git worktree.** Your checkout is `git rev-parse --show-toplevel`: work only there, never in the main checkout or another worktree. `bun run app` always talks to this checkout's own dev app (`app status` shows its slot and branch). A new worktree needs `bun run setup` once (worktrunk runs it). Branch from `origin/main` unless told the work is stacked, and never commit to `main` from a worktree. See "Worktrees and dev slots" in `agent-tooling.md`.
 - **Commit only when asked.** Delete files with `rm -f` (`rm` is interactive in Danny's shell).
@@ -62,7 +63,7 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - `src-tauri/src/`: Rust: `commands/` (one file per area), `content_config/` (reading collections and loaders from the content config), `collections.rs` (resolving collections with their settings), `preferences.rs` (the settings files), `frontmatter/` (splitting a content file into frontmatter, imports and body, and putting it back), `yaml.rs` (every YAML read, matching Astro), `parser.rs` and `schema_merger.rs` (schemas), `mdx_components/` (reading component props for the MDX builder), `mdx_esm/` (finding an MDX file's import block, and planning imports to add), `git/` (running the user's `git` for the Git tab), `shell_env.rs` (the user's login-shell environment, for the programs AE runs), `process.rs` (running a child process with a timeout), `heic.rs` (converting HEIC photos to JPEG as they're added), `agent_bridge/` (dev only)
 - `test-projects/`: Astro sites for using the app by hand and driving it: `kitchen-sink` for agents, plus `dummy`, `demo`, `starlight`, `unusual-structure` and one per Astro version. See its README. Work in their gitignored copies in `temp-test-projects/`, which `bun run test-projects reset [name]` recreates
 - `test-data/`: everything the automated tests read: frontmatter, MDX import and MDX component corpora, images, and the `project-scan` site. See its README
-- `scripts/`: the repo's scripts. `app/` is the `app` CLI, `release/` the release scripts, and `lib/` what more than one script uses: the CLI conventions every script follows (`cli.ts`: `help`, strict flags, `<cli>: <message>` errors), dev slots, and the test projects' copies. Beside them are `setup.ts`, `test-projects.ts`, `deps.ts`, `generate-icons.ts`, the dev launcher `tauri-dev.sh`, the React Compiler check and the Starlight component list's generator. `scripts/` is typechecked and linted like `src/`
+- `scripts/`: the repo's scripts. `app/` is the `app` CLI, `linux/` the container `linux.ts` runs the dev app in, `release/` the release scripts, and `lib/` what more than one script uses: the CLI conventions every script follows (`cli.ts`: `help`, strict flags, `<cli>: <message>` errors), dev slots, and the test projects' copies. Beside them are `setup.ts`, `test-projects.ts`, `linux.ts`, `deps.ts`, `generate-icons.ts`, the dev launcher `tauri-dev.sh`, the React Compiler check and the Starlight component list's generator. `scripts/` is typechecked and linted like `src/`
 - `icons/`: the app icon. `icon.svg` and the 3D `icon-display.png` are the originals; every other copy (in `src-tauri/icons/` and `website/`) is generated from them by `bun run generate-icons`, so edit these, not the copies. See its README
 
 Naming: `kebab-case` directories, `PascalCase` components, `index.ts` barrel exports.
@@ -92,6 +93,7 @@ bun run fix:all         # auto-fix lint and formatting
 bun run test            # Vitest in watch mode (test:run once; rust:test for cargo). `bun test` is bun's own runner and won't work
 bun run app help        # drive, inspect and screenshot the running dev app
 bun run app logs        # recent warnings and errors from Rust, the webview and tauri:dev
+bun run linux up        # the dev app on Linux in Docker, only when Danny asks (outside the sandbox)
 bun run test-projects reset # reset temp-test-projects/ from test-projects/ (or name projects)
 bun run deps            # what's outdated in the app, its crates, the website and the Astro sites (read-only)
 bun run generate-icons  # write every copy of the app icon from icons/ (needs Xcode; not in a sandbox)

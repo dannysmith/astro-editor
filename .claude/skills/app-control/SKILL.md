@@ -62,6 +62,16 @@ When something misbehaves, read the logs before guessing:
 
 Reading logs doesn't need the app running.
 
+## Linux
+
+Only when Danny asks to see or check the app on Linux, run it on Ubuntu in Docker. These call `docker`, so run them outside the sandbox:
+
+- `bun run linux up` starts it (the first build takes a while). Run it again after changing code
+- `bun run linux app <command>` runs any command above in the container. `shot` includes the native title bar and menu bar
+- `bun run linux down` stops it when you're done; `--purge` frees its disk
+
+Danny can watch over VNC at the address `up` prints. Details in `docs/developer/agent-tooling.md`.
+
 ## Limits and gotchas
 
 - **Native UI can't be captured or driven:** menus, the file picker, and `ask()` confirmations (e.g. deleting from the file context menu). Native dialogs wait for Danny, so don't trigger them; use `run` or the store-level actions instead
