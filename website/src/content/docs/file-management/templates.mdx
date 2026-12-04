@@ -7,19 +7,20 @@ If a collection's files share a shape, like the same headings in every book revi
 
 ## Adding a template
 
-Create a file called `.template.md` in the collection's folder, the one you browse in the sidebar:
+Create a folder called `.astro-editor` in the collection's folder, the one you browse in the sidebar, and a file called `template.md` in it:
 
 <FileTree>
 - src/content/
   - reviews/
-    - .template.md
+    - .astro-editor/
+      - template.md
     - 2026-11-02.md
     - 2026-11-09.md
 </FileTree>
 
 Write it as you'd write any file in the collection:
 
-```md title="src/content/reviews/.template.md"
+```md title="src/content/reviews/.astro-editor/template.md"
 ---
 # Fill in the rating once you've finished it
 title: Book Title
@@ -34,9 +35,9 @@ tags:
 ## What I thought
 ```
 
-Astro skips files whose names start with a dot, whatever the collection's pattern, so the template is never part of your site. Astro Editor doesn't list it either, so you edit it in your IDE or another editor. On a Mac, Finder hides it too, until you press <kbd>Cmd+Shift+.</kbd> in Finder to show hidden files. The collection's page in [Project Settings](/project-settings/#new-files) shows the template's path, with buttons to copy it or open it in your [IDE](/file-management/ide-integration/).
+Astro's loaders don't look inside folders whose names start with a dot, so with the usual collection patterns, Starlight's included, the template is never part of your site. Astro Editor doesn't list it either, so you edit it in your IDE or another editor. On a Mac, Finder hides the folder too, until you press <kbd>Cmd+Shift+.</kbd> in Finder to show hidden files. The collection's page in [Project Settings](/project-settings/#new-files) shows the template's path, with buttons to copy it or open it in your [IDE](/file-management/ide-integration/).
 
-A template only applies to its own collection, and only from the collection's folder. A `.template.md` in a subfolder is ignored.
+A template only applies to its own collection, and only from the collection's folder. A `.astro-editor` folder in a subfolder is ignored.
 
 ## What a new file gets
 
@@ -50,10 +51,14 @@ The file is named by the collection's [file name pattern](/project-settings/#fil
 
 ## Markdown and MDX
 
-A template can be `.template.md` or `.template.mdx`. Either way, the new file gets the collection's [new file type](/project-settings/#new-files), so a `.template.md` with a few headings works for an MDX collection. If you use MDX imports or components in a template for a Markdown collection, they're copied into the Markdown file as they are, and you'll need to change the collection's type or the template. If the folder has both, the one matching the new file type is used.
+A template can be `template.md` or `template.mdx`. Either way, the new file gets the collection's [new file type](/project-settings/#new-files), so a `template.md` with a few headings works for an MDX collection. If you use MDX imports or components in a template for a Markdown collection, they're copied into the Markdown file as they are, and you'll need to change the collection's type or the template. If the folder has both, the one matching the new file type is used.
+
+## Relative paths
+
+Write relative paths in a template, like MDX imports and images, as they'll be in a new file at the collection's folder, not from the `.astro-editor` folder. Your IDE may mark them as missing while you edit the template.
 
 <Aside type="caution">
-In a collection where each entry has its own folder, such as `my-post/index.md`, new files are created one folder down from the template, so relative paths in it, like `./cover.jpg`, point somewhere else in the new file.
+In a collection where each entry has its own folder, such as `my-post/index.md`, new files are created one folder further down, so relative paths in the template, like `./cover.jpg`, point somewhere else in the new file.
 </Aside>
 
 ## Creating files from outside Astro Editor

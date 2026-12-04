@@ -26,7 +26,7 @@ Files with a particular job:
 
 Images that AE would have added are where it puts them: `src/assets/<collection>/YYYY-MM-DD-name.ext`, linked by paths relative to the file.
 
-New articles and notes start from the templates in their folders, `articles/.template.mdx` and `notes/.template.md` (with a comment, an import and a component in the article's). AE and Finder hide them, since they start with a dot.
+New articles and notes start from the templates in their folders, `articles/.astro-editor/template.mdx` and `notes/.astro-editor/template.md` (with a comment, an import and a component in the article's). AE and Finder hide them, since they're in a dot folder. The articles collection's `[^_]*` pattern would load a dotfile template like `.template.md` as an entry, but not one in a dot folder.
 
 `src/components/mdx/` holds the components to insert with the component builder. Most are Astro, covering literal unions with defaults and slots (`Callout`), a slot and nothing else (`Center`), images (`Figure`), collection entries from a folder (`RelatedPost`) and from a JSON file (`AuthorCard`), numbers with defaults (`ProgressBar`), arrays (`ColorPalette`), JSDoc on props (`YouTube`, `PullQuote`), and plain optional strings (`BookmarkCard`). There's one each in React (`UpdateNote`, a date), Svelte (`Poll`) and Vue (`Spoiler`, runtime `defineProps`). `src/components/ui/` is the site's own header and footer, which aren't for inserting.
 

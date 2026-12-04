@@ -132,8 +132,13 @@ export const commands = {
 	newFileName: (directory: string, collection: Collection, stem: string, projectPath: string) => typedError<string | null, string>(__TAURI_INVOKE("new_file_name", { directory, collection, stem, projectPath })),
 	/**
 	 *  The template new files in the collection start from, if it has one:
-	 *  `.template.md` or `.template.mdx` in its folder, preferring the one in its
-	 *  new file type. Astro's loaders skip dotfiles, so it's never an entry.
+	 *  `.astro-editor/template.md` or `.astro-editor/template.mdx` in its folder,
+	 *  preferring the one in its new file type.
+	 * 
+	 *  It's in a dot folder because no common loader pattern reaches into one:
+	 *  Astro's glob loader leaves `*` and `**` out of dot folders, but a negated
+	 *  class like `[^_]*`, which Starlight and Astro's docs use, matches a dotfile
+	 *  itself.
 	 */
 	newFileTemplate: (collection: Collection, projectPath: string) => typedError<string | null, string>(__TAURI_INVOKE("new_file_template", { collection, projectPath })),
 	/**

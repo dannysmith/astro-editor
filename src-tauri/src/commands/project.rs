@@ -470,8 +470,13 @@ pub async fn new_file_name(
 }
 
 /// The template new files in the collection start from, if it has one:
-/// `.template.md` or `.template.mdx` in its folder, preferring the one in its
-/// new file type. Astro's loaders skip dotfiles, so it's never an entry.
+/// `.astro-editor/template.md` or `.astro-editor/template.mdx` in its folder,
+/// preferring the one in its new file type.
+///
+/// It's in a dot folder because no common loader pattern reaches into one:
+/// Astro's glob loader leaves `*` and `**` out of dot folders, but a negated
+/// class like `[^_]*`, which Starlight and Astro's docs use, matches a dotfile
+/// itself.
 #[tauri::command]
 #[specta::specta]
 pub async fn new_file_template(
@@ -485,7 +490,7 @@ pub async fn new_file_template(
     };
     Ok(extensions
         .iter()
-        .map(|extension| folder.join(format!(".template.{extension}")))
+        .map(|extension| folder.join(format!(".astro-editor/template.{extension}")))
         .find(|path| path.is_file())
         .map(|path| normalize_path_for_serialization(&path)))
 }
@@ -1223,23 +1228,43 @@ mod tests {
         let template = |blog: &Collection| {
             tauri::async_runtime::block_on(new_file_template(blog.clone(), project(blog)))
                 .unwrap()
-                .map(|path| path.rsplit('/').next().unwrap().to_string())
+                .map(|path| {
+                    // The template's folder and name
+                    let path = std::path::Path::new(&path);
+                    let folder = path.parent().unwrap().file_name().unwrap();
+                    format!(
+                        "{}/{}",
+                        folder.to_string_lossy(),
+                        path.file_name().unwrap().to_string_lossy()
+                    )
+                })
         };
+        let templates = blog.path.join(".astro-editor");
+        std::fs::create_dir(&templates).unwrap();
         assert_eq!(template(&blog), None);
 
         // Either type is used when it's the only one
-        std::fs::write(blog.path.join(".template.mdx"), "").unwrap();
-        assert_eq!(template(&blog).as_deref(), Some(".template.mdx"));
+        std::fs::write(templates.join("template.mdx"), "").unwrap();
+        assert_eq!(
+            template(&blog).as_deref(),
+            Some(".astro-editor/template.mdx")
+        );
 
-        std::fs::write(blog.path.join(".template.md"), "").unwrap();
-        assert_eq!(template(&blog).as_deref(), Some(".template.md"));
+        std::fs::write(templates.join("template.md"), "").unwrap();
+        assert_eq!(
+            template(&blog).as_deref(),
+            Some(".astro-editor/template.md")
+        );
         blog.settings.new_file_type.value = FileType::Mdx;
-        assert_eq!(template(&blog).as_deref(), Some(".template.mdx"));
+        assert_eq!(
+            template(&blog).as_deref(),
+            Some(".astro-editor/template.mdx")
+        );
 
         // Only the collection's folder has one
-        std::fs::remove_file(blog.path.join(".template.md")).unwrap();
-        std::fs::remove_file(blog.path.join(".template.mdx")).unwrap();
-        std::fs::write(blog.path.join("2024/.template.md"), "").unwrap();
+        std::fs::remove_dir_all(&templates).unwrap();
+        std::fs::create_dir(blog.path.join("2024/.astro-editor")).unwrap();
+        std::fs::write(blog.path.join("2024/.astro-editor/template.md"), "").unwrap();
         assert_eq!(template(&blog), None);
     }
 

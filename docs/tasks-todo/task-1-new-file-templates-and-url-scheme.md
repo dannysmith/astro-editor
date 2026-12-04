@@ -10,7 +10,7 @@ This is an advanced feature few people will use, so each part is the simplest ve
 
 ### Templates
 
-- **The file is `.template.md` or `.template.mdx` in the collection's root folder.** Astro's `glob()` loader lists files with tinyglobby's defaults, which skip dotfiles, so it's never an entry, whatever the pattern (Starlight's `docsLoader` and the watcher's picomatch check skip them too). No setting and no config change needed. The cost is that AE and Finder hide it, so writers edit it in another tool.
+- **The file is `.astro-editor/template.md` or `.astro-editor/template.mdx` in the collection's root folder.** Astro's `glob()` loader lists files with tinyglobby's defaults, and the watcher checks them with picomatch's. Neither lets `*` or `**` into a dot folder, so no common pattern loads it. A dotfile like `.template.md` isn't safe: a negated class such as `[^_]*`, which Starlight's `docsLoader` and Astro's docs use, matches the leading dot, so it became an entry. A file with no extension (`.template`) would avoid most patterns but lose highlighting in an IDE, and is still caught by `**/[^_]*`. No setting and no config change needed. The costs are that AE and Finder hide it, so writers edit it in another tool, and that its relative paths are written for a new file, one folder up.
 - **One template per collection, at its root.** Templates in subfolders are ignored.
 - **The template's text is copied as written**, keeping comments, MDX imports, the body and fields the schema doesn't list. Its frontmatter is then edited as AE edits any file (`write_block` splices values into the existing block).
 - **Frontmatter, from lowest priority to highest:**
@@ -19,7 +19,7 @@ This is an advanced feature few people will use, so each part is the simplest ve
   3. The placeholder title and today as the published date, since a date in a template is always stale. If the template sets a title, that's the placeholder instead of "New Book".
   4. The title from the URL
 - **Frontmatter that can't be read** is copied as it is, with nothing added.
-- **File type always follows the collection's new file type**, whatever the template's extension. A `.template.md` with just headings and frontmatter is the common case even in MDX collections. An MDX template used for `.md` files carries its imports and components over as they are, and the writer fixes them. If both exist, the one matching the new file type is used. The file is named by the collection's pattern, as now.
+- **File type always follows the collection's new file type**, whatever the template's extension. A `template.md` with just headings and frontmatter is the common case even in MDX collections. An MDX template used for `.md` files carries its imports and components over as they are, and the writer fixes them. If both exist, the one matching the new file type is used. The file is named by the collection's pattern, as now.
 - **Key order:** the template's keys keep their order, and new keys (defaults the template doesn't set) go where the schema puts them among them. The project's reorder setting doesn't apply, since the template's author chose its order.
 - **Project Settings**, on the collection's page: when a template exists, a line saying new files start from it, with Open in IDE (when one is set) or Copy Path. When there isn't one, a short hint saying how to add one, linking to the docs.
 
@@ -63,7 +63,7 @@ astro-editor://new?project=%2FUsers%2Fyou%2Fsite&collection=notes&title=Great%20
 - [x] Rust: `create_file` (`src-tauri/src/commands/files.rs`) takes the same parts as `save_markdown_content` (values, raw frontmatter, body, imports). The frontend reads the template with `parse_markdown_content` and passes its parts; the values are spliced into its raw block with `reorder` off. Tests for keeping comments, order, unknown keys, imports and body, and copying unreadable frontmatter unchanged.
 - [x] Frontend: `createFileIn(createFile, collectionName, subdirectory)` in `src/hooks/useCreateFile.ts`; ⌘N calls it with the sidebar's collection and folder. `newFileFrontmatter` takes the template's values and layers the defaults, title and date over them. The template's title is the placeholder when it has one. Phase 2 adds `title` and `body` to it.
 - [x] Project Settings: a Template row under New Files on `CollectionPage.tsx`, only when there's a template, giving its path with Copy Path and Open in IDE buttons and a docs link (`DOCS_URLS.templates`, the page Phase 3 writes). Checking the template against the schema there was left out: the page only knows the template's path.
-- [x] Templates in `test-projects/dummy`: `notes/.template.md` and `articles/.template.mdx`. Both tried in the app.
+- [x] Templates in `test-projects/dummy`: `notes/.astro-editor/template.md` and `articles/.astro-editor/template.mdx`. Both tried in the app.
 
 ## Phase 2: URL scheme
 

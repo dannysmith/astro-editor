@@ -1,6 +1,5 @@
 
 export default new Map([
-["src/content/articles/.template.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Farticles%2F.template.mdx&astroContentModuleFlag=true")],
 ["src/content/articles/2021-02-08-on-writing-weeknotes.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Farticles%2F2021-02-08-on-writing-weeknotes.mdx&astroContentModuleFlag=true")],
 ["src/content/articles/2023-09-07-hello-again.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Farticles%2F2023-09-07-hello-again.mdx&astroContentModuleFlag=true")],
 ["src/content/articles/2024-06-04-a-field-guide-to-css-grid.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Farticles%2F2024-06-04-a-field-guide-to-css-grid.mdx&astroContentModuleFlag=true")],
