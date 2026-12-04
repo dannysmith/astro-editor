@@ -10,8 +10,8 @@ What the spike showed works on Linux: installing the `.deb` with apt on a bare U
 
 - [x] **Leave the Hide items out of the Linux menu.** Hide Astro Editor, Hide Others and Show All showed disabled on Linux and held Ctrl+H and Ctrl+Alt+H. They're macOS-only now.
 - [x] **Keep the content square on Linux.** `#root` and the dialog backdrop were rounded to `--app-corner-radius` outside fullscreen, which showed the window's background in the corners below the native menu bar, clearly in dark mode and behind dialogs. `useSquareCornersEffect` keeps Linux square; macOS and Windows are unchanged. Documented in `cross-platform.md`.
-- [x] **Say "operating system" instead of "Mac" in Preferences' theme help.** (Committed on main.) The Git tab still says "guessed from your Mac's account" (`src/lib/git/setup.ts`).
-- [ ] **Deep links from a real desktop.** The `.deb`'s desktop entry is `Exec=astro-editor` with no field code. GLib-based launchers fall back to `%f` then, which drops URLs that aren't files, so an `astro-editor://` link opened from a browser on GNOME probably starts the app without the link. (The spike's `xdg-open` worked only because the container has no desktop environment.) `tauri-bundler` 2.11.0, in `@tauri-apps/cli` 2.13.0, adds `%U` when deep-link schemes are configured, so the held Tauri 2.13 update fixes it with no config. After that update, check the `.deb`'s desktop entry ends `Exec=astro-editor %U`.
+- [x] **Say "operating system" instead of "Mac" in Preferences' theme help.** The Git tab still says "guessed from your Mac's account" (`src/lib/git/setup.ts`).
+- [x] **Deep links from a real desktop.** Handed to the Tauri 2.13 update: it's in the holds table of the latest dependency doc. The `.deb`'s desktop entry is `Exec=astro-editor` with no field code. GLib-based launchers fall back to `%f` then, which drops URLs that aren't files, so an `astro-editor://` link opened from a browser on GNOME probably starts the app without the link. (The spike's `xdg-open` worked only because the container has no desktop environment.) `tauri-bundler` 2.11.0, in `@tauri-apps/cli` 2.13.0, adds `%U` when deep-link schemes are configured, so the held Tauri 2.13 update fixes it with no config. After that update, check the `.deb`'s desktop entry ends `Exec=astro-editor %U`.
 
 Decided against:
 
@@ -21,7 +21,9 @@ Decided against:
 
 ## Phase 2: running the dev app on Linux
 
-- [x] `bun run linux up|app|down` (`scripts/linux.ts`, with the container in `scripts/linux/`): the dev build in Docker, driven by `bun run app` inside it, watchable over VNC. Documented in `agent-tooling.md` and the `app-control` skill.
+- [x] `bun run linux up|app|down` (`scripts/linux.ts`, with the container in `scripts/linux/`): the dev build in Docker, driven by `bun run app` inside it, watchable over VNC. Documented in `agent-tooling.md` and the `app-control` skill, and agents use it only when Danny asks.
+
+The menu bar idea (hiding GTK's and reusing the Windows overflow menu) is #424.
 - [x] `bun run app` works on Linux: the bridge file, project registry and logs come from the platform's folders (`scripts/lib/app-dirs.ts`), `tauri:dev` writes `tauri-dev.log` there too, and `shot` captures the X window.
 
 Left out: a check of the release packages (the amd64 `.deb` and AppImage) before a release. Worth adding if a Linux packaging problem ever slips through.
