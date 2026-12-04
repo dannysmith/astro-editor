@@ -61,6 +61,15 @@ describe('FrontmatterField', () => {
       check: combobox('(None)'),
     },
     {
+      control: 'options',
+      field: typed(FieldType.Array, {
+        subType: FieldType.Enum,
+        enumValues: ['a', 'b'],
+      }),
+      value: ['b', 'a'],
+      check: combobox('b, a'),
+    },
+    {
       control: 'reference',
       field: typed(FieldType.Reference, { reference: 'authors' }),
       check: combobox('Select thing...'),

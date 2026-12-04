@@ -199,6 +199,17 @@ function valueProblem(
       : { message: `Not a date: ${String(value)}`, whileTyping: true }
   }
   if (Array.isArray(value)) {
+    const options = field.subType === FieldType.Enum ? field.enumValues : null
+    const notOptions = options
+      ? value.filter(item => !options.includes(String(item)))
+      : []
+    if (notOptions.length > 0) {
+      const noun = notOptions.length === 1 ? 'an option' : 'options'
+      return {
+        message: `Not ${noun}: ${notOptions.join(', ')}`,
+        whileTyping: true,
+      }
+    }
     return countProblem(
       value.length,
       constraints.minItems,

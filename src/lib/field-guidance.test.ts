@@ -198,6 +198,20 @@ describe('fieldGuidance', () => {
       )
     })
 
+    it('names the values in a list of options that are not options', () => {
+      const choices = field(FieldType.Array, undefined, {
+        subType: FieldType.Enum,
+        enumValues: ['a', 'b'],
+      })
+      expect(fieldGuidance(choices, ['a', 'b']).problem).toBeNull()
+      expect(fieldGuidance(choices, ['a', 'c']).problem?.message).toBe(
+        'Not an option: c'
+      )
+      expect(fieldGuidance(choices, ['c', 'd']).problem?.message).toBe(
+        'Not options: c, d'
+      )
+    })
+
     it('takes only numbers in a dropdown of numbers', () => {
       const choice = field(FieldType.Enum, undefined, {
         subType: FieldType.Number,

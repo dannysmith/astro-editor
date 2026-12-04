@@ -595,15 +595,16 @@ fn handle_array_type(field_schema: &JsonSchemaProperty) -> Result<FieldTypeInfo,
         }
 
         // A set of number literals is a dropdown on its own, but in a list it's
-        // numbers, which the list control takes
-        let item_type = match item_type_info.sub_type {
-            Some(sub_type) if item_type_info.field_type == "enum" => sub_type,
-            _ => item_type_info.field_type,
+        // numbers, which the list control takes. A list of string options keeps
+        // them, for a dropdown you pick several from
+        let (item_type, enum_values) = match item_type_info.sub_type {
+            Some(sub_type) if item_type_info.field_type == "enum" => (sub_type, None),
+            _ => (item_type_info.field_type, item_type_info.enum_values),
         };
         return Ok(FieldTypeInfo {
             field_type: "array".to_string(),
             sub_type: Some(item_type),
-            enum_values: None,
+            enum_values,
             reference_collection: None,
             array_reference_collection: None,
         });
@@ -1553,6 +1554,7 @@ mod tests {
             "numLiteralUnionList": { "type": "array", "items": { "anyOf": [
                 { "type": "number", "const": 1 }, { "type": "number", "const": 2 }
             ] } },
+            "enumList": { "type": "array", "items": { "type": "string", "enum": ["a", "b"] } },
             "literalUnion": { "anyOf": [
                 { "type": "string", "const": "a" }, { "type": "string", "const": "b" }
             ] },
@@ -1602,6 +1604,12 @@ mod tests {
         }
         // In a list they're numbers, which the list control takes
         assert_eq!(kind("numLiteralUnionList"), ("array", Some("number")));
+        // A list of string options keeps them
+        assert_eq!(kind("enumList"), ("array", Some("enum")));
+        assert_eq!(
+            field("enumList").enum_values,
+            Some(vec!["a".to_string(), "b".to_string()])
+        );
         assert_eq!(kind("strLiteral"), ("string", None));
         assert_eq!(kind("mixedLiteralUnion"), ("string", None));
         // Unions of string literals are dropdowns, nullable or not
