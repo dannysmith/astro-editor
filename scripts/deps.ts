@@ -27,8 +27,9 @@ const USAGE = `Usage: bun run deps [command] [flags]
                           packages in the app's lockfile
   update-sites            Update every Astro site's dependencies within their
                           ranges, then astro sync and build each, and briefly run
-                          astro dev where .astro/data-store.json is committed, so
-                          every generated file is current. Lists what changed
+                          astro dev where .astro/data-store.json is committed and
+                          the update changed something, so every generated file
+                          is current. Lists what changed
                           --latest (past the ranges too; stops if a new Astro
                           major is out, since the last version-astro project
                           has to be frozen first)`
@@ -394,10 +395,19 @@ async function updateSites(latest: boolean) {
 
   for (const site of sites) {
     console.log(`\n── ${site.name}`)
+    const lockfile = path.join(site.dir, 'bun.lock')
+    const before = await readFile(lockfile, 'utf8')
     run(['bun', 'update', BUNFIG, ...(latest ? ['--latest'] : [])], site.dir)
     run(['bun', 'run', 'astro', 'sync'], site.dir)
     run(['bun', 'run', 'astro', 'build'], site.dir)
-    if (withStore.includes(site)) await writeDataStore(site)
+    // Astro only rewrites the data store when something changed, so a site
+    // with nothing to update would never write it
+    if (
+      withStore.includes(site) &&
+      (await readFile(lockfile, 'utf8')) !== before
+    ) {
+      await writeDataStore(site)
+    }
   }
 
   const changed = git(
