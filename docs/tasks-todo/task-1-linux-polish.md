@@ -18,30 +18,7 @@ Decided against:
 - **A custom `desktopTemplate`** to change the launcher category from `Development` (from `bundle.category: DeveloperTool`) to something like `Office;TextEditor;`. It would be another file to keep in step with Tauri's template, for a small gain.
 - **Adding `mimeType` to the Markdown file associations** so file managers offer "Open with Astro Editor". The app ignores file paths passed on the command line on Linux (the single-instance callback drops `argv`), so it would open empty. Only worth doing together with handling them.
 
-## Phase 2: the menu bar and window
-
-On Linux the window has three bars: the window manager's title bar, the GTK menu bar, and our toolbar. macOS has one (the toolbar, with the menu in the system menu bar), and Windows one (the toolbar, with our caption buttons and an overflow menu, `WindowsMenu.tsx`, since its window has no decorations).
-
-Options:
-
-1. **Keep the GTK menu bar.** Conventional on KDE, Xfce and Cinnamon, and it gives F10 and Alt access to every item. But it costs a bar, holds the macOS-shaped "Astro Editor" menu, and GNOME apps don't have one.
-2. **Hide the GTK menu bar and reuse the Windows overflow menu on Linux (recommended).** Keep the native title bar, so window controls, snapping and tiling behave as each desktop expects, and put the same "…" menu in the toolbar. That's the GNOME primary-menu pattern. `WindowsMenu` is plain React (Base UI's dropdown and app events) with nothing Windows-specific beyond its name, so it becomes a shared `AppMenu` (or similar) used by both title bars. Undo, copy and paste come from the webview; the user guide and shortcuts are in the command palette.
-3. **Go frameless on Linux like Windows**, with our own caption buttons. Not recommended: button layout and placement differ between desktops, tiling window managers expect no decorations, and on Wayland we'd own resize edges and shadows.
-
-To find out for option 2:
-
-- How to drop the menu on Linux only: don't attach it there (`app.set_menu` attaches it to every window), or call `hide_menu()` on the window. Check whether GTK still fires a hidden menu's accelerators, which would run shortcuts twice alongside the JS hotkeys.
-- That every shortcut in the native menu has a JS hotkey or CodeMirror binding. Windows already relies on this, so it should hold.
-- Whether F10 should open the overflow menu, as it opens a GNOME app's primary menu.
-- Linux naming in the menu: "Quit" rather than Windows' "Exit".
-
-Other window polish to look at in this phase:
-
-- **The native title bar and menu don't follow the app's theme.** Choosing Dark in Preferences darkens the webview only. Setting the window's theme too (Tauri's `setTheme`, which sets GTK's dark preference) would match them. Check what "System" does on a real GNOME desktop with dark style: whether WebKitGTK's `prefers-color-scheme` follows it. That needs a real desktop, not Xvfb.
-- **Shortcut glyphs.** The project list's footer shows "Ctrl+⌫"; Linux and Windows users expect "Ctrl+Backspace". Check for other macOS glyphs in shortcut hints.
-- **Check for Updates on a `.deb` install.** The updater supports `.deb` and `.rpm` installs (through `pkexec`), so try one real update once in a desktop VM.
-
-## Phase 3: smoke-testing scripts
+## Phase 2: smoke-testing scripts
 
 Not decided yet. The spike's approach, and what it taught:
 
