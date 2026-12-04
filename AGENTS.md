@@ -6,7 +6,7 @@
 
 ## The project
 
-Astro Editor (AE) is a native macOS markdown editor for Astro content collections, built with Tauri v2 (Rust) and React. It reads a project's collections and schemas and gives writers a calm, iA Writer-style place to write, with frontmatter edited in a form generated from the schema. Windows and Linux builds exist but aren't officially supported.
+Astro Editor (AE) is a native markdown editor for Astro content collections on macOS, Windows and Linux, built with Tauri v2 (Rust) and React. It reads a project's collections and schemas and gives writers a calm, iA Writer-style place to write, with frontmatter edited in a form generated from the schema. It's developed on macOS.
 
 Product principles (from `website/src/content/docs/getting-started/philosophy.mdx`), which decide what gets built:
 

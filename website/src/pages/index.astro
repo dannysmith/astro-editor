@@ -428,21 +428,18 @@ const structuredData = {
           <div class="primary-row">
             <DownloadButton platform="macos" />
             <DownloadButton platform="windows" />
+            <DownloadButton platform="linux" />
           </div>
 
-          <p class="brew">
-            Or install via Homebrew:
+          <p class="download-note">
+            On a Mac, you can also install via Homebrew:
             <code>brew install --cask astro-editor</code>
           </p>
-
-          <div class="linux">
-            <DownloadButton platform="linux" />
-            <p class="linux-alt">
-              Linux is in beta. Also available as a{' '}
-              <a href={DOWNLOADS.linuxDeb}>.deb</a> or
-              <a href={DOWNLOADS.linuxRpm}>.rpm</a> package.
-            </p>
-          </div>
+          <p class="download-note">
+            On Linux, it's also available as a{' '}
+            <a href={DOWNLOADS.linuxDeb}>.deb</a> or
+            <a href={DOWNLOADS.linuxRpm}>.rpm</a> package.
+          </p>
         </div>
       </div>
     </section>
@@ -659,20 +656,7 @@ const structuredData = {
     gap: 0.75rem;
   }
 
-  .linux {
-    width: 100%;
-    max-width: 36rem;
-    padding: 1.25rem;
-    border-radius: 0.75rem;
-    border: 1px solid var(--color-border);
-    background: var(--color-bg-2);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .linux-alt {
+  .download-note {
     font-size: 0.875rem;
     color: var(--color-text-muted);
     text-align: center;
@@ -686,15 +670,10 @@ const structuredData = {
         color: var(--color-text);
       }
     }
-  }
-
-  .brew {
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-    text-align: center;
 
     code {
       margin-left: 0.35rem;
+      white-space: nowrap;
       padding: 0.15rem 0.4rem;
       border-radius: 0.3rem;
       background: var(--color-bg-2);

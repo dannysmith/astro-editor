@@ -3,12 +3,13 @@
  * HeroDownload — the OS-aware download CTA for the hero.
  *
  * An inline script detects the visitor's OS and sets `data-os` on <html>
- * before paint; CSS then reveals just the relevant button (+ its extra line):
+ * before paint. CSS then shows that platform's big button and its extra line,
+ * with small buttons for the other two underneath:
  *   - mac     → macOS button + Homebrew line
  *   - windows → Windows button
  *   - linux   → Linux button + .deb/.rpm line
- * No-JS / unknown platforms fall back to macOS. The full Download section
- * lower down always shows every option.
+ * No-JS / unknown platforms get macOS as the big button. The full Download
+ * section lower down shows every option at the same size.
  */
 import DownloadButton from './DownloadButton.astro'
 import { DOWNLOADS } from '../consts'
@@ -48,9 +49,22 @@ import { DOWNLOADS } from '../consts'
     <code>brew install --cask astro-editor</code>
   </p>
   <p class="os-note os-note--linux">
-    Linux is in beta. Also available as a <a href={DOWNLOADS.linuxDeb}>.deb</a>
-    or <a href={DOWNLOADS.linuxRpm}>.rpm</a> package.
+    Also available as a <a href={DOWNLOADS.linuxDeb}>.deb</a> or
+    <a href={DOWNLOADS.linuxRpm}>.rpm</a> package.
   </p>
+
+  <div class="other-platforms">
+    <span class="other-label">Also for</span>
+    <span class="other other--mac"
+      ><DownloadButton platform="macos" small
+    /></span>
+    <span class="other other--windows"
+      ><DownloadButton platform="windows" small
+    /></span>
+    <span class="other other--linux"
+      ><DownloadButton platform="linux" small
+    /></span>
+  </div>
 </div>
 
 <style>
@@ -87,6 +101,7 @@ import { DOWNLOADS } from '../consts'
 
     code {
       margin-left: 0.35rem;
+      white-space: nowrap;
     }
 
     a {
@@ -100,6 +115,25 @@ import { DOWNLOADS } from '../consts'
     }
   }
 
+  .other-platforms {
+    margin-top: 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .other-label {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    margin-right: 0.25rem;
+  }
+
+  .other {
+    display: contents;
+  }
+
   /* Reveal per detected OS. No-JS / unknown falls back to macOS. */
   :global(html[data-os='mac']) .os-btn--mac,
   :global(html[data-os='other']) .os-btn--mac,
@@ -111,9 +145,17 @@ import { DOWNLOADS } from '../consts'
   :global(html:not([data-os])) .os-note--mac {
     display: block;
   }
+  :global(html[data-os='mac']) .other--mac,
+  :global(html[data-os='other']) .other--mac,
+  :global(html:not([data-os])) .other--mac {
+    display: none;
+  }
 
   :global(html[data-os='windows']) .os-btn--windows {
     display: contents;
+  }
+  :global(html[data-os='windows']) .other--windows {
+    display: none;
   }
 
   :global(html[data-os='linux']) .os-btn--linux {
@@ -121,5 +163,8 @@ import { DOWNLOADS } from '../consts'
   }
   :global(html[data-os='linux']) .os-note--linux {
     display: block;
+  }
+  :global(html[data-os='linux']) .other--linux {
+    display: none;
   }
 </style>

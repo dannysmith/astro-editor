@@ -4,8 +4,11 @@
  *
  * Reusable across the homepage and the docs. For Linux it links the AppImage
  * (the other Linux formats are offered as plain links wherever this is used).
+ * `small` is an outlined button with just the icon and platform name, for
+ * offering the other platforms beside a main one.
  *
  *   <DownloadButton platform="macos" />
+ *   <DownloadButton platform="linux" small />
  */
 import { DOWNLOADS } from '../consts'
 
@@ -13,15 +16,17 @@ type Platform = 'macos' | 'windows' | 'linux'
 
 interface Props {
   platform: Platform
+  small?: boolean
 }
-const { platform } = Astro.props
+const { platform, small = false } = Astro.props
 
 const config: Record<
   Platform,
-  { href: string; title: string; sub: string; label: string }
+  { href: string; name: string; title: string; sub: string; label: string }
 > = {
   macos: {
     href: DOWNLOADS.mac,
+    name: 'macOS',
     title: 'Download for macOS',
     sub: 'Universal (Intel & Apple Silicon)',
     label:
@@ -29,12 +34,14 @@ const config: Record<
   },
   windows: {
     href: DOWNLOADS.windows,
+    name: 'Windows',
     title: 'Download for Windows',
     sub: 'Windows Installer',
     label: 'Download Astro Editor for Windows',
   },
   linux: {
     href: DOWNLOADS.linuxAppImage,
+    name: 'Linux',
     title: 'Download for Linux',
     sub: 'AppImage package',
     label: 'Download Astro Editor for Linux (AppImage)',
@@ -43,7 +50,11 @@ const config: Record<
 const c = config[platform]
 ---
 
-<a class="download-btn" href={c.href} aria-label={c.label}>
+<a
+  class:list={['download-btn', { 'download-btn--small': small }]}
+  href={c.href}
+  aria-label={c.label}
+>
   {platform === 'macos' && <svg
     width="18"
     height="18"
@@ -84,10 +95,14 @@ const c = config[platform]
     <polyline points="3.29 7 12 12 20.71 7" />
     <line x1="12" x2="12" y1="22" y2="12" />
   </svg>}
-  <span class="btn-text">
-    <span class="btn-title">{c.title}</span>
-    <span class="btn-sub">{c.sub}</span>
-  </span>
+  {small ? (
+    <span class="btn-title">{c.name}</span>
+  ) : (
+    <span class="btn-text">
+      <span class="btn-title">{c.title}</span>
+      <span class="btn-sub">{c.sub}</span>
+    </span>
+  )}
 </a>
 
 <style>
@@ -135,8 +150,31 @@ const c = config[platform]
     font-weight: 400;
   }
 
+  .download-btn--small {
+    gap: 0.5rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-border, currentColor);
+    background: transparent;
+    color: var(--color-text, inherit);
+
+    &:hover {
+      background: transparent;
+      border-color: var(--color-accent, light-dark(#205ea6, #4385be));
+      color: var(--color-accent, light-dark(#205ea6, #4385be));
+    }
+
+    svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .btn-title {
+      font-size: 0.875rem;
+    }
+  }
+
   @media (max-width: 600px) {
-    .download-btn {
+    .download-btn:not(.download-btn--small) {
       width: 100%;
       justify-content: center;
     }

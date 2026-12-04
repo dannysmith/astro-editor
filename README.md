@@ -5,7 +5,7 @@
   <img alt="Astro Editor with its file list, frontmatter form and spelling checks, above the same entry in distraction-free mode" src="docs/assets/header.png">
 </picture>
 
-A native macOS markdown editor for Astro content collections. Clean writing interface with automatic frontmatter editing based on your collection schemas.
+A native markdown editor for Astro content collections, for macOS, Windows and Linux. Clean writing interface with automatic frontmatter editing based on your collection schemas.
 
 https://github.com/user-attachments/assets/e7358217-d876-4b45-befb-d6cd22f52b49
 
@@ -84,13 +84,17 @@ my-astro-site
 
 ## Installation
 
-Requires macOS 12 or later. Download the [latest Release](https://github.com/dannysmith/astro-editor/releases) or install with Homebrew:
+Download the [latest release](https://github.com/dannysmith/astro-editor/releases/latest) for your platform, or see the [installation guide](https://astroeditor.danny.is/getting-started/installation/):
+
+- **macOS** (12 or later): `.dmg`
+- **Windows:** `.msi`
+- **Linux:** `.AppImage`, `.deb` or `.rpm`
+
+On a Mac, you can also install with Homebrew:
 
 ```
 brew install --cask astro-editor
 ```
-
-**Other Platforms:** Windows (.msi) and Linux (.AppImage, .deb, .rpm) builds are available from the releases page but are not officially supported yet. Use at your own risk.
 
 ## Documentation
 

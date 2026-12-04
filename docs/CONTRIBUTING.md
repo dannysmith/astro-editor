@@ -6,7 +6,7 @@ Bug reports, feature requests and pull requests are welcome. Before building a f
 
 You'll need:
 
-- macOS (the supported platform; Windows and Linux builds work but aren't officially supported)
+- macOS, which Astro Editor is developed on (the app also runs on Windows and Linux)
 - [bun](https://bun.sh)
 - Node.js (current LTS), which Vitest and the Tauri CLI run on
 - Rust (current stable) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)

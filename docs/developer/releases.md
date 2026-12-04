@@ -91,7 +91,7 @@ To test an update, install a published release, publish a newer one, and launch 
 `latest.json` carries a generic `linux-x86_64` key plus `linux-x86_64-appimage`, `-deb` and `-rpm`. An installed app updates from the key for its own format.
 
 - **AppImage** bundles its own WebKit and replaces itself in place, like macOS and Windows.
-- **`.deb` and `.rpm`** depend on the system WebKitGTK and can't replace themselves. The updater installs the new package with `dpkg -i` or `rpm -U` through `pkexec` or `sudo`, so users get a password prompt on every update. It can fail where there's no polkit agent, and the package database's record can drift from what `apt` or `dnf` expect ([tauri#4573](https://github.com/tauri-apps/tauri/issues/4573)). We don't sign the packages or run a repository; integrity comes from the updater's minisign signatures. These trade-offs are accepted while Linux is in beta.
+- **`.deb` and `.rpm`** depend on the system WebKitGTK and can't replace themselves. The updater installs the new package with `dpkg -i` or `rpm -U` through `pkexec` or `sudo`, so users get a password prompt on every update. It can fail where there's no polkit agent, and the package database's record can drift from what `apt` or `dnf` expect ([tauri#4573](https://github.com/tauri-apps/tauri/issues/4573)). We don't sign the packages or run a repository; integrity comes from the updater's minisign signatures. We accept these trade-offs; the AppImage is the format we point people to.
 
 No maintainer runs Linux, so:
 

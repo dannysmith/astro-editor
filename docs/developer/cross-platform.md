@@ -1,6 +1,6 @@
 # Cross-platform
 
-macOS is the supported platform and the one Astro Editor is developed on. Windows and Linux builds ship but aren't officially supported (Linux is in beta). Each platform has its own title bar component in `src/components/layout/unified-title-bar/`, chosen by `usePlatform()`: macOS draws custom traffic lights, Windows draws its own caption buttons, and Linux keeps native decorations with our toolbar below them.
+Astro Editor supports macOS, Windows and Linux, and is developed on macOS. Each platform has its own title bar component in `src/components/layout/unified-title-bar/`, chosen by `usePlatform()`: macOS draws custom traffic lights, Windows draws its own caption buttons, and Linux keeps native decorations with our toolbar below them.
 
 ## Webview versions
 
