@@ -25,13 +25,22 @@ Open a project in `temp-test-projects/` in the app to try things out: `dummy` is
 Each git worktree of the repo runs its own dev app alongside the others, with its own app data, logs and port. The easiest way to manage them is [worktrunk](https://worktrunk.dev) (`brew install worktrunk && wt config shell install`):
 
 ```bash
-wt switch -c my-branch -x claude  # new worktree at ../astro-editor.my-branch, set up, with Claude started in it
-cd ../astro-editor.my-branch && bun run tauri:dev # in another terminal in that worktree: opens "Astro Editor Dev 1" (or 2–4)
-code ../astro-editor.my-branch    # its own VS Code window
+git fetch origin main
+wt switch -c my-branch --base origin/main  # new worktree at ../astro-editor.my-branch, from the latest main, set up and moved into
+code .                                     # its own VS Code window
+bun run tauri:dev                          # in another terminal in that worktree: opens "Astro Editor Dev 1" (or 2–4)
 
-wt list                           # all worktrees
-wt switch my-branch               # go back to one
-wt remove my-branch               # when its PR has merged: delete the worktree and branch, freeing its dev slot
+wt list                                    # all worktrees, with uncommitted changes, commits ahead of main and unpushed commits
+wt switch my-branch                        # go back to one
+wt remove my-branch                        # when its PR has merged: delete the worktree and the merged branch, freeing its dev slot
+wt step prune                              # remove every worktree whose branch has merged (and is over a day old)
+```
+
+`--base origin/main` branches from `main` as it is on GitHub, rather than from whatever the main checkout has checked out. To fetch and switch in one command, add an alias to your worktrunk user config (`~/.config/worktrunk/config.toml`), then run `wt new my-branch`:
+
+```toml
+[aliases]
+new = "git fetch origin {{ default_branch }} && wt switch --create {{ args }} --base origin/{{ default_branch }}"
 ```
 
 Without worktrunk, `git worktree add ../astro-editor.my-branch -b my-branch origin/main`, then run `bun run setup` in the new folder. Keep worktrees next to the repo, not inside it. Up to four worktrees can have dev slots at once, and `bun run app status` shows which slot a checkout has. See "Worktrees and dev slots" in `docs/developer/agent-tooling.md`.

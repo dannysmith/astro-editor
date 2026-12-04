@@ -129,16 +129,18 @@ See [CONTRIBUTING.md](docs/CONTRIBUTING.md) and [developer docs](docs/developer/
 **Quick start:**
 
 ```bash
-bun run setup       # Installs dependencies and creates a test Astro project
-bun run tauri:dev   # Starts dev server
+bun run setup       # Installs dependencies and copies the test projects to temp-test-projects/
+bun run tauri:dev   # Runs the app
 ```
 
 **A new worktree** (each runs its own dev app; see [CONTRIBUTING.md](docs/CONTRIBUTING.md#working-on-several-things-at-once)):
 
 ```bash
-wt switch -c my-branch -x claude   # Creates ../astro-editor.my-branch, sets it up and starts Claude
-bun run tauri:dev                  # In another terminal in that worktree
-wt remove my-branch                # Once its PR has merged
+git fetch origin main
+wt switch -c my-branch --base origin/main   # Creates ../astro-editor.my-branch from the latest main, sets it up and moves into it
+bun run tauri:dev                           # In another terminal in that worktree
+wt list                                     # All worktrees, with their uncommitted changes and unpushed commits
+wt remove my-branch                         # Once its PR has merged
 ```
 
 **Development commands:**

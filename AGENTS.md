@@ -44,7 +44,7 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - **Keep stateful panels mounted** and hide them instead, with `<Activity>` when they should stop working while hidden. Unmounting loses panel sizes, scroll position and editor state.
 - **Don't add `useMemo`, `useCallback` or `React.memo` by default.** The React Compiler handles memoisation; it doesn't change the Zustand rules.
 - **Every component and hook must compile with the React Compiler.** It silently skips ones that break the Rules of React or use `try`/`finally`, `throw` inside `try`, or `?:`/`&&`/`||`/`??`/`?.` inside `try`; move that logic into a plain function. See the architecture guide. *(compiler:check)*
-- **One copy of each `@lezer/*` and `@codemirror/*` package.** Duplicates break highlighting at runtime and typecheck. After `bun update`, `grep -E '"[^"]+/@(codemirror|lezer)/' bun.lock` must print nothing; if it doesn't, run `rm -rf node_modules bun.lock && bun install`.
+- **One copy of each `@lezer/*` and `@codemirror/*` package.** Duplicates break highlighting at runtime and typecheck. After `bun update`, `grep -E '"[^"]+/@(codemirror|lezer)/' bun.lock` must print nothing (`bun run deps` checks this too); if it doesn't, run `rm -rf node_modules bun.lock && bun install`.
 - **Keep `@babel/core` on 7.** `babel-plugin-react-compiler` is built against Babel 7, and nothing else pins it, so dependency updates will offer 8.
 - **Test in the app, not Chrome.** macOS runs WebKit, so CSS and behaviour that work in Chrome DevTools can fail. For example, `field-sizing: content` isn't supported (use `AutoExpandingTextarea`).
 - **Read YAML only through `src-tauri/src/yaml.rs`,** which reads it as Astro does, and upgrade serde-saphyr only after the frontmatter corpus tests and the comparison with Astro pass. Its defaults change between versions, which would change how writers' frontmatter reads. See the architecture guide. *(Clippy)*
@@ -62,7 +62,7 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - `src-tauri/src/`: Rust: `commands/` (one file per area), `content_config/` (reading collections and loaders from the content config), `collections.rs` (resolving collections with their settings), `preferences.rs` (the settings files), `frontmatter/` (splitting a content file into frontmatter, imports and body, and putting it back), `yaml.rs` (every YAML read, matching Astro), `parser.rs` and `schema_merger.rs` (schemas), `mdx_components/` (reading component props for the MDX builder), `mdx_esm/` (finding an MDX file's import block, and planning imports to add), `git/` (running the user's `git` for the Git tab), `shell_env.rs` (the user's login-shell environment, for the programs AE runs), `process.rs` (running a child process with a timeout), `heic.rs` (converting HEIC photos to JPEG as they're added), `agent_bridge/` (dev only)
 - `test-projects/`: Astro sites for using the app by hand and driving it: `kitchen-sink` for agents, plus `dummy`, `demo`, `starlight`, `unusual-structure` and one per Astro version. See its README. Work in their gitignored copies in `temp-test-projects/`, which `bun run test-projects reset [name]` recreates
 - `test-data/`: everything the automated tests read: frontmatter, MDX import and MDX component corpora, images, and the `project-scan` site. See its README
-- `scripts/`: the `app` CLI, release script, dev launcher, dev slots, setup, the test projects' copies (`test-projects.ts`), and `generate-icons`
+- `scripts/`: the repo's scripts. `app/` is the `app` CLI, `release/` the release scripts, and `lib/` what more than one script uses: the CLI conventions every script follows (`cli.ts`: `help`, strict flags, `<cli>: <message>` errors), dev slots, and the test projects' copies. Beside them are `setup.ts`, `test-projects.ts`, `deps.ts`, `generate-icons.ts`, the dev launcher `tauri-dev.sh`, the React Compiler check and the Starlight component list's generator. `scripts/` is typechecked and linted like `src/`
 - `icons/`: the app icon. `icon.svg` and the 3D `icon-display.png` are the originals; every other copy (in `src-tauri/icons/` and `website/`) is generated from them by `bun run generate-icons`, so edit these, not the copies. See its README
 
 Naming: `kebab-case` directories, `PascalCase` components, `index.ts` barrel exports.
@@ -93,6 +93,7 @@ bun run test            # Vitest in watch mode (test:run once; rust:test for car
 bun run app help        # drive, inspect and screenshot the running dev app
 bun run app logs        # recent warnings and errors from Rust, the webview and tauri:dev
 bun run test-projects reset # reset temp-test-projects/ from test-projects/ (or name projects)
+bun run deps            # what's outdated in the app, its crates, the website and the Astro sites (read-only)
 bun run generate-icons  # write every copy of the app icon from icons/ (needs Xcode; not in a sandbox)
 bun run setup           # get a checkout ready; in a worktree, claim a dev slot and clone the Rust build
 bun run tauri:dev       # this checkout's dev app (agents: Danny keeps it running; never start it)

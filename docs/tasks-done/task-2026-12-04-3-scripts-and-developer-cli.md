@@ -133,11 +133,13 @@ Within `app`: `eval` 964, `click` 467, `tree` 432, `key` 376, `state` 331, `shot
 ### Phase 6: Worktrees
 
 - [x] Danny adds the `new` alias to his user worktrunk config (`~/.config/worktrunk/config.toml`)
-- [ ] README, `CONTRIBUTING.md` and `agent-tooling.md`: `wt switch -c <branch>` without `-x claude`, branching from `origin/main` (`--base origin/main`), and `wt list`, `wt remove` and `wt step prune` for cleaning up
+- [x] README, `CONTRIBUTING.md` and `agent-tooling.md`: `wt switch -c <branch>` without `-x claude`, branching from `origin/main` (`--base origin/main`), and `wt list`, `wt remove` and `wt step prune` for cleaning up. `CONTRIBUTING.md` also gives the `new` alias
 
 ### Phase 7: Leftovers and docs
 
-- [ ] README's quick start: what `setup` actually does
-- [ ] Danny removes the stale path from `.claude/settings.local.json`
-- [ ] Bring the docs in line with everything this task changed: AGENTS.md (its Scripts list and "Where things live"), README, `CONTRIBUTING.md`, `docs/developer/` (`releases.md`, `agent-tooling.md`, `testing.md` and any other that names a script or path) and the skills. Earlier phases only fix what would otherwise be wrong
-- [ ] `check:all`, then move this doc to `docs/tasks-done/`
+- [x] README's quick start: what `setup` actually does
+- [x] Danny removes the stale path from `.claude/settings.local.json`
+- [x] Bring the docs in line with everything this task changed: AGENTS.md's "Where things live" describes `scripts/`'s folders and conventions, and its Scripts list and Lezer rule mention `bun run deps`; `testing.md` mentions `update-sites` and `FROZEN_PROJECTS`; `project-scan`'s README says how to regenerate its data store safely; the agent bridge's module comment points at `scripts/app/`. Every `scripts/` path named in the docs, skills and code exists
+- [x] `check:all`, then move this doc to `docs/tasks-done/`
+
+**Follow-up:** the website's screenshots are out of date (the demo's cover image and its alt field), so they're due a retake with `bun run app shots`.

@@ -10,7 +10,7 @@ Rust tests read this project and its data store, so changing it can fail them:
 
 The tests scan a copy without `node_modules`, so they read the committed store even when `astro sync` or `astro build` has written a newer one to `node_modules/.astro/`.
 
-`.astro/data-store.json` is committed with the other generated files, so the copy and the tests have a data store without anyone running Astro. After changing the content config or the content, run `bun run dev` here briefly to regenerate it, and commit what changes.
+`.astro/data-store.json` is committed with the other generated files, so the copy and the tests have a data store without anyone running Astro. After changing the content config or the content, run `bun run dev` here briefly to regenerate it, and commit what changes. The store records the dev server's port, so use the default, 4321. An agent should run `ASTRO_DEV_BACKGROUND=0 bun run dev`: otherwise Astro runs the server in the background when it detects an agent, and writes a JSON logger into the store. `bun run deps update-sites` regenerates the store along with the sites' updates.
 
 Run `bun install`, then `bun run dev` or `bun run build`. Nothing needs the network or secrets. The home page lists every collection's entries with their files and resolved references, and each Markdown or MDX entry has a page at `/<collection>/<id>/`, so a loader that's set up wrong shows up as a missing collection or a failed build. `astro dev` writes the data store to `.astro/data-store.json`; `astro sync` and `astro build` write it to `node_modules/.astro/data-store.json`.
 

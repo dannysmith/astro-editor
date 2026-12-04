@@ -3,7 +3,7 @@
 //! It listens on 127.0.0.1 and writes `{ port, token, pid }` to `agent-bridge.json`
 //! in the app data dir. Every request must send the token in the
 //! `x-agent-bridge-token` header, which keeps web pages in a browser out.
-//! `scripts/app.ts` is the client.
+//! `scripts/app/` is the client.
 //!
 //! The endpoints stay generic (eval, snapshot, window size, appearance and
 //! navigation). App-specific actions live in the frontend and are reached
