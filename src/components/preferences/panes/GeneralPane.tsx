@@ -177,7 +177,7 @@ export const GeneralPane: React.FC = () => {
               </SelectContent>
             </Select>
             <FieldDescription>
-              System follows your Mac's appearance.
+              System follows your operating system's theme.
             </FieldDescription>
           </FieldContent>
         </Field>
