@@ -41,7 +41,7 @@ Three parts, all debug-only:
 
 - **`src-tauri/src/agent_bridge/`**: an HTTP server on `127.0.0.1` (port 1422, or a random one if that's taken) with endpoints for eval, snapshot, window (size, appearance and navigation) and health. On startup it writes `{ port, token, pid }` to `agent-bridge.json` in the app data folder, and removes it on exit. Requests must send the token in `x-agent-bridge-token`, so a web page open in a browser can't call it.
   - **Eval:** wraps the snippet in an async function. `eval_with_callback` can't await, so the result is stored on `window.__agentBridgeResults` and polled for.
-  - **Snapshots:** use `WKWebView.takeSnapshot`. It needs no Screen Recording permission, doesn't raise or focus the window, and works while the window is hidden. It captures the webview only, so native menus, dialogs and the vibrancy blur are missing. macOS only; elsewhere the endpoint returns an error.
+  - **Snapshots:** use `WKWebView.takeSnapshot`. It needs no Screen Recording permission, doesn't raise or focus the window, and works while the window is hidden. It captures the webview only, so native menus, dialogs and the vibrancy blur are missing. macOS only; elsewhere the endpoint returns an error, and on Linux `bun run app shot` captures the X window instead (see Linux below).
 - **`src/lib/agent-bridge/`**: the `window.__agentBridge` API the CLI calls through eval:
   - `page.ts` works on any page: theme, `idle`, shot mode (transitions and caret off while screenshotting), `tree`, `click`, `fill` and `key`;
   - `api.ts` adds the app's actions: open project or file, run commands, type, state;
@@ -93,9 +93,22 @@ What to ask users for when they report a problem is on the website's troubleshoo
 
 ### Dev logs
 
-Dev logs go to `~/Library/Logs/is.danny.astroeditor.dev/` (`.dev<n>` for a worktree's slot):
+Dev logs go to `~/Library/Logs/is.danny.astroeditor.dev/` (`.dev<n>` for a worktree's slot), or `~/.local/share/is.danny.astroeditor.dev/logs/` on Linux:
 
 - **`Astro Editor Dev.log`:** Rust `log` output and webview logging. In dev builds `console.*` is forwarded there too, marked `[console]` (`lib/agent-bridge/console.ts`). It rotates like the release log.
 - **`tauri-dev.log`:** the `tauri:dev` terminal output (Vite and cargo), replaced on each run
 
 `bun run app logs` searches both. See the skill for the flags.
+
+## Linux
+
+`bun run linux` (`scripts/linux.ts`) runs the checkout's dev app on Ubuntu in a Docker container, for seeing how the app looks and works on Linux without a Linux machine. It's for checking Linux UI and behaviour while working on it, not for CI.
+
+- **`up`** builds the image from `scripts/linux/` (Ubuntu 24.04 with CI's WebKitGTK dependencies, Rust, Bun, Node, Ubuntu's fonts, Xvfb, the xfwm4 window manager and a VNC server), starts the container, copies the checkout in with rsync, runs `bun install` and `test-projects missing`, and restarts `tauri:dev`. Run it again after changing code. The copy leaves out `.git`, `node_modules`, `target` and the test project copies; the container has its own, so it never writes to the checkout. Its copy is a git repo with no commits on the checkout's branch, which is all `dev-slot.ts` needs: inside, it's a main checkout, slot 0.
+- **`app <command>`** runs `bun run app` in the container, so everything in the `app-control` skill works there. `app shot` captures the X window with ImageMagick, so shots include the native title bar and GTK menu bar (which stay light in the dark shot: the container's desktop theme is light). `docs/tasks-todo/temporary/` is mounted into the container, so shots land in the checkout as usual.
+- **`down`** removes the container. Its volume keeps the Rust build and `node_modules`, so the next `up` doesn't start from scratch; `--purge` removes it, and the image and crate cache when no other checkout's container uses them.
+- **VNC:** `vnc://localhost:<5900 + slot>` in Screen Sharing, password `astro`, to watch or use the app while an agent drives it.
+
+Each checkout gets its own container, named by its dev slot (`astro-editor-linux-<slot>`). The image is arm64 on Apple Silicon, while releases are amd64; rendering is the same, packaging isn't, so this doesn't test the release packages. It's X11 with a simple window manager, not a full GNOME or KDE desktop on Wayland.
+
+The script calls `docker`, which Claude's sandbox blocks, so agents run it outside the sandbox.

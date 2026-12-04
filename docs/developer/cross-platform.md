@@ -16,6 +16,8 @@ Checking something in Chrome DevTools proves nothing for macOS or Linux.
 
 Set `DEBUG_PLATFORM_OVERRIDE` in `src/hooks/usePlatform.ts` to `'windows'` or `'linux'` to see that platform's title bar and strings on a Mac. It only applies to dev builds. Remember it still renders in WebKit, not WebView2.
 
+To see the real Linux app, with WebKitGTK and the native title bar and menu bar, run it in Docker with `bun run linux` (see Linux in `agent-tooling.md`).
+
 ## Tauri config
 
 - **Platform configs are JSON Merge Patch, which replaces arrays whole.** `tauri.macos.conf.json`, `tauri.windows.conf.json` and `tauri.linux.conf.json` each carry a full `windows` entry, so a window setting changed only in `tauri.conf.json` silently does nothing on any platform. Change it in all four files. The same applies to the dev overlay (`tauri.dev.conf.json`), which is why it holds no window settings.

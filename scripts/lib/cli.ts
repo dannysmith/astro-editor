@@ -1,9 +1,9 @@
-// How the dev CLIs (`bun run app`, `test-projects`, `setup` and the release
-// scripts) read their arguments and report errors, so they all behave the same
-// way:
+// How the dev CLIs (`bun run app`, `linux`, `test-projects`, `setup` and the
+// release scripts) read their arguments and report errors, so they all behave
+// the same way:
 //   - `help` or `--help` prints the usage, as does no command at all
 //   - flags are `--name=value`, or `--name` for switches, and a command takes
-//     only the flags it lists
+//     only the flags it lists (unless it passes its arguments to another CLI)
 //   - errors print as `<cli>: <message>` and exit with 1
 import { createInterface } from 'node:readline/promises'
 
@@ -15,6 +15,8 @@ export interface Command {
   options?: string[]
   /** Flags that don't: `--list` */
   switches?: string[]
+  /** Gets every argument after its name as given, flags too, unchecked: for a command that hands them to another CLI */
+  passArgs?: boolean
 }
 
 /** Splits arguments into params and `--` flags. */
@@ -118,6 +120,12 @@ export async function runCommands(
   commands: Record<string, Command>,
   defaultCommand?: string
 ) {
+  const [first = '', ...after] = process.argv.slice(2)
+  const passing = commands[first]
+  if (passing?.passArgs) {
+    await runCommand(cli, first, passing, after, {})
+    return
+  }
   const { params, flags } = parseArgs(process.argv.slice(2))
   const [given, ...rest] = params
   const name = given ?? defaultCommand

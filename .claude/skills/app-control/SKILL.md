@@ -62,6 +62,16 @@ When something misbehaves, read the logs before guessing:
 
 Reading logs doesn't need the app running.
 
+## Linux
+
+To see or check the app on Linux, run this checkout's dev app on Ubuntu in Docker. These call `docker`, so run them outside the sandbox:
+
+- `bun run linux up` starts it, building the image and the app the first time (which takes a while). Run it again after changing code
+- `bun run linux app <command>` runs any command above in the container. `shot` includes the native title bar and GTK menu bar
+- `bun run linux down` when you're done; add `--purge` to free the disk its build uses
+
+Danny can watch over VNC at the address `up` prints. Details in `docs/developer/agent-tooling.md`.
+
 ## Limits and gotchas
 
 - **Native UI can't be captured or driven:** menus, the file picker, and `ask()` confirmations (e.g. deleting from the file context menu). Native dialogs wait for Danny, so don't trigger them; use `run` or the store-level actions instead
