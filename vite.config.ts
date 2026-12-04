@@ -5,17 +5,15 @@ import tailwindcss from '@tailwindcss/vite'
 import { visualizer } from 'rollup-plugin-visualizer'
 import path from 'path'
 
-const host = process.env.TAURI_DEV_HOST
-
 // https://vitejs.dev/config/
-export default defineConfig(async () => ({
+export default defineConfig({
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset({ target: '19' })] }),
     tailwindcss(),
+    // Writes a treemap of the bundle to bundle-stats.html on every build
     visualizer({
-      template: 'treemap', // or 'sunburst'
-      open: true,
+      template: 'treemap',
       filename: 'bundle-stats.html',
       gzipSize: true,
       brotliSize: true,
@@ -35,7 +33,7 @@ export default defineConfig(async () => ({
   // Harper's worker imports harper.js, which needs `import.meta.url`, so it's
   // built as a module
   worker: {
-    format: 'es' as const,
+    format: 'es',
   },
 
   // Build optimizations
@@ -50,25 +48,15 @@ export default defineConfig(async () => ({
     },
   },
 
-  // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
-  //
-  // 1. prevent vite from obscuring rust errors
+  // Keeps Rust's errors on screen in `tauri dev`
   clearScreen: false,
-  // 2. tauri expects a fixed port, fail if that port is not available. `tauri:dev`
-  // sets it per dev slot (scripts/lib/dev-slot.ts), so each worktree gets its own
   server: {
+    // Tauri expects a fixed port, so fail if it's taken. `tauri:dev` sets it
+    // per dev slot (scripts/lib/dev-slot.ts), so each worktree gets its own
     port: Number(process.env.ASTRO_EDITOR_DEV_PORT ?? 1420),
     strictPort: true,
-    host: host || false,
-    hmr: host
-      ? {
-          protocol: 'ws',
-          host,
-          port: 1421,
-        }
-      : undefined,
     watch: {
-      // 3. tell vite to ignore watching `src-tauri`, the website and test data
+      // Rust, the website and the test sites have their own tooling
       ignored: [
         '**/src-tauri/**',
         '**/test-data/**',
@@ -78,4 +66,4 @@ export default defineConfig(async () => ({
       ],
     },
   },
-}))
+})

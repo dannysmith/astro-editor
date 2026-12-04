@@ -9,7 +9,6 @@
     "paths": {
       "@/*": ["../src/*"]
     },
-    "module": "ESNext",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,

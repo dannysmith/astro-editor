@@ -75,12 +75,8 @@
       }
     ],
     "macOS": {
-      "frameworks": [],
       "minimumSystemVersion": "12.0",
-      "signingIdentity": null,
-      "hardenedRuntime": true,
-      "entitlements": null,
-      "exceptionDomain": ""
+      "hardenedRuntime": true
     }
   },
   "plugins": {
@@ -95,11 +91,9 @@
       "requireLiteralLeadingDot": false
     },
     "updater": {
-      "active": true,
       "endpoints": [
         "https://github.com/dannysmith/astro-editor/releases/latest/download/latest.json"
       ],
-      "dialog": false,
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIxRjIwNEJDQkRFRDcwRDkKUldUWmNPMjl2QVR5c2VhQjRwTXBqRi9ZMk81azVERVlXMk1tQmdpZ01QdlY0RWExdE5yZXA4SS8K"
     }
   }

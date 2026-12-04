@@ -22,7 +22,7 @@ Work on a `deps-YYYY-MM-DD` branch; confirm the name with the user before creati
 ## Research first
 
 - **Last time:** read the most recent `docs/tasks-done/*dependency-updates*` doc. Its holds table and follow-ups are the starting point: re-check each hold and say whether it still applies.
-- **Dependabot:** list the open Dependabot PRs. They are closed as superseded after merge. Note any GitHub Actions bumps; those get applied to the workflows.
+- **Dependabot:** list the open Dependabot PRs: monthly GitHub Actions bumps, which get applied to the workflows, and security updates for anything. They are closed as superseded after merge.
 - **Outdated packages:** `bun run deps` reports them for the app (JS and its direct crates), the website and every Astro site that isn't frozen. It also lists version ranges that differ between the sites, and nested CodeMirror or Lezer copies in the app's lockfile.
 - **Major bumps:** read the changelog for each, check whether it affects our usage by reading our code, and use Context7 before web search.
 - **Constraints:** read the documented ones in AGENTS.md and the dev docs. Know why each override and exact pin exists before touching it.

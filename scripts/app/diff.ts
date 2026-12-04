@@ -125,7 +125,7 @@ export async function diffShots(
   if (aIsDir) {
     const inA = latestShots(await readdir(a))
     const inB = latestShots(await readdir(b))
-    for (const [key, file] of [...inA].sort()) {
+    for (const [key, file] of [...inA].sort(([x], [y]) => x.localeCompare(y))) {
       const match = inB.get(key)
       pairs.push({
         key,

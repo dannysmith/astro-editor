@@ -59,14 +59,15 @@ export async function call<T>(
   const { port, token, pid } = await bridgeInfo()
   let response: Response
   try {
-    response = await fetch(`http://127.0.0.1:${port}${route}`, {
+    const init: RequestInit = {
       method,
       headers: {
         'x-agent-bridge-token': token,
         'content-type': 'application/json',
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
+    }
+    if (body !== undefined) init.body = JSON.stringify(body)
+    response = await fetch(`http://127.0.0.1:${port}${route}`, init)
   } catch {
     throw new Error(
       isRunning(pid)

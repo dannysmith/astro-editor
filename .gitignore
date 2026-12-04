@@ -1,15 +1,7 @@
-# Logs
-logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
 node_modules
 dist
-dist-ssr
+*.tsbuildinfo
 *.local
 *.local.*
 
@@ -19,16 +11,9 @@ dist-ssr
 !.vscode/settings.json
 .idea
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
 
 # MCPs
 .playwright-mcp/
-
-# Serenabot
 .serena/
 
 # Copies of the test projects, to open in the dev app and change freely
@@ -38,14 +23,8 @@ temp-test-projects/
 jscpd-report/
 bundle-stats.html
 
-# Website build artifacts
-website/dist/
-website/.astro/
-website/node_modules/
+# The website's rendered intro video
 website/video/out/
-
-# Release installers are served from GitHub Releases, never committed
-website/astro-editor-latest.*
 
 .claude/worktrees/
 docs/tasks-todo/temporary/

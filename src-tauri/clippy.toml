@@ -1,6 +1,5 @@
 # serde-saphyr needs Rust 1.89
 msrv = "1.89"
-cognitive-complexity-threshold = 30
 
 # On Windows, std's canonicalize prefixes paths with \\?\, which breaks comparing
 # them with paths from the frontend, the dialogs and the registry

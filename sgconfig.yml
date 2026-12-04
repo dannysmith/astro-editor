@@ -9,8 +9,3 @@ languageGlobs:
   tsx:
     - '**/*.ts'
     - '**/*.tsx'
-
-# Configure output format
-output:
-  style: rich
-  color: auto
