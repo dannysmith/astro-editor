@@ -72,7 +72,7 @@ astro-editor://new?project=%2FUsers%2Fyou%2Fsite&collection=notes&title=Great%20
 - [x] `openProjectForLink` (`src/lib/projects/actions.ts`), moved out of `openFileByPath`: finds the registered project, switches to it and waits until it's ready. Both actions use it.
 - [x] `createFileFromLink` (`src/hooks/useCreateFile.ts`): opens the project, waits for its scan, then `createFileIn` with `title` and `body`.
 - [x] Tried through `window.__openUrl` in the dev app: template, title and body; naming from the title; switching projects; a subfolder; and each error case. `open` links still work.
-- [ ] In a signed pre-release build: the scheme from Terminal, with AE running and with it quit.
+- [ ] In a signed pre-release build: the scheme from Terminal, with AE running and with it quit. Skipped.
 
 ## Phase 3: Review, docs and cleanup
 
@@ -80,4 +80,4 @@ astro-editor://new?project=%2FUsers%2Fyou%2Fsite&collection=notes&title=Great%20
 - [x] Website: `file-management/templates.mdx` (in the sidebar), a `new` section in `reference/url-scheme.mdx`, mentions in `file-management/overview.mdx`, `frontmatter/overview.mdx` and `project-settings.mdx`, and Cmd+Enter in `reference/keyboard-shortcuts.mdx`. `reference/settings.mdx` lists settings, and a template isn't one.
 - [x] Developer docs: `agent-tooling.md` explains `window.__openUrl`. Nothing else described file creation or links in a way that changed.
 - [x] `bun run check:all` passes.
-- [ ] Open a PR that closes #408, noting where it differs from the issue (`.template.md`, root only, file type always from the collection, minimal URL parameters).
+- [x] Open a PR that closes #408, noting where it differs from the issue (`.template.md`, root only, file type always from the collection, minimal URL parameters).
