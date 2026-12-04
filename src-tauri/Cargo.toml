@@ -1,6 +1,6 @@
 [package]
 name = "astro-editor"
-version = "1.2.1"
+version = "1.2.2"
 description = "A markdown editor for Astro content collections"
 authors = ["Danny Smith"]
 edition = "2021"
