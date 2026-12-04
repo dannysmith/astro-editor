@@ -17,7 +17,19 @@ import path from 'node:path'
 import { checkout } from './dev-slot'
 import { exists, root, run } from './files'
 
-const PROJECTS_DIR = path.join(root, 'test-projects')
+export const PROJECTS_DIR = path.join(root, 'test-projects')
+
+/**
+ * Test projects pinned to an older Astro, whose dependencies are never
+ * updated. When a new Astro major comes out, `version-astro-<n>` joins them
+ * (its README says how).
+ */
+export const FROZEN_PROJECTS = [
+  'version-astro-5',
+  'version-astro-5-legacy',
+  'version-astro-6',
+  'version-starlight-astro-5',
+]
 /** This checkout's copies of the test projects */
 export const COPIES_DIR = path.join(root, 'temp-test-projects')
 /** The external copies, next to the main checkout so every worktree shares them */

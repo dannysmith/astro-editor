@@ -11,4 +11,4 @@ This one tracks the current Astro major: update it like any other test project. 
 
 1. Copy this folder to `version-astro-8`, and upgrade that one.
 2. Freeze this one: pin its dependencies to exact versions (as `version-astro-6`'s are), and replace these steps with the "Never upgrade it" note the frozen projects have.
-3. Add it to the frozen lists in `test-projects/README.md` and the deps-update skill, and point the other version READMEs at `version-astro-8`.
+3. Add it to the frozen projects in `test-projects/README.md` and `FROZEN_PROJECTS` in `scripts/lib/test-projects.ts`, and point the other version READMEs at `version-astro-8`.

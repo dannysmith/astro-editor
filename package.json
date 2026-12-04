@@ -38,6 +38,7 @@
     "fix:all": "bun run lint:fix && bun run ast:fix && bun run format && bun run rust:fmt && bun run rust:clippy:fix",
     "setup": "bun scripts/setup.ts",
     "test-projects": "bun scripts/test-projects.ts",
+    "deps": "bun scripts/deps.ts",
     "generate-icons": "bun scripts/generate-icons.ts",
     "prepare-release": "bun scripts/release/prepare-release.ts",
     "prerelease": "bun scripts/release/prerelease.ts",

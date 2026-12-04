@@ -123,14 +123,16 @@ Within `app`: `eval` 964, `click` 467, `tree` 432, `key` 376, `state` 331, `shot
 
 ### Phase 5: Deps tooling
 
-- [ ] `scripts/deps.ts` with `bun run deps` (the report) and `bun run deps update-sites`, as decided above
-- [ ] The frozen projects listed once, in the scripts
-- [ ] Run `update-sites` for real, which fixes the drift between the tracking projects, and commit the result
-- [ ] Update the `deps-update` skill to use both commands (its files are write-protected in the sandbox, so Danny approves the edit)
+- [x] `scripts/deps.ts` with `bun run deps` (the report) and `bun run deps update-sites`, as decided above. The report runs `bun outdated` for the app, the website and the sites that aren't frozen, and `cargo update --dry-run --verbose` for the app's direct crates (`cargo outdated` can't run in the sandbox), all at once. It also lists ranges that differ between the sites and nested CodeMirror or Lezer copies. `update-sites` runs `bun update`, `astro sync` and `astro build` in each site, then `astro dev` in `project-scan` until it has rewritten the data store. With `--latest` it refuses to start when a new Astro major is out. The parsing and formatting have tests
+- [x] Every bun command in it passes the root `bunfig.toml` as an absolute `--config=`, since bun reads the minimum release age only from the folder it runs in
+- [x] `astro dev` runs with `ASTRO_DEV_BACKGROUND=0`: when Astro thinks an agent started it, it runs the server in the background and writes a JSON logger into the stored config. The data store also records the port, so `update-sites` refuses to start while 4321 is taken
+- [x] The frozen projects listed once, as `FROZEN_PROJECTS` in `scripts/lib/test-projects.ts`. `version-astro-7`'s README says to add it there when Astro 8 comes out
+- [x] Run `update-sites` for real: every site is now on Astro 7.4.14, with the same ranges. The data store's only change is the Astro version, and the `project-scan` snapshot is unchanged
+- [x] Update the `deps-update` skill to use both commands and point at `FROZEN_PROJECTS`
 
 ### Phase 6: Worktrees
 
-- [ ] Danny adds the `new` alias to his user worktrunk config (`~/.config/worktrunk/config.toml`)
+- [x] Danny adds the `new` alias to his user worktrunk config (`~/.config/worktrunk/config.toml`)
 - [ ] README, `CONTRIBUTING.md` and `agent-tooling.md`: `wt switch -c <branch>` without `-x claude`, branching from `origin/main` (`--base origin/main`), and `wt list`, `wt remove` and `wt step prune` for cleaning up
 
 ### Phase 7: Leftovers and docs

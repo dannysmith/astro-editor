@@ -26,7 +26,7 @@ import {
   slotIdentity,
 } from './lib/dev-slot'
 import { runScript } from './lib/cli'
-import { exists, run } from './lib/files'
+import { exists, portInUse, run } from './lib/files'
 import { copyMissing } from './lib/test-projects'
 
 const USAGE = `Usage: bun run setup
@@ -45,20 +45,6 @@ function otherWorktrees(root: string): string[] {
     .filter(line => line.startsWith('worktree '))
     .map(line => line.slice('worktree '.length))
     .filter(p => p !== root)
-}
-
-/**
- * Whether anything listens on a localhost port. Vite listens on `localhost`,
- * which on macOS is IPv6 (::1), so both addresses are tried.
- */
-async function portInUse(port: number): Promise<boolean> {
-  for (const hostname of ['127.0.0.1', '::1']) {
-    const open = await Bun.connect({ hostname, port, socket: { data() {} } })
-      .then(socket => (socket.end(), true))
-      .catch(() => false)
-    if (open) return true
-  }
-  return false
 }
 
 /**

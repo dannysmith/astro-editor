@@ -108,14 +108,19 @@ async function runCommand(
   }
 }
 
-/** Runs a CLI with several commands, named by the first argument. */
+/**
+ * Runs a CLI with several commands, named by the first argument. Without one,
+ * it runs `defaultCommand` if there is one, and prints the usage if not.
+ */
 export async function runCommands(
   cli: string,
   usage: string,
-  commands: Record<string, Command>
+  commands: Record<string, Command>,
+  defaultCommand?: string
 ) {
   const { params, flags } = parseArgs(process.argv.slice(2))
-  const [name, ...rest] = params
+  const [given, ...rest] = params
+  const name = given ?? defaultCommand
   if (name === undefined || name === 'help' || flags.help) {
     console.log(usage)
     return
