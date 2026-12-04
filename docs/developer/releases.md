@@ -55,7 +55,7 @@ Runs on a `v*` tag push; a tag containing `-` is a prerelease. It builds every p
 
 Release builds have no Rust cache and always build cold. They couldn't restore `ci.yml`'s cache anyway (different job id, env vars and profile), and a tag-scoped cache is never read again.
 
-**Installers are never committed.** Committed installers once bloated `.git` to about 650 MB, and Git LFS doesn't help because GitHub Pages serves the pointer files instead of the binaries.
+**Installers are never committed.** They bloat `.git` by hundreds of megabytes, and Git LFS doesn't help because GitHub Pages serves the pointer files instead of the binaries.
 
 ### `ci.yml`: build check
 
@@ -93,7 +93,7 @@ To test an update, install a published release, publish a newer one, and launch 
 - **AppImage** bundles its own WebKit and replaces itself in place, like macOS and Windows.
 - **`.deb` and `.rpm`** depend on the system WebKitGTK and can't replace themselves. The updater installs the new package with `dpkg -i` or `rpm -U` through `pkexec` or `sudo`, so users get a password prompt on every update. It can fail where there's no polkit agent, and the package database's record can drift from what `apt` or `dnf` expect ([tauri#4573](https://github.com/tauri-apps/tauri/issues/4573)). We don't sign the packages or run a repository; integrity comes from the updater's minisign signatures. These trade-offs are accepted while Linux is in beta.
 
-Danny has no Linux machine, so:
+No maintainer runs Linux, so:
 
 - `ci.yml` builds all three Linux formats and fails if bundling breaks.
 - To check `latest.json`, run `bun run prerelease`, confirm the prerelease's `latest.json` has the AppImage and `-deb` keys with URLs and signatures, then delete it. Prereleases have no `.rpm`, so its key only appears on a real release.

@@ -1,4 +1,4 @@
-# Claude / AI Agent Instructions for Astro Editor Website
+# Astro Editor website: instructions for AI agents
 
 ## CRITICAL: Package Manager
 
@@ -12,38 +12,20 @@ Public-facing documentation website for Astro Editor, built with Astro + Starlig
 
 - **Framework**: Astro 7.x with Starlight 0.42.x
 - **Theme**: starlight-theme-flexoki (blue accent)
-- **Plugins**: starlight-llms-txt, starlight-kbd
+- **Plugins**: starlight-llms-txt, starlight-kbd, starlight-page-actions
+- **Markdown**: Satteri (`@astrojs/markdown-satteri`), with the screenshot plugin in `src/plugins/`
 - **Package Manager**: bun (separate install from the root project)
 - **Analytics**: Simple Analytics (privacy-first, no cookies)
 
-## Directory Structure
+## Where things are
 
-```
-website/
-├── astro.config.mjs          # Starlight configuration
-├── src/
-│   ├── assets/                # Images, logos (processed by Astro)
-│   ├── components/
-│   │   ├── Footer.astro       # Custom footer (Starlight override)
-│   │   ├── AEDemo.astro       # Animated "typing" editor demo (see Components)
-│   │   ├── Screenshot.astro   # App screenshot with dark version, caption and zoom
-│   │   └── aedemo/            # AEDemo internals (highlighter + animator)
-│   ├── content/
-│   │   └── docs/              # Documentation content (.mdx files)
-│   │       ├── privacy.mdx
-│   │       ├── getting-started.mdx
-│   │       └── releases/      # Release notes
-│   ├── layouts/
-│   │   └── Layout.astro       # Standalone layout (non-Starlight pages)
-│   ├── pages/
-│   │   ├── index.astro        # Homepage (standalone, not Starlight)
-│   │   └── releases/
-│   │       └── index.astro    # Releases list (StarlightPage)
-│   └── content.config.ts      # Content collection schema
-├── public/                    # Static assets (copied as-is to dist/)
-│                              # The favicons, src/assets/icon.png and og-image.png are generated: see below
-└── video/                     # Homepage intro video source (see video/README.md)
-```
+Most of it is a standard Starlight site. What isn't:
+
+- **The homepage** (`src/pages/index.astro`) is a standalone page with its own layout (`src/layouts/Layout.astro`) and components, not a Starlight page.
+- **Release notes** (`src/content/docs/releases/`) are generated, and listed by `src/pages/releases/index.astro`. See Documentation Structure.
+- **Starlight overrides** are in `src/components/` alongside our own components (`Footer.astro` is one).
+- **Generated images** in `public/` and `src/assets/`: see below.
+- **`video/`** is the homepage intro video's source, with its own README.
 
 ## Commands
 
@@ -110,7 +92,7 @@ Some **bold** and *italic* text, plus \`inline code\`.
 - `inline` (optional) — render inline (flows in a sentence) instead of as a block pane.
 - `speed` (optional) — milliseconds per character (default 48).
 - `animate` (optional) — `loop` (default) types out, holds, and repeats; `once` types out a single time then stops; `none` shows the finished state with no animation.
-- Supports CommonMark: headings, bold, italic, inline code, links/images, lists, blockquotes, fenced code blocks, horizontal rules. It does **not** support GFM (tables, task lists, strikethrough) — neither does the app (see issue #266). Don't write demos using those.
+- Supports CommonMark: headings, bold, italic, inline code, links/images, lists, blockquotes, fenced code blocks, horizontal rules. Its highlighter doesn't do GFM (tables, task lists, strikethrough), though the app does, so don't write demos using those.
 - Honours `prefers-reduced-motion` and server-renders a styled final state, so it degrades gracefully without JS. The iA Writer fonts it relies on live in `public/fonts/`.
 
 ### Screenshot — app screenshots
@@ -141,9 +123,9 @@ Always give images real, descriptive alt text (never the placeholder "alt text")
 The sidebar is manually defined in `astro.config.mjs` using explicit `slug` entries. Sections are organised into directories under `src/content/docs/`.
 
 - **Main docs** are grouped by topic directory (e.g. `getting-started/`, `editor/`, `file-management/`, `frontmatter/`). Most sections have an `overview.mdx` as their first page.
-- **Single top-level pages** live at the docs root: `getting-started.mdx` (Quick Start), `preferences.mdx`, and `privacy.mdx`.
+- **Single top-level pages** live at the docs root, like `getting-started.mdx` (Quick Start) and `privacy.mdx`.
 - **Reference section** (`reference/`) is for technical reference — keyboard shortcuts, the command list, the settings reference, the URL scheme, YAML handling, troubleshooting, etc. These document *what* things do, not how to use them.
-- **Releases** (`releases/`) are generated from GitHub releases by the `scripts/generate-release-pages.ts` script (run manually, e.g. `npx tsx scripts/generate-release-pages.ts [--all] [--dry-run]`). The releases index page at `src/pages/releases/index.astro` lists them sorted by date. Don't create release pages by hand.
+- **Releases** (`releases/`) are generated from GitHub releases by `scripts/generate-release-pages.ts`, which the `publish-release-notes.yml` workflow runs when a release is published. To run it by hand: `bun scripts/generate-release-pages.ts [--all] [--dry-run]`. The releases index page at `src/pages/releases/index.astro` lists them sorted by date. Don't create release pages by hand.
 
 ## Writing Style
 

@@ -32,7 +32,7 @@ Each copy is installed and synced, so it opens in AE and runs like a real site. 
 
 External copies go in `temp-external-test-projects-for-astro-editor/`, next to the main checkout. Every worktree shares them, so remaking one replaces it for every session. `docs/developer/git.md` says what each project's external copy shows.
 
-After changing a project's content config, run `bun install` and `bun run astro sync` in the project here, and commit the regenerated `.astro/`.
+After changing a project's content config, run `bun install` and `bun run astro sync` in the project here, and commit the regenerated `.astro/`. `bun run deps update-sites` updates every project's dependencies together and regenerates the same files, except the frozen ones (`FROZEN_PROJECTS` in `scripts/lib/test-projects.ts`), which are never updated.
 
 ## Project settings
 

@@ -29,7 +29,9 @@ export const commands = {
 	/**
 	 *  Saves a pasted image, given its bytes (as base64) and the name it came with,
 	 *  into the collection's assets as `copy_file_to_assets` copies a file,
-	 *  converting a HEIC to JPEG
+	 *  converting a HEIC to JPEG. Base64, because a byte array goes through IPC's
+	 *  JSON as a list of numbers, about fifteen times slower, and tauri-specta
+	 *  can't type a command that takes a raw body.
 	 */
 	saveImageToAssets: (base64Data: string, fileName: string, destination: AssetDestination) => typedError<CopiedAsset, string>(__TAURI_INVOKE("save_image_to_assets", { base64Data, fileName, destination })),
 	parseMarkdownContent: (filePath: string, projectRoot: string) => typedError<MarkdownContent, string>(__TAURI_INVOKE("parse_markdown_content", { filePath, projectRoot })),

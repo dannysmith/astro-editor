@@ -58,7 +58,13 @@ Sidebars can be dragged to their minimum width, so a component should fit any wi
 
 ## Forms
 
-The frontmatter panel and the preferences and project settings dialogs are built from shadcn's `Field` parts. A field in a form that's filled in (the frontmatter panel, the component builder) uses `FormField` (`ui/form-field.tsx`): its label, the control in a box with a footer attached, the required edge and the description. It only shows what it's given, so each form works out its own footer. Frontmatter fields go through `FieldWrapper` (`src/components/frontmatter/fields/`), which turns the field's schema and value into the footer's constraints, default and problems, so a change to any of them lands in one place. The component builder's `PropField` passes a prop's default. `FormField`'s `horizontal` layout puts the control beside the label, with the description below both; `labelPosition="side"` puts every label in a column to the left, which the builder uses so a component with many props reads as a list. What the panel lists, and in what order and nesting, comes from `frontmatterTree` (`lib/frontmatter-tree.ts`). Preference rows use `Field`, `FieldLabel`, `FieldContent` and `FieldDescription` directly inside `SettingsSection`, which supplies the `FieldGroup`.
+Every form is built from shadcn's `Field` parts, in one of three layouts:
+
+- **Forms the writer fills in** (the frontmatter panel, the component builder) use `FormField` (`ui/form-field.tsx`): the label, the control in a box with a footer attached, the required edge and the description. It only shows what it's given, so each form works out its own footer. Frontmatter fields go through `FieldWrapper`, which turns the field's schema and value into the footer, so a change to any of it lands in one place.
+- **Preferences** are rows of `Field` parts inside a `SettingsSection`.
+- **Project settings** are a readout of what AE found rather than a form to fill in (below).
+
+### Frontmatter fields
 
 A frontmatter field's control sits in one box with a footer attached (the styleguide's "Frontmatter field constraints" section shows every state):
 
@@ -68,17 +74,21 @@ A frontmatter field's control sits in one box with a footer attached (the styleg
 - **A required field that's empty has a left edge** in `--required`, which goes once it's filled. Screen readers get "(required)" in the label either way.
 - **The box belongs to `FormField`.** A control inside it gives up its own border, radius and focus ring, so any shadcn control works unchanged. Controls made of several boxes (image pickers) pass `framed={false}` and get the same footer as plain text.
 
-Project settings are laid out differently, as a readout of what AE found rather than a form to fill in, like macOS System Settings. `components/project-settings/Setting.tsx` has the pieces, shown in the styleguide's "Project settings" section:
+### Project settings
 
-- **`SettingsGroup`** is a titled box of rows. A note at the heading's other end says something true of every row in it, once.
-- **`Setting`** is one row: the label and at most one line of help on the left, the control on the right (or full width below with `wide`). Most settings need no help; where there is some, it says what the setting is for or what you'll notice, not how AE works.
-- **Sources** are shown once, with a "Set by you" pill or `FoundValue` in a dropdown's first choice; the rule is in "The project settings dialog" in `app-data.md`.
-- **Problems** go at the top of a page as a `ProblemCallout` (`Problems.tsx`), with a button when one can fix it, rather than under the setting.
-- **Statuses** come from `lib/project-settings/status.ts`, which the dialog's sidebar, the file list's collection rows and the review toast share. An error means a collection can't be used properly (its folder is missing or outside the project, or its schema can't be read); a warning means AE has less to go on (no generated schema, a `pattern` or `base` it couldn't read, the folder fallback). The file list shows statuses all the time, so something that works isn't one: not an unknown loader, which the page's opening sentence explains, and not a field mapping with nothing to go on, since plenty of sites have no `draft` field.
-- **Other Collections**, below the collections in the dialog's sidebar, holds data collections and loaders AE can't read (`isUnreadLoader`), since a custom loader often reads an API rather than files. AE doesn't edit them.
-- **The project's icon** is its favicon (`find_favicon` in Rust) or its folder name's initial on one of the `--project-*` colours, picked from its path, so there's nothing to store or set. It tells Project Settings from Preferences, and projects apart in the project list.
+The project settings dialog (`components/project-settings/`) shows how AE has read the open project (see `project-scan.md`), and changes only what it got wrong. It's laid out like macOS System Settings, in titled groups of rows, shown in the styleguide's "Project settings" section. It only ever shows the open project, so it reads the scan and `projectStore.projectSettings` like the rest of the app.
 
-The rest applies to all three:
+- **Help says what a setting is for,** or what you'll notice, not how AE works, and most settings need none.
+- **Sources are shown once, where they're useful,** not as a label on every row, which would say "Default" everywhere on an untouched project. A value the user set gets a "Set by you" pill with its reset. A dropdown's first choice names an inherited or found value ("Detected: `title`", "Project setting: …"), and choosing it resets. A default shows just its value.
+- **Problems go at the top of a page,** with a button when one can fix it, rather than under the setting.
+- **Statuses** come from `lib/project-settings/status.ts`, which the dialog, the file list's collection rows and the review toast share. An error means a collection can't be used properly (its folder is missing or outside the project, or its schema can't be read); a warning means AE has less to go on. The file list shows statuses all the time, so something that works isn't one: not an unknown loader, and not a field mapping with nothing to go on, since plenty of sites have no `draft` field.
+- **Field mappings without a generated schema** offer the frontmatter keys the collection's files have, by the type of their values, since there are no schema fields to offer.
+- **Other Collections** holds data collections and loaders AE can't read, since a custom loader often reads an API rather than files. AE doesn't edit them.
+- **Settings for collections no longer in the config** are listed with a Clear button, except with the folder fallback, when the config's collections aren't known and clearing would lose settings for a config that's only broken for now.
+- **The review toast:** opening a project with no settings file (a new project, or one whose old file was set aside) offers to open the dialog if anything has a status. Otherwise nothing appears.
+- **The project's icon** is its favicon or its folder name's initial on one of the `--project-*` colours, picked from its path, so there's nothing to store or set. It tells Project Settings from Preferences, and projects apart in the project list.
+
+### All three
 
 - **Label wiring:** give a text control's label `htmlFor`, so clicking the label focuses it. Button-style controls (date, enum, reference and image pickers) instead get a `labelId` on the label and `aria-labelledby` on the button, because `htmlFor` would turn a label click into a button click and open the picker. `FieldWrapper` takes either.
 - **Preference text inputs use `PreferencesTextInput`,** which keeps the value in local state while typing and commits on blur or Enter. Settings are written to disk asynchronously, and committing on every keystroke made the cursor jump.

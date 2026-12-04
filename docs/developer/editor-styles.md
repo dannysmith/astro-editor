@@ -1,16 +1,16 @@
 # Editor typography and colours
 
-The design spec for the markdown editor's writing surface, and only that. The `--editor-color-*` tokens in `src/App.css` implement its colours (converted to oklch and written with `light-dark()`), and `src/components/editor/Editor.css` its typography.
+The design spec for the markdown editor's writing surface, and only that. The `--editor-color-*` tokens in `src/App.css` implement its colours (converted to oklch and written with `light-dark()`), and `src/components/editor/Editor.css` its typography. If the two ever differ, the code is what ships; change both together.
 
-## Colour Palette
+## Colour palette
 
-### Common Colours
+### Common colours
 
 ```css
 --color-caret: rgba(0, 195, 255, 1); /* --editor-color-carat in App.css */
 ```
 
-### Light Mode Colours
+### Light mode colours
 
 ```css
 --color-background: rgba(247, 247, 247, 1);
@@ -30,7 +30,7 @@ The design spec for the markdown editor's writing surface, and only that. The `-
 --color-highlight-text: var(--color-text);
 ```
 
-### Dark Mode Colours
+### Dark mode colours
 
 ```css
 --color-background: rgba(26, 26, 26, 1);
@@ -50,124 +50,29 @@ The design spec for the markdown editor's writing surface, and only that. The `-
 --color-highlight-text: rgba(220, 206, 157, 1);
 ```
 
-## Typography - Common
+## Typography
 
-### Base
+- **Font:** iA Writer Duo Variable, and its italic for italic text and its marks
+- **Weight:** 490 (480 in dark mode); 700 for headings, bold text and their marks
+- **Letter spacing:** 0 (0.005em in dark mode)
 
-- Font: iA Writer Duo Variable
-- Weight: 490 (480 in dark mode)
-- Letter Spacing: 0 (0.005em in dark mode)
+## Sizes and measure by editor width
 
-### Markdown Headings
+The editor pane's width picks the font size and how wide the text runs. Font sizes are at the default editor font size preference, 18px, and scale with it.
 
-- Weight: 700
+| Editor pane width | Font size | Line height | Side margins | Content width |
+| --- | --- | --- | --- | --- |
+| Under 440px | 16.5px | 1.609 (26.65px) | 24px | Fluid, at most 60ch |
+| 440–874px | 18px | 1.742 (31.36px) | 24px | Fluid, at most 60ch |
+| 875–1249px | 18px | 1.742 (31.36px) | Auto | 705px |
+| 1250–1659px | 21px | 1.721 (36.14px) | Auto | 800px |
+| 1660px and over | 24px | 1.7916 (43px) | Auto | 980px |
 
-### Bold Text and MD Tags
+## Markdown syntax colours
 
-- Weight: 700
-
-### Italic Text and MD Tags
-
-- Font: iA Writer Duo Variable Italic
-
-## Typography - Breakpoints
-
-Font sizes are at the default editor font size preference, 18px; they scale with it.
-
-### Tiny Width (Default)
-
-Applies: Editor Pane width under 440px
-Font Size: 16.5px
-Line Height: 1.609 (26.65px)
-
-### Small Width
-
-Applies: Editor Pane width over 439px and under 875px
-Font Size: 18px
-Line Height: 1.742 (31.36px)
-
-### Medium Width
-
-Applies: Editor Pane width over 874px and under 1250px
-Font Size: 18px
-Line Height: 1.742 (31.36px)
-
-### Large Width
-
-Applies: Editor Pane width over 1249px and under 1660px
-Font Size: 21px
-Line Height: 1.721 (36.14px)
-
-### Huge Width
-
-Applies: Editor Pane width over 1659px
-Font Size: 24px
-Line Height: 1.7916 (43px)
-
-## Content Measure
-
-### Tiny Width (Default)
-
-Applies: Editor Pane width under 440px
-Left and Right Margin: 24px
-Content Width: Fluid, at most 60ch
-
-### Small Width
-
-Applies: Editor Pane width over 439px and under 875px
-Left and Right Margin: 24px
-Content Width: Fluid, at most 60ch
-
-### Medium Width
-
-Applies: Editor Pane width over 874px and under 1250px
-Left and Right Margin: Auto
-Content Width: 705px
-
-### Large Width
-
-Applies: Editor Pane width over 1249px and under 1660px
-Left and Right Margin: Auto
-Content Width: 800px
-
-### Huge Width
-
-Applies: Editor Pane width over 1659px
-Left and Right Margin: Auto
-Content Width: 980px
-
-## Colour - Markdown Syntax Highlighting
-
-### Base
-
-Editor Pane Background: --color-background
-All Markdown not otherwise coloured: --color-text
-
-### Markdown Images and Links
-
-- `![]()` characters: --color-mdtag
-- `<>` characters (links without text): --color-mdtag
-- URLs (between `[]`): --color-mdtag with underline in --color-underline
-- URL text: md-tag-chars
-
-### Footnotes
-
-- `[^]:` characters: --color-mdtag
-
-### Lists
-
-`-[]` markers in checklists: --color-mdtag
-`-` or `*` markers in unordered lists: --color-mdtag
-`1.` markers in ordered lists: --color-mdtag
-
-### Code Block and Inline code
-
-- Inline code block background: --color-codeblock-background
-- Fenced code block background: --color-codeblock-background
-- Backtick Markers: --color-mdtag
-- Code inside a fenced block: --color-text, except in the block holding the cursor, which is syntax highlighted in its language
-
-### Caret and Selection
-
-- Caret: --color-caret
-- Selected Text: --color-selectedtext-background
+- **Text:** `--color-text` on `--color-background`, for all Markdown not coloured below.
+- **Links and images:** the `[]`, `()`, `![]` and `<>` marks, link text and URLs are `--color-mdtag`; URLs are underlined in `--color-underline`.
+- **Footnotes:** the `[^]:` marks are `--color-mdtag`.
+- **Lists:** checklist `- [ ]`, bullet `-` or `*` and ordered `1.` markers are `--color-mdtag`.
+- **Code:** inline code and fenced blocks have a `--color-codeblock-background` background, with backticks in `--color-mdtag`. Code inside a fenced block is `--color-text`, except in the block holding the cursor, which is highlighted in its language.
+- **Caret and selection:** `--color-caret`, and `--color-selectedtext-background` behind selected text.

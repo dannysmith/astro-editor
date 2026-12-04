@@ -1,6 +1,6 @@
 # Contributing to Astro Editor
 
-Bug reports, feature requests and pull requests are welcome. Before building a feature, check it fits the [product philosophy](https://astroeditor.danny.is/getting-started/philosophy/): Astro Editor is for writing and editing, and leaves code, git and publishing to other tools. Opening an issue first is the best way to check.
+Bug reports, feature requests and pull requests are welcome. Before building a feature, check it fits the [product philosophy](https://astroeditor.danny.is/getting-started/philosophy/): Astro Editor is for writing and editing, and leaves code, publishing and managing a repository to other tools. Opening an issue first is the best way to check.
 
 ## Setup
 

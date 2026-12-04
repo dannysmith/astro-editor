@@ -33,7 +33,7 @@ Pure logic inside a component gets its own table test, not a render.
 - **Unit tests sit next to their source:** `formatting.ts` and `formatting.test.ts` in the same folder. This covers single modules, hooks and components.
 - **`__tests__/` is only for flows** that span modules, like store, query and IPC. For example `src/store/__tests__/`.
 - **`src/test/` is infrastructure only:** the global setup, the fake Rust side (`ipc.ts`), `renderWithProviders` (`test-utils.tsx`), fixtures (`fixtures.ts`) and real editor views (`editor.ts`). No tests.
-- **`scripts/*.test.ts` run in the same suite.** `vitest.config.ts` has no `include`, so Vitest's default pattern picks them up alongside `src/`.
+- **`scripts/**/*.test.ts` run in the same suite.** `vitest.config.ts` has no `include`, so Vitest's default pattern picks them up alongside `src/`.
 - **Rust tests are `#[cfg(test)] mod tests`** inside the module they test, or a `tests.rs` beside it when they're long (`frontmatter/tests.rs`).
 
 ## Running them
@@ -102,6 +102,5 @@ Four tests are `#[ignore]`d on purpose:
 
 `test-projects/` holds Astro sites for trying the app by hand, and for agents driving the dev app; its README says what each is for. No automated test uses them, so they can change whenever it's useful. Everything the automated tests read is in `test-data/` (see its README): the frontmatter, MDX import and MDX component corpora, a HEIC photo, and the `project-scan` site.
 
-- **Work in the copies, never the originals.** `bun run test-projects reset [name…]` (`scripts/test-projects.ts`, with the copying in `scripts/lib/test-projects.ts`) replaces the gitignored copies in `temp-test-projects/` with fresh ones from `test-projects/`, installed and synced; `missing` copies only projects without a copy, and `setup` runs it. `bun run app open-project` and `app reset` use `kitchen-sink`'s copy.
-- **For the Git tab,** `external <name> [--no-git]` makes a copy in `temp-external-test-projects-for-astro-editor/`, next to the main checkout and shared by every worktree, as a git repo with a bare remote. See `git.md`.
-- **Each is a real site** that runs with `astro dev` and builds. Each commits its `bun.lock` and its `.astro/` output from `astro sync`, so what Astro generates can be read and diffed (between Astro versions, say) without installing anything. After changing a project's content config, run `bun install` and `bun run astro sync` in it and commit the regenerated files. `bun run deps update-sites` updates every site's dependencies together and regenerates the same files, except the frozen ones on older Astro majors (`FROZEN_PROJECTS` in `scripts/lib/test-projects.ts`), which are never updated.
+- **Work in the copies, never the originals.** `bun run test-projects reset [name…]` replaces the gitignored copies in `temp-test-projects/` with fresh ones, and `external` makes one outside the checkout for the Git tab. The README has the commands.
+- **Each is a real site** that runs with `astro dev` and builds. Each commits its `bun.lock` and its `.astro/` output from `astro sync`, so what Astro generates can be read and diffed (between Astro versions, say) without installing anything. The README says how to regenerate it.

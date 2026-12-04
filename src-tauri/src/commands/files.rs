@@ -294,7 +294,9 @@ pub async fn copy_file_to_assets(
 
 /// Saves a pasted image, given its bytes (as base64) and the name it came with,
 /// into the collection's assets as `copy_file_to_assets` copies a file,
-/// converting a HEIC to JPEG
+/// converting a HEIC to JPEG. Base64, because a byte array goes through IPC's
+/// JSON as a list of numbers, about fifteen times slower, and tauri-specta
+/// can't type a command that takes a raw body.
 #[tauri::command]
 #[specta::specta]
 pub async fn save_image_to_assets(

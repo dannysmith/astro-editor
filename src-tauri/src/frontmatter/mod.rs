@@ -62,8 +62,9 @@ fn is_fence(line: &str) -> bool {
 /// it: after an optional byte order mark and any blank lines, a `---` line,
 /// up to the next one. `None` when there isn't one, including when the
 /// opening `---` is never closed, which Astro reads as a file without
-/// frontmatter (it's more likely a thematic break). Reads no further than the
-/// closing line, so the listings never go through the body.
+/// frontmatter (it's more likely a thematic break). TOML between `+++` fences
+/// isn't read. Reads no further than the closing line, so the listings never
+/// go through the body.
 fn find_block<'a>(mut lines: impl Iterator<Item = &'a str>) -> Option<Block> {
     let mut text: Vec<&str> = vec![];
     // Blank lines, and a byte order mark, before the opening fence

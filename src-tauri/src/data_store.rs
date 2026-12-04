@@ -12,7 +12,7 @@
 //! changes, so it only holds collections the config had when Astro last ran.
 //! Collections with no entries, or whose loader failed, aren't in it.
 //!
-//! See `docs/developer/app-data.md`.
+//! See `docs/developer/project-scan.md`.
 
 use crate::content_config::normalize;
 use crate::content_config::pattern::MARKDOWN_EXTENSIONS;

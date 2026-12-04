@@ -6,7 +6,7 @@
 
 ## The project
 
-Astro Editor is a native macOS markdown editor for Astro content collections, built with Tauri v2 (Rust) and React. It reads a project's collections and schemas and gives writers a calm, iA Writer-style place to write, with frontmatter edited in a form generated from the schema. Windows and Linux builds exist but aren't officially supported.
+Astro Editor (AE) is a native macOS markdown editor for Astro content collections, built with Tauri v2 (Rust) and React. It reads a project's collections and schemas and gives writers a calm, iA Writer-style place to write, with frontmatter edited in a form generated from the schema. Windows and Linux builds exist but aren't officially supported.
 
 Product principles (from `website/src/content/docs/getting-started/philosophy.mdx`), which decide what gets built:
 
@@ -121,7 +121,8 @@ In `docs/developer/`. Read the ones for the area you're working in.
 - `ui-patterns.md`: design principles, Base UI and shadcn, forms, notifications
 - `color-system.md`: colour tokens and dark mode
 - `editor-styles.md`: the editor's colour and typography spec
-- `app-data.md`: preferences, the project registry and recovery files
+- `project-scan.md`: how AE reads a project: the content config, loaders and the data store, which files are entries, and the settings that override them
+- `app-data.md`: what AE stores and where: the settings files, the project registry and recovery files
 - `cross-platform.md`: webview versions, platform config, window behaviour
 - `testing.md`: what to test at which level, the conventions, the fakes and fixtures, snapshots, and tests worth copying
 - `ast-grep-linting.md`: the architecture lint rules

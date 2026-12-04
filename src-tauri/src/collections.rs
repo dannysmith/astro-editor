@@ -2,7 +2,7 @@
 //! one, combined with the user's settings and AE's conventions. Every resolved
 //! setting records where its value came from, so the settings UI can say.
 //!
-//! See `docs/developer/app-data.md`.
+//! See `docs/developer/project-scan.md`.
 
 use crate::content_config::pattern::EntryPattern;
 use crate::content_config::{self, normalize, ConfigCollection, GlobBase, Loader};
