@@ -272,7 +272,7 @@
   color-scheme: dark;
 }
 
-/* Square corners mode - used on Windows/Linux in fullscreen */
+/* Square corners mode - always on Linux, and on Windows in fullscreen (useSquareCornersEffect) */
 .square-corners {
   --app-corner-radius: 0px;
 }
