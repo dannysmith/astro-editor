@@ -16,7 +16,7 @@ eval "$launch"
 args=(--config src-tauri/tauri.dev.conf.json --config "$DEV_OVERLAY" "$@")
 case "$(uname)" in
   Darwin) log_dir="$HOME/Library/Logs/$DEV_IDENTIFIER" ;;
-  Linux) log_dir="${XDG_DATA_HOME:-$HOME/.local/share}/$DEV_IDENTIFIER/logs" ;;
+  Linux) log_dir="$HOME/.local/share/$DEV_IDENTIFIER/logs" ;;
   *) exec tauri dev "${args[@]}" ;;
 esac
 mkdir -p "$log_dir"

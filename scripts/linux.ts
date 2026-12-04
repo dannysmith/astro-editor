@@ -4,7 +4,7 @@
 //
 //   bun run linux up              # start it, or copy changes in and restart tauri:dev
 //   bun run linux app shot        # any `bun run app` command, run in the container
-//   bun run linux down --purge    # remove it, and its cached builds
+//   bun run linux down            # stop it (--purge removes it)
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { runCommands } from './lib/cli'
@@ -22,14 +22,12 @@ build, settings and test project copies. Needs Docker (or OrbStack) running.
   app <command>     Run a \`bun run app\` command in the container, e.g.
                     \`app open-project\` or \`app shot\` (shots, with the native
                     title bar and menu bar, land in docs/tasks-todo/temporary)
-  down              Remove the container. Its build stays cached for the next \`up\`
-                    --purge (also remove the cached build and the image)
+  down              Stop the container. It keeps its build for the next \`up\`
+                    --purge (remove the container and its build, and the image)
 
 Watch or use it over VNC: vnc://localhost:<5900 + dev slot>, password "astro".`
 
 const IMAGE = 'astro-editor-linux'
-const CARGO_VOLUME = 'astro-editor-linux-cargo'
-const SCRIPTS_DIR = path.join(root, 'scripts/linux')
 const SHOT_DIR = path.join(root, 'docs/tasks-todo/temporary')
 // What the container's copy leaves out: git history, build output, packages
 // installed for macOS, and folders the container makes its own of
@@ -48,16 +46,29 @@ const DEV_PROCESSES = 'tauri-dev.sh|tauri dev|vite|target/debug/astro-editor'
 // The first build compiles every crate
 const START_TIMEOUT_MS = 20 * 60_000
 
-/** This checkout's container, its volume and VNC port, named by its dev slot */
+/** This checkout's container and VNC port, named by its dev slot */
 async function container() {
   const { slot } = await devIdentity()
-  const name = `astro-editor-linux-${slot}`
-  return { name, work: `${name}-work`, vncPort: 5900 + slot }
+  return { name: `astro-editor-linux-${slot}`, vncPort: 5900 + slot }
 }
 
 function docker(...args: string[]) {
   return output(['docker', ...args])
 }
+
+/** A command to run in the container, in its copy of the checkout */
+const inContainer = (name: string, cmd: string[]) => [
+  'docker',
+  'exec',
+  '-w',
+  '/work',
+  name,
+  ...cmd,
+]
+
+/** Runs a command in the container and returns whether it succeeded */
+const succeeds = (name: string, cmd: string[]) =>
+  Bun.spawnSync(inContainer(name, cmd)).success
 
 /** Fails with a useful message when the docker CLI can't reach Docker */
 function requireDocker() {
@@ -70,7 +81,7 @@ function requireDocker() {
   }
 }
 
-/** The container's image, or null if there isn't one */
+/** The container's image, or null if there's no container */
 function containerImage(name: string) {
   try {
     return docker('container', 'inspect', '--format', '{{.Image}}', name)
@@ -79,26 +90,11 @@ function containerImage(name: string) {
   }
 }
 
-/** Runs a command in the container, its output showing */
-function exec(name: string, cmd: string[], detach = false) {
-  run(
-    ['docker', 'exec', ...(detach ? ['-d'] : []), '-w', '/work', name, ...cmd],
-    root
-  )
-}
-
-/** Runs a command in the container and returns whether it succeeded */
-function check(name: string, cmd: string[]) {
-  return Bun.spawnSync(['docker', 'exec', '-w', '/work', name, ...cmd]).success
-}
-
-/** Builds the image if it changed, and starts this checkout's container on it */
-async function startContainer() {
-  const { name, work, vncPort } = await container()
+/** Builds the image if it changed, and starts the container on it */
+async function startContainer(name: string, vncPort: number) {
   const { packageManager } = (await Bun.file(
     path.join(root, 'package.json')
   ).json()) as { packageManager: string }
-  const bunVersion = packageManager.replace(/^bun@/, '')
   console.log(
     `Building the ${IMAGE} image if it changed (the first build takes a while)`
   )
@@ -106,40 +102,35 @@ async function startContainer() {
     'build',
     '--quiet',
     '--build-arg',
-    `BUN_VERSION=${bunVersion}`,
+    `BUN_VERSION=${packageManager.replace(/^bun@/, '')}`,
     '--tag',
     IMAGE,
-    SCRIPTS_DIR
+    path.join(root, 'scripts/linux')
   )
 
-  // A container from an older image is replaced; its volume keeps the build
+  // A container from an older image is replaced, and builds from scratch
   const current = containerImage(name)
   const latest = docker('image', 'inspect', '--format', '{{.Id}}', IMAGE)
-  if (current && current !== latest) docker('rm', '--force', name)
-  if (current !== latest) {
-    await mkdir(SHOT_DIR, { recursive: true })
-    docker(
-      'run',
-      '--detach',
-      '--name',
-      name,
-      '--shm-size=1g',
-      '--publish',
-      `127.0.0.1:${vncPort}:5900`,
-      '--volume',
-      `${root}:/src:ro`,
-      '--volume',
-      `${work}:/work`,
-      '--volume',
-      `${SHOT_DIR}:/work/docs/tasks-todo/temporary`,
-      '--volume',
-      `${CARGO_VOLUME}:/usr/local/cargo/registry`,
-      IMAGE
-    )
-  } else {
+  if (current === latest) {
     docker('start', name)
+    return
   }
-  return name
+  if (current) docker('rm', '--force', name)
+  await mkdir(SHOT_DIR, { recursive: true })
+  docker(
+    'run',
+    '--detach',
+    '--name',
+    name,
+    '--shm-size=1g',
+    '--publish',
+    `127.0.0.1:${vncPort}:5900`,
+    '--volume',
+    `${root}:/src:ro`,
+    '--volume',
+    `${SHOT_DIR}:/work/docs/tasks-todo/temporary`,
+    IMAGE
+  )
 }
 
 /** Waits for the app's bridge and page API, failing early if tauri:dev stops */
@@ -147,20 +138,25 @@ async function waitForApp(name: string) {
   const deadline = Date.now() + START_TIMEOUT_MS
   while (Date.now() < deadline) {
     await Bun.sleep(2000)
-    const ready = Bun.spawnSync([
-      'docker',
-      'exec',
-      '-w',
-      '/work',
-      name,
-      'bun',
-      'scripts/app/cli.ts',
-      'eval',
-      'typeof window.__agentBridge',
-    ])
-    if (ready.stdout.toString().trim() === 'object') return
-    if (!check(name, ['pgrep', '-f', 'tauri-dev.sh'])) {
-      exec(name, ['bun', 'scripts/app/cli.ts', 'logs', '--source=dev'])
+    const api = Bun.spawnSync(
+      inContainer(name, [
+        'bun',
+        'scripts/app/cli.ts',
+        'eval',
+        'typeof window.__agentBridge',
+      ])
+    )
+    if (api.stdout.toString().trim() === 'object') return
+    if (!succeeds(name, ['pgrep', '-f', 'tauri-dev.sh'])) {
+      run(
+        inContainer(name, [
+          'bun',
+          'scripts/app/cli.ts',
+          'logs',
+          '--source=dev',
+        ]),
+        root
+      )
       throw new Error(
         'tauri:dev stopped before the app started (its log is above)'
       )
@@ -177,36 +173,48 @@ await runCommands('linux', USAGE, {
       if (params.length) throw new Error("up doesn't take arguments")
       requireDocker()
       const { branch } = await devIdentity()
-      const { vncPort } = await container()
-      const name = await startContainer()
+      const { name, vncPort } = await container()
+      await startContainer(name, vncPort)
 
       console.log('Copying the checkout into the container')
-      exec(name, [
+      const exec = (...cmd: string[]) => run(inContainer(name, cmd), root)
+      exec(
         'rsync',
         '-a',
         '--delete',
         ...EXCLUDE.map(p => `--exclude=${p}`),
         '/src/',
-        '/work/',
-      ])
+        '/work/'
+      )
       // dev-slot.ts reads the checkout and branch from git; an empty repo on
       // this checkout's branch is enough, and titles the window with it
-      exec(name, ['git', 'init', '--quiet'])
-      exec(name, ['git', 'symbolic-ref', 'HEAD', `refs/heads/${branch}`])
-      exec(name, ['bun', 'install', '--frozen-lockfile'])
-      exec(name, ['bun', 'run', 'test-projects', 'missing'])
+      exec('git', 'init', '--quiet')
+      exec('git', 'symbolic-ref', 'HEAD', `refs/heads/${branch}`)
+      exec('bun', 'install', '--frozen-lockfile')
+      exec('bun', 'run', 'test-projects', 'missing')
 
       // `tauri dev` watches files, but restarting it also picks up changes to
-      // its config and the dependencies just installed
-      check(name, ['pkill', '-f', DEV_PROCESSES])
-      for (
-        let i = 0;
-        i < 20 && check(name, ['pgrep', '-f', DEV_PROCESSES]);
-        i++
-      ) {
+      // its config and the dependencies just installed. Vite's port has to be
+      // free before the next one starts
+      succeeds(name, ['pkill', '-f', DEV_PROCESSES])
+      for (let i = 0; i < 20; i++) {
+        if (!succeeds(name, ['pgrep', '-f', DEV_PROCESSES])) break
         await Bun.sleep(500)
       }
-      exec(name, ['bun', 'run', 'tauri:dev'], true)
+      run(
+        [
+          'docker',
+          'exec',
+          '-d',
+          '-w',
+          '/work',
+          name,
+          'bun',
+          'run',
+          'tauri:dev',
+        ],
+        root
+      )
       console.log('Waiting for the app to start')
       await waitForApp(name)
       console.log(
@@ -222,22 +230,13 @@ await runCommands('linux', USAGE, {
     async run(args) {
       requireDocker()
       const { name } = await container()
-      if (!check(name, ['true'])) {
+      if (!succeeds(name, ['true'])) {
         throw new Error(
           `the ${name} container isn't running. Start it with \`bun run linux up\``
         )
       }
       const result = Bun.spawnSync(
-        [
-          'docker',
-          'exec',
-          '-w',
-          '/work',
-          name,
-          'bun',
-          'scripts/app/cli.ts',
-          ...args,
-        ],
+        inContainer(name, ['bun', 'scripts/app/cli.ts', ...args]),
         { stdio: ['inherit', 'inherit', 'inherit'] }
       )
       // The app CLI has printed its own error
@@ -250,32 +249,25 @@ await runCommands('linux', USAGE, {
     async run(params, flags) {
       if (params.length) throw new Error("down doesn't take arguments")
       requireDocker()
-      const { name, work } = await container()
-      if (containerImage(name)) {
+      const { name } = await container()
+      if (!containerImage(name)) {
+        console.log(`There's no ${name} container`)
+      } else if (!flags.purge) {
+        docker('stop', name)
+        console.log(`Stopped the ${name} container. It keeps its build`)
+      } else {
         docker('rm', '--force', name)
-        console.log(`Removed the ${name} container`)
+        console.log(`Removed the ${name} container and its build`)
       }
-      if (!flags.purge) return
-      docker('volume', 'rm', '--force', work)
-      console.log(`Removed its build (the ${work} volume)`)
-      // The image and the crate cache are shared by every checkout's container
-      const others = docker(
-        'ps',
-        '--all',
-        '--filter',
-        'name=^astro-editor-linux-',
-        '--format',
-        '{{.Names}}'
-      )
-      if (others) {
+      if (!flags.purge || !docker('image', 'ls', '--quiet', IMAGE)) return
+      try {
+        docker('image', 'rm', IMAGE)
+        console.log(`Removed the ${IMAGE} image`)
+      } catch {
         console.log(
-          `Kept the image and crate cache, which ${others.split('\n').join(', ')} use`
+          `Kept the ${IMAGE} image, which another checkout's container uses`
         )
-        return
       }
-      docker('volume', 'rm', '--force', CARGO_VOLUME)
-      if (docker('image', 'ls', '--quiet', IMAGE)) docker('image', 'rm', IMAGE)
-      console.log(`Removed the ${IMAGE} image and the crate cache`)
     },
   },
 })

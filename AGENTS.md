@@ -22,6 +22,7 @@ Product principles (from `website/src/content/docs/getting-started/philosophy.md
 These are for AI agents working with Danny.
 
 - **Start of a session:** check `docs/tasks-todo/` for the current task, and `git status`. Read `docs/developer/architecture-guide.md` before changing anything structural, and the area doc for what you're touching.
+- **Check the app on Linux only when Danny asks.** `bun run linux` runs it in Docker; it isn't part of routine checks.
 - **Never start a dev server.** Danny keeps `bun run tauri:dev` running in each checkout. To see the app, use `bun run app` (the `app-control` skill). If it isn't running, ask.
 - **You may be in a git worktree.** Your checkout is `git rev-parse --show-toplevel`: work only there, never in the main checkout or another worktree. `bun run app` always talks to this checkout's own dev app (`app status` shows its slot and branch). A new worktree needs `bun run setup` once (worktrunk runs it). Branch from `origin/main` unless told the work is stacked, and never commit to `main` from a worktree. See "Worktrees and dev slots" in `agent-tooling.md`.
 - **Commit only when asked.** Delete files with `rm -f` (`rm` is interactive in Danny's shell).
@@ -92,7 +93,7 @@ bun run fix:all         # auto-fix lint and formatting
 bun run test            # Vitest in watch mode (test:run once; rust:test for cargo). `bun test` is bun's own runner and won't work
 bun run app help        # drive, inspect and screenshot the running dev app
 bun run app logs        # recent warnings and errors from Rust, the webview and tauri:dev
-bun run linux up        # this checkout's dev app on Linux, in Docker (`linux app <command>` drives it; outside the sandbox)
+bun run linux up        # the dev app on Linux in Docker, only when Danny asks (outside the sandbox)
 bun run test-projects reset # reset temp-test-projects/ from test-projects/ (or name projects)
 bun run deps            # what's outdated in the app, its crates, the website and the Astro sites (read-only)
 bun run generate-icons  # write every copy of the app icon from icons/ (needs Xcode; not in a sandbox)

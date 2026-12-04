@@ -16,7 +16,7 @@ Checking something in Chrome DevTools proves nothing for macOS or Linux.
 
 Set `DEBUG_PLATFORM_OVERRIDE` in `src/hooks/usePlatform.ts` to `'windows'` or `'linux'` to see that platform's title bar and strings on a Mac. It only applies to dev builds. Remember it still renders in WebKit, not WebView2.
 
-To see the real Linux app, with WebKitGTK and the native title bar and menu bar, run it in Docker with `bun run linux` (see Linux in `agent-tooling.md`).
+To see the real Linux app, with WebKitGTK and the native bars, run it in Docker with `bun run linux` (see `agent-tooling.md`).
 
 ## Tauri config
 
@@ -48,7 +48,7 @@ A bad accelerator compiles everywhere and only fails when the app starts on Wind
 ## Gotchas
 
 - **The title bar toolbar needs `transform-gpu` to fade.** Without it, WebKit leaves the children of `TitleBarToolbar` out of its opacity transition when the distraction-free bars hide, so they stay visible and then vanish at once. Putting the container on its own compositing layer fixes it.
-- **Rounded corners are for windows the webview fills.** `--app-corner-radius` rounds `#root` and the dialog backdrop to match the window's corners on macOS, and on Windows outside fullscreen. On Linux the webview sits below the native title bar and menu bar, so `useSquareCornersEffect` keeps it square there; rounding showed the window's background in the corners.
+- **Rounded corners are for windows the webview fills.** `--app-corner-radius` rounds `#root` and the dialog backdrop to match the window on macOS, and on Windows outside fullscreen. On Linux the webview sits below the native bars, so `useSquareCornersEffect` keeps it square.
 - **The webview log target is off on Linux.** It deadlocks inside `setup()` on WebKitGTK, so the window never appears. Rust logs still reach stdout and the log file; they just don't show in the webview console.
 - **Canonicalise paths with `dunce::canonicalize`, never std's.** On Windows, `std::fs::canonicalize` returns `\\?\C:\…`, which then fails to match the paths the frontend, the dialogs and the registry hold. Clippy's `disallowed-methods` (`src-tauri/clippy.toml`) rejects std's. On macOS and Linux the two are the same.
 - **Paths reach the frontend with `/`.** Serialised paths go through `serialize_path` (`utils/path.rs`), which turns Windows' `\` into `/`, so the frontend can split on `/`. A command that returns a path as a plain string has to do the same with `normalize_path_for_serialization`. The registry stores project paths that way too (`canonical_path` in `preferences.rs`); entries stored with `\` still match, are listed with `/`, and are rewritten when the project is next opened. Paths from the dialog plugin in TypeScript keep `\`; compare them with `pathInProject` (`lib/project-settings/status.ts`), which takes either.

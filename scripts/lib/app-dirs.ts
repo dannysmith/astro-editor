@@ -8,12 +8,9 @@ const linux = process.platform === 'linux'
 
 /** The app's data folder: settings, the project registry, the bridge file */
 export function appDataDir(identifier: string) {
-  if (!linux) {
-    return path.join(homedir(), 'Library/Application Support', identifier)
-  }
-  const dataHome =
-    process.env.XDG_DATA_HOME || path.join(homedir(), '.local/share')
-  return path.join(dataHome, identifier)
+  return linux
+    ? path.join(homedir(), '.local/share', identifier)
+    : path.join(homedir(), 'Library/Application Support', identifier)
 }
 
 /** The app's log folder, which `tauri:dev` also writes its output to */
