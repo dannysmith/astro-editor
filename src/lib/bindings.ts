@@ -12,11 +12,14 @@ export const commands = {
 	updateFormatMenuState: (enabled: boolean) => typedError<null, string>(__TAURI_INVOKE("update_format_menu_state", { enabled })),
 	readFile: (filePath: string, projectRoot: string) => typedError<string, string>(__TAURI_INVOKE("read_file", { filePath, projectRoot })),
 	/**
-	 *  Creates a file holding `content`, under `frontmatter` if it's given, which
-	 *  is written as saving writes it (so date fields come out unquoted), in
-	 *  schema order. Returns the new file's path, with `/` on Windows too
+	 *  Creates a file from its parts, as `save_markdown_content` saves one.
+	 *  `raw_frontmatter` is a template's frontmatter block, or empty: the
+	 *  `frontmatter` values are spliced into it, keeping its keys' order and
+	 *  text, or written in schema order when it's empty. Without `frontmatter`,
+	 *  `raw_frontmatter` is written as it is. Returns the new file's path, with
+	 *  `/` on Windows too
 	 */
-	createFile: (directory: string, filename: string, content: string, frontmatter: { [key in string]: Value } | null, schema: FrontmatterSchema, projectRoot: string) => typedError<string, string>(__TAURI_INVOKE("create_file", { directory, filename, content, frontmatter, schema, projectRoot })),
+	createFile: (directory: string, filename: string, frontmatter: { [key in string]: Value } | null, rawFrontmatter: string, content: string, imports: string, schema: FrontmatterSchema, projectRoot: string) => typedError<string, string>(__TAURI_INVOKE("create_file", { directory, filename, frontmatter, rawFrontmatter, content, imports, schema, projectRoot })),
 	/**  Moves a file in the project to the Trash, or with `permanent`, removes it */
 	deleteFile: (filePath: string, projectRoot: string, permanent: boolean) => typedError<null, string>(__TAURI_INVOKE("delete_file", { filePath, projectRoot, permanent })),
 	renameFile: (oldPath: string, newPath: string, projectRoot: string) => typedError<null, string>(__TAURI_INVOKE("rename_file", { oldPath, newPath, projectRoot })),
@@ -127,6 +130,12 @@ export const commands = {
 	 *  collection.
 	 */
 	newFileName: (directory: string, collection: Collection, stem: string, projectPath: string) => typedError<string | null, string>(__TAURI_INVOKE("new_file_name", { directory, collection, stem, projectPath })),
+	/**
+	 *  The template new files in the collection start from, if it has one:
+	 *  `.template.md` or `.template.mdx` in its folder, preferring the one in its
+	 *  new file type. Astro's loaders skip dotfiles, so it's never an entry.
+	 */
+	newFileTemplate: (collection: Collection, projectPath: string) => typedError<string | null, string>(__TAURI_INVOKE("new_file_template", { collection, projectPath })),
 	/**
 	 *  Renames an entry's file to `stem`, or the first free name after it (`-1`,
 	 *  `-2`…, as for new files), in the same folder and keeping its extension. Only
@@ -395,18 +404,30 @@ export type CollectionKind =
 export type CollectionSettings = {
 	/**  The folder to browse, replacing the loader's `base` */
 	folder?: string | null,
+	/**
+	 *  What the file list does with Markdown files the loader's pattern leaves
+	 *  out: `hide` them, or show them `dim`med
+	 */
 	skippedFiles?: SkippedFiles | null,
+	/**  The frontmatter field shown as an entry's title */
 	titleField?: string | null,
+	/**  The frontmatter field shown as an entry's description */
 	descriptionField?: string | null,
+	/**  The frontmatter date field that's an entry's published date */
 	publishedDateField?: string | null,
+	/**  The true/false frontmatter field that marks an entry as a draft */
 	draftField?: string | null,
+	/**  How the file list is sorted */
 	defaultSort?: DefaultSort | null,
+	/**  The type of new files, when the loader's pattern allows both */
 	defaultFileType?: FileType | null,
 	/**  How files are named, like `{YYYY-MM-DD}-{slug}` */
 	fileNamePattern?: string | null,
 	/**  A template for links to this collection's entries, like `/blog/{slug}` */
 	urlPattern?: string | null,
+	/**  The project's `assetsDirectory`, for this collection */
 	assetsDirectory?: string | null,
+	/**  The project's `useAbsoluteAssetPaths`, for this collection */
 	useAbsoluteAssetPaths?: boolean | null,
 };
 
@@ -448,8 +469,9 @@ export type CopyeditSettings = {
 };
 
 export type DefaultSort = {
-	/**  A sidebar sort mode: `title`, `filename`, `date-<field>`, `order`, `modified` */
+	/**  A file list sort mode: `title`, `filename`, `date-<field>`, `order`, `modified` */
 	mode: string,
+	/**  `asc` or `desc` */
 	direction: SortDirection,
 };
 
@@ -865,6 +887,26 @@ export type OpenedProject = {
 	newSettings: boolean,
 };
 
+/**  What came of reading a project's `.astro-editor.json` */
+export type ProjectFileStatus = {
+	/**
+	 *  The settings it gives, which apply where the writer's don't. Empty
+	 *  when there's an error
+	 */
+	settings: ProjectSettingsData,
+	/**
+	 *  Why none of it is used: it couldn't be read, isn't JSON, or has a value
+	 *  of the wrong type
+	 */
+	error: string | null,
+	/**
+	 *  Collections it has settings for that the content config doesn't have.
+	 *  Empty when the collections aren't all known: without a readable config,
+	 *  or with collections spread into it from elsewhere
+	 */
+	unknownCollections: string[],
+};
+
 export type ProjectMetadata = {
 	/**  Names the project's settings file. Never changes, even if the project moves. */
 	id: string,
@@ -900,6 +942,8 @@ export type ProjectScan = {
 	favicon: string | null,
 	projectSettings: ResolvedProjectSettings,
 	collections: Collection[],
+	/**  The project's `.astro-editor.json`, if it has one */
+	projectFile: ProjectFileStatus | null,
 };
 
 /**  Settings for the whole project. Paths are relative to the project root. */
@@ -927,12 +971,15 @@ export type ProjectSettings = {
 	reorderFrontmatter?: boolean | null,
 	/**
 	 *  Experimental: the Git tab in the right sidebar, and its report in
-	 *  Project Settings. Off, AE runs no git commands for the project.
+	 *  Project Settings. Off, Astro Editor runs no git commands for the project.
 	 */
 	gitPanel?: boolean | null,
 };
 
-/**  A project's stored settings, as the frontend reads and edits them */
+/**
+ *  A project's settings: what the writer stored, as the frontend reads and
+ *  edits them, or what the project's `.astro-editor.json` says
+ */
 export type ProjectSettingsData = {
 	project: ProjectSettings,
 	/**  Keyed by the collection's name in the content config */
@@ -1045,6 +1092,8 @@ export type SettingSource =
 "set" | 
 /**  Set on the project, for a collection setting */
 "project" | 
+/**  The project's own `.astro-editor.json`, at either level */
+"projectFile" | 
 /**  The global preference */
 "global" | 
 /**  Read from the content config */

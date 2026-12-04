@@ -122,6 +122,7 @@ export default defineConfig({
           label: 'File Management',
           items: [
             { slug: 'file-management/overview' },
+            { slug: 'file-management/templates' },
             { slug: 'file-management/drafts-filtering-and-sorting' },
             { slug: 'file-management/ide-integration' },
           ],
@@ -144,6 +145,7 @@ export default defineConfig({
             { slug: 'reference/keyboard-shortcuts' },
             { slug: 'reference/commands' },
             { slug: 'reference/settings' },
+            { slug: 'reference/project-settings-file' },
             { slug: 'reference/url-scheme' },
             { slug: 'reference/advanced-preferences' },
             { slug: 'reference/yaml' },

@@ -10,7 +10,7 @@ vi.mock('@tauri-apps/plugin-opener', () => ({ openPath: vi.fn() }))
  * none. jsdom can't lay out a view to find the position from coordinates
  */
 const click = (markup: string, altKey: boolean) => {
-  const view = makeEditor(markup.replace('|', ''))
+  const view = makeEditor(markup.replaceAll('|', ''))
   vi.spyOn(view, 'posAtCoords').mockReturnValue(
     markup.includes('|') ? markup.indexOf('|') : null
   )

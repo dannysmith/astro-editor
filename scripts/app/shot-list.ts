@@ -6,11 +6,20 @@
 import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Scene } from '../../src/lib/agent-bridge/api'
-import type { CollectionSettings } from '../../src/lib/bindings'
+import type {
+  CollectionSettings,
+  ProjectSettings,
+} from '../../src/lib/bindings'
 import { COPIES_DIR, EXTERNAL_DIR } from '../lib/test-projects'
 
 /** Where `bun run test-projects external demo` puts demo's copy */
 export const DEMO_PROJECT = path.join(EXTERNAL_DIR, 'demo')
+
+/** A project's `.astro-editor.json`: settings committed with the site */
+export interface ProjectFile {
+  project?: Partial<ProjectSettings>
+  collections?: Record<string, Partial<CollectionSettings>>
+}
 
 /** A project shots are taken in: where it is, how to make it, and the collection settings it's meant to have */
 export interface ShotProject {
@@ -140,6 +149,11 @@ export interface Shot {
   gitPanel?: boolean
   /** The component builder adding imports (on, as demo is meant to be used) */
   addComponentImports?: boolean
+  /**
+   * The project's `.astro-editor.json`, whose settings then replace the ones
+   * the project is meant to have. Other shots have none
+   */
+  projectFile?: ProjectFile
   steps?: ShotStep[]
   /** Undoes what the steps opened or changed in the app, after each capture */
   after?: ShotStep[]
@@ -305,6 +319,18 @@ const projectSettingsShot = (name: string, steps: ShotStep[]): Shot => ({
   size: PROJECT_SETTINGS_SIZE,
   steps: [{ run: 'project-settings' }, ...steps],
 })
+
+// A small `.astro-editor.json` for demo: only things AE can't read
+const DEMO_PROJECT_FILE: ProjectFile = {
+  project: { useAbsoluteAssetPaths: true },
+  collections: {
+    articles: {
+      fileNamePattern: '{YYYY-MM-DD}-{slug}',
+      defaultSort: { mode: 'title', direction: 'asc' },
+    },
+    books: { draftField: 'draftBookReview' },
+  },
+}
 
 const preferencesShot = (name: string, steps: ShotStep[]): Shot => ({
   name,
@@ -521,6 +547,17 @@ export const SHOTS: Shot[] = [
     { click: 'books' },
     { scrollTo: 'Description' },
   ]),
+  {
+    ...projectSettingsShot('project-settings-file-note', []),
+    projectFile: DEMO_PROJECT_FILE,
+  },
+  {
+    ...projectSettingsShot('project-settings-file-values', [
+      { click: 'articles' },
+      SCROLL_DIALOG_TO_TOP,
+    ]),
+    projectFile: DEMO_PROJECT_FILE,
+  },
   {
     ...projectSettingsShot('project-settings-git', [
       { scrollTo: 'Git' },

@@ -26,6 +26,8 @@ Files with a particular job:
 
 Images that AE would have added are where it puts them: `src/assets/<collection>/YYYY-MM-DD-name.ext`, linked by paths relative to the file.
 
+New articles and notes start from the templates in their folders, `articles/.template.mdx` and `notes/.template.md` (with a comment, an import and a component in the article's). AE and Finder hide them, since they start with a dot.
+
 `src/components/mdx/` holds the components to insert with the component builder. Most are Astro, covering literal unions with defaults and slots (`Callout`), a slot and nothing else (`Center`), images (`Figure`), collection entries from a folder (`RelatedPost`) and from a JSON file (`AuthorCard`), numbers with defaults (`ProgressBar`), arrays (`ColorPalette`), JSDoc on props (`YouTube`, `PullQuote`), and plain optional strings (`BookmarkCard`). There's one each in React (`UpdateNote`, a date), Svelte (`Poll`) and Vue (`Spoiler`, runtime `defineProps`). `src/components/ui/` is the site's own header and footer, which aren't for inserting.
 
 `.git-history.sh` makes the history for `bun run test-projects external dummy`: commits by you (your git identity) and Sam over two months including a rename, one commit not pushed, a commit of Sam's on the remote that the copy hasn't pulled (so a push is rejected until it pulls), and an uncommitted edit.

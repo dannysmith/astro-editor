@@ -4,12 +4,13 @@ How AE works out a project's collections, where their files are and how they're 
 
 ## The model
 
-Everything AE knows about a project is one of two kinds of thing:
+Everything AE knows about a project is one of three kinds of thing:
 
 - **What Astro says:** read from the project on every scan and never stored.
 - **What the user chose:** stored, and only when they set something.
+- **What the project's `.astro-editor.json` says:** settings committed with the site, shared by everyone who edits it (see [The project's file](#the-projects-file)).
 
-Rust combines them: `collections::scan_project` reads the content config (`content_config/`), applies the stored settings and the conventions, and returns a `ProjectScan`. The frontend holds it in the collections query and reads it through `lib/project-scan.ts` and the hooks in `hooks/settings/`. It never resolves a setting itself. Every resolved value carries its source (`SettingSource`): set, project, global, config, schema, data store, convention or missing, which is how Project Settings can say where each came from.
+Rust combines them: `collections::scan_project` reads the content config (`content_config/`), applies the stored settings, the project's file and the conventions, and returns a `ProjectScan`. The frontend holds it in the collections query and reads it through `lib/project-scan.ts` and the hooks in `hooks/settings/`. It never resolves a setting itself. Every resolved value carries its source (`SettingSource`): set, project, project file, global, config, schema, data store, convention or missing, which is how Project Settings can say where each came from.
 
 ## What Astro says
 
@@ -80,7 +81,15 @@ A project's settings are sparse: a missing key is unset, nothing is ever seeded,
 - **The content folder** is only used where the loader doesn't say: for unknown loaders and the folder fallback.
 - **Default sort** is what the sidebar's Default sort mode does. The sort the writer picks in the sidebar stays per session.
 
+### The project's file
+
+`.astro-editor.json` at the project root is a stored project settings file without `version` and `path`, committed so everyone editing the site shares it. `project_file.rs` reads it; AE never writes it.
+
+- **Per key, it goes under the writer's settings** and over what was read or the convention (`layered` in `collections.rs`). A collection's value, from either, beats the project's.
+- **Unknown keys are ignored.** A file that isn't JSON or has a wrong type is ignored entirely, with serde's error in `ProjectScan.projectFile`. Its problems show on the Project page only, not as statuses, since AE works fully without it.
+- **Its JSON Schema** (`website/public/astro-editor-config.schema.json`) is generated from the settings types by a test, which rewrites it and fails when it's out of date. The types' doc comments become its descriptions, which editors show, so write them for users.
+
 ## Rescanning
 
-- **The watcher** watches each collection folder, `src/` and `src/content/` (for the content config, including one created later) and `.astro/collections/`. A change to the config or a schema rescans the project. A collection folder that doesn't exist can't be watched; once it's created, the next periodic rescan (every 5 minutes) finds it and restarts the watcher.
+- **The watcher** watches each collection folder, `src/` and `src/content/` (for the content config, including one created later), `.astro/collections/` and the project root, not its subfolders (for `.astro-editor.json`). A change to the config, a schema or the project's file rescans the project. A collection folder that doesn't exist can't be watched; once it's created, the next periodic rescan (every 5 minutes) finds it and restarts the watcher.
 - **A settings change can move a collection's files.** So after one, the open file is saved and closed if its collection's folder, base or pattern changed, and the sidebar, file listings and watcher are refreshed as for a content config change.

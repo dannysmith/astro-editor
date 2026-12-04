@@ -32,8 +32,10 @@ import {
   type ListedProjectSpec,
   selectShots,
   SHOT_PANEL_LAYOUT,
+  type ProjectFile,
   shotFileName,
   type Shot,
+  type ShotProject,
   type ShotStep,
   type Theme,
   THEMES,
@@ -287,6 +289,38 @@ async function withProjectList<T>(
   }
 }
 
+const PROJECT_FILE = '.astro-editor.json'
+
+/**
+ * Gives the project this `.astro-editor.json`, or removes it, then has the
+ * open project read it again
+ */
+async function setProjectFile(project: ShotProject, file?: ProjectFile) {
+  const at = path.join(project.path, PROJECT_FILE)
+  if (file) {
+    await Bun.write(at, JSON.stringify(file, null, 2))
+  } else if (await exists(at)) {
+    await rm(at)
+  } else {
+    return
+  }
+  await callApi('refreshProject')
+}
+
+/**
+ * The project's collection settings with every one it's meant to have unset,
+ * so a project file's show through. Null rather than undefined, which wouldn't
+ * survive the JSON the bridge sends
+ */
+function unsetCollections(project: ShotProject) {
+  return Object.fromEntries(
+    Object.entries(project.collections).map(([name, settings]) => [
+      name,
+      Object.fromEntries(Object.keys(settings).map(key => [key, null])),
+    ])
+  )
+}
+
 /** Gets the app into a shot's state in one theme, from whatever was showing. */
 async function setUpShot(shot: Shot, theme: Theme) {
   const project = shot.project ?? DEMO_COPY
@@ -300,12 +334,15 @@ async function setUpShot(shot: Shot, theme: Theme) {
   // run moves the clock; after that it keeps ticking
   await callApi('setClock', HISTORY_DATE)
   await callApi('openProject', project.path)
+  await setProjectFile(project, shot.projectFile)
   await callApi('setProjectSettings', {
     project: {
       gitPanel: shot.gitPanel ?? false,
       addComponentImports: shot.addComponentImports ?? true,
     },
-    collections: project.collections,
+    collections: shot.projectFile
+      ? unsetCollections(project)
+      : project.collections,
   })
   const [width, height] = shot.size ?? DEFAULT_SIZE
   await call('POST', '/window', { width, height })
@@ -356,6 +393,8 @@ async function captureAppState(): Promise<AppSnapshot> {
 
 async function restoreAppState(before: AppSnapshot) {
   await restoreProjectList()
+  // The page reloads below, so nothing needs to read the project again
+  await rm(path.join(DEMO_PROJECT, PROJECT_FILE), { force: true })
   await call('POST', '/window', { theme: 'system' })
   await callApi('setTheme', before.theme)
   await call('POST', '/window', {

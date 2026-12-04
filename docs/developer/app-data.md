@@ -28,7 +28,7 @@ The webview's localStorage holds only per-machine conveniences that are fine to 
 
 ## Settings files
 
-`preferences.rs` reads and writes all three files.
+`preferences.rs` reads and writes all three files. A project can also commit settings in its own `.astro-editor.json`, which AE reads but never writes (see `project-scan.md`).
 
 - **A crash can't leave an empty file.** Writes go through a temporary file, synced to disk before it's renamed over the old one.
 - **A file that can't be read or doesn't parse is never overwritten.** Only a missing file counts as empty. Any other is set aside as `<name>.broken-<timestamp>.json`, the app carries on with defaults, and a toast says so. If it can't be set aside, nothing replaces it.

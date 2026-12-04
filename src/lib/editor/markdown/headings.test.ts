@@ -14,7 +14,7 @@ describe('transformLineToHeading', () => {
     [1, ' | ', '# |'],
     [2, 'Line 1\nLi|ne 2\nLine 3', 'Line 1\n## Line 2|\nLine 3'],
   ] as const)('level %i: %j → %j', (level, before, after) => {
-    const view = makeEditor(before.replace('|', ''), {
+    const view = makeEditor(before.replaceAll('|', ''), {
       selection: { anchor: before.indexOf('|') },
     })
 

@@ -1,10 +1,13 @@
-import { Files } from 'lucide-react'
-import type {
-  Collection,
-  CollectionSettings,
-  FileType,
-  ProjectScan,
-  Resolved,
+import { useEffect, useState, type ReactNode } from 'react'
+import { Check, Copy, ExternalLink, Files } from 'lucide-react'
+import {
+  commands,
+  type Collection,
+  type CollectionSettings,
+  type DefaultSort,
+  type FileType,
+  type ProjectScan,
+  type Resolved,
 } from '@/lib/bindings'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -13,15 +16,20 @@ import { DOCS_URLS } from '../../lib/docs-urls'
 import { getSortOptionsForCollection } from '../../lib/files/sorting'
 import { FieldType, type CompleteSchema } from '../../lib/schema'
 import { useCollectionFilesQuery } from '../../hooks/queries/useCollectionFilesQuery'
+import { useNewFileTemplateQuery } from '../../hooks/queries/useNewFileTemplateQuery'
+import { openInIde } from '../../lib/ide'
+import { toast } from '../../lib/toast'
 import {
   defaultSortChoices,
   describeOrigin,
   exampleImagePath,
   frontmatterKeysOfType,
+  resetTarget,
 } from '../../lib/project-settings/describe'
 import { chooseProjectFolder } from '../../lib/project-settings/actions'
 import {
   collectionProblems,
+  PROJECT_FILE,
   relativePath,
 } from '../../lib/project-settings/status'
 import { PreferencesTextInput } from '../preferences/PreferencesTextInput'
@@ -55,6 +63,47 @@ const IMAGE_PATHS = {
   absolute: 'From the project root',
 }
 
+const COPIED_MS = 1500
+
+/** An icon button that copies `path`, showing a tick once it has */
+function CopyPathButton({ path }: { path: string }) {
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  const copy = () => {
+    void commands.copyTextToClipboard(path).then(result => {
+      if (result.status === 'error') {
+        toast.error("Couldn't copy the path", { description: result.error })
+      } else {
+        setCopied(true)
+      }
+    })
+  }
+
+  const Icon = copied ? Check : Copy
+  return (
+    <Button
+      variant="outline"
+      size="icon-sm"
+      onClick={copy}
+      title={copied ? 'Copied' : 'Copy Path'}
+      aria-label="Copy Path"
+    >
+      <Icon />
+    </Button>
+  )
+}
+
+/** A dropdown's first choice when the project's .astro-editor.json gives it */
+const fromFile = (value: ReactNode) => (
+  <FoundValue source={`From ${PROJECT_FILE}`} value={value} />
+)
+
 /**
  * A collection of Markdown files: where it comes from and anything wrong,
  * its settings, and its schema's fields
@@ -73,8 +122,13 @@ export function CollectionPage({
   const { projectSettings, updateCollectionSettings, globalSettings } =
     usePreferences()
   const stored = projectSettings?.collections[collection.name] ?? {}
+  // What the project's .astro-editor.json gives, under what the writer set
+  const shared = scan.projectFile?.settings.collections[collection.name] ?? {}
   const resolved = collection.settings
   const folder = relativePath(collection.path, projectPath)
+
+  const ideCommand = globalSettings?.general.ideCommand
+  const { data: template } = useNewFileTemplateQuery(collection, projectPath)
 
   const update = (settings: Partial<CollectionSettings>) =>
     void updateCollectionSettings(collection.name, settings)
@@ -118,20 +172,22 @@ export function CollectionPage({
     // Without a generated schema, the usual names (`title`; `pubDate`, `date`
     // or `publishedDate`) are read from the files, so say which they use
     const inFiles = [value.value].flat().find(name => fileKeys.includes(name!))
-    const automatic =
-      value.source === 'schema' ? (
-        <FoundValue source="Detected" value={[value.value].flat().join(', ')} />
-      ) : value.source === 'convention' && filesQuery.isSuccess ? (
-        inFiles ? (
-          <FoundValue source="Found in files" value={inFiles} />
-        ) : (
-          none
-        )
-      ) : value.source === 'missing' ? (
-        none
+    const sharedField = shared[key]
+    const automatic = sharedField ? (
+      fromFile(sharedField)
+    ) : value.source === 'schema' ? (
+      <FoundValue source="Detected" value={[value.value].flat().join(', ')} />
+    ) : value.source === 'convention' && filesQuery.isSuccess ? (
+      inFiles ? (
+        <FoundValue source="Found in files" value={inFiles} />
       ) : (
-        <span className="text-muted-foreground">Automatic</span>
+        none
       )
+    ) : value.source === 'missing' ? (
+      none
+    ) : (
+      <span className="text-muted-foreground">Automatic</span>
+    )
     return (
       <SettingSelect
         labelId={labelId}
@@ -165,12 +221,17 @@ export function CollectionPage({
 
   const sortOptions = getSortOptionsForCollection(schema)
   const sortChoices = defaultSortChoices(sortOptions)
-  const sortValue = stored.defaultSort
-    ? `${stored.defaultSort.mode}:${stored.defaultSort.direction}`
-    : AUTOMATIC
-  // Without one set, Starlight's docs sort by `sidebar.order`, lowest first,
-  // as Rust's `default_sort` decides from the schema. Worked out here rather
-  // than read from the resolved setting, which is the user's once they set one
+  const sortKey = (sort: DefaultSort) => `${sort.mode}:${sort.direction}`
+  const sortValue = stored.defaultSort ? sortKey(stored.defaultSort) : AUTOMATIC
+  const fileSort = shared.defaultSort
+  const fileSortLabel =
+    fileSort &&
+    (sortChoices.find(c => c.value === sortKey(fileSort))?.label ??
+      sortKey(fileSort))
+  // Without one set here or in the project file, Starlight's docs sort by
+  // `sidebar.order`, lowest first, as Rust's `default_sort` decides from the
+  // schema. Worked out here rather than read from the resolved setting, which
+  // is the user's once they set one
   const detectedSort = sortOptions.some(
     o => o.id === 'order' && o.field === 'sidebar.order'
   )
@@ -186,6 +247,11 @@ export function CollectionPage({
         ? 'absolute'
         : 'relative'
   const assets = resolved.assetsDirectory
+  // Neither the writer nor the project file gives the collection its own
+  const assetsFromProject =
+    stored.assetsDirectory === undefined &&
+    shared.assetsDirectory === undefined &&
+    assets.source !== 'convention'
 
   return (
     <div className="space-y-6">
@@ -223,13 +289,14 @@ export function CollectionPage({
           label="Folder"
           source={collection.folderSource}
           onReset={reset('folder')}
-          resetTo={
+          resetTo={resetTarget(
+            shared.folder,
             collection.kind === 'glob'
               ? "the content config's folder"
               : collection.kind === 'legacy'
                 ? `src/content/${collection.name}`
                 : `${collection.kind === 'unknown' ? 'the folder Astro last loaded it from, or ' : ''}${scan.projectSettings.contentDirectory.value}/${collection.name}`
-          }
+          )}
         >
           {({ id }) => (
             <FolderInput
@@ -251,7 +318,7 @@ export function CollectionPage({
           }
           source={resolved.skippedFiles.source}
           onReset={reset('skippedFiles')}
-          resetTo="off"
+          resetTo={resetTarget(shared.skippedFiles, 'off')}
         >
           {({ id }) => (
             <Switch
@@ -268,8 +335,9 @@ export function CollectionPage({
           label="Sort"
           help="The file list's order, until you change it there."
           source={resolved.defaultSort.source}
+          controlNamesFile
           onReset={reset('defaultSort')}
-          resetTo={detectedSort ?? 'newest first'}
+          resetTo={resetTarget(fileSort, detectedSort ?? 'newest first')}
         >
           {({ labelId }) => (
             <SettingSelect
@@ -283,7 +351,9 @@ export function CollectionPage({
               choices={[
                 {
                   value: AUTOMATIC,
-                  label: detectedSort ? (
+                  label: fileSortLabel ? (
+                    fromFile(fileSortLabel)
+                  ) : detectedSort ? (
                     <FoundValue source="Detected" value={detectedSort} />
                   ) : (
                     <FoundValue source="Default" value="newest first" />
@@ -304,8 +374,9 @@ export function CollectionPage({
             'The only type its pattern includes.'
           }
           source={resolved.newFileType.source}
+          controlNamesFile
           onReset={reset('defaultFileType')}
-          resetTo="the global preference"
+          resetTo={resetTarget(shared.defaultFileType, 'the global preference')}
         >
           {({ labelId }) =>
             resolved.newFileType.source === 'config' ? (
@@ -325,7 +396,9 @@ export function CollectionPage({
                 choices={[
                   {
                     value: AUTOMATIC,
-                    label: (
+                    label: shared.defaultFileType ? (
+                      fromFile(FILE_TYPES[shared.defaultFileType])
+                    ) : (
                       <FoundValue
                         source="Global preference"
                         value={FILE_TYPES[globalFileType]}
@@ -349,7 +422,7 @@ export function CollectionPage({
           }
           source={resolved.fileNamePattern.source}
           onReset={reset('fileNamePattern')}
-          resetTo="{YYYY-MM-DD}"
+          resetTo={resetTarget(shared.fileNamePattern, '{YYYY-MM-DD}')}
           wide
         >
           {({ id }) => (
@@ -365,6 +438,36 @@ export function CollectionPage({
             />
           )}
         </Setting>
+
+        {template && (
+          <Setting
+            label="Template"
+            help={
+              <>
+                <WithCode
+                  text={`New files start from \`${relativePath(template, projectPath)}\`.`}
+                />{' '}
+                <DocsLink href={DOCS_URLS.templates}>Learn more</DocsLink>
+              </>
+            }
+            source="convention"
+          >
+            {() => (
+              <div className="flex gap-2">
+                <CopyPathButton path={template} />
+                {ideCommand && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void openInIde(template, ideCommand)}
+                  >
+                    <ExternalLink /> Open in IDE
+                  </Button>
+                )}
+              </div>
+            )}
+          </Setting>
+        )}
       </SettingsGroup>
 
       <SettingsGroup
@@ -375,8 +478,9 @@ export function CollectionPage({
           label="Title"
           help="Shown as each file's name in the file list, and as the title in the frontmatter panel."
           source={resolved.titleField.source}
+          controlNamesFile
           onReset={reset('titleField')}
-          resetTo="automatic"
+          resetTo={resetTarget(shared.titleField, 'automatic')}
         >
           {({ labelId }) =>
             fieldSelect('titleField', FieldType.String, labelId)
@@ -386,8 +490,9 @@ export function CollectionPage({
           label="Description"
           help="Gets a larger text box in the frontmatter panel."
           source={resolved.descriptionField.source}
+          controlNamesFile
           onReset={reset('descriptionField')}
-          resetTo="automatic"
+          resetTo={resetTarget(shared.descriptionField, 'automatic')}
         >
           {({ labelId }) =>
             fieldSelect('descriptionField', FieldType.String, labelId)
@@ -397,8 +502,9 @@ export function CollectionPage({
           label="Published date"
           help="Shown beside each file in the file list, and used to sort it."
           source={resolved.publishedDateField.source}
+          controlNamesFile
           onReset={reset('publishedDateField')}
-          resetTo="automatic"
+          resetTo={resetTarget(shared.publishedDateField, 'automatic')}
         >
           {({ labelId }) =>
             fieldSelect('publishedDateField', FieldType.Date, labelId)
@@ -408,8 +514,9 @@ export function CollectionPage({
           label="Draft"
           help="Shows a Draft badge, and lets you filter drafts."
           source={resolved.draftField.source}
+          controlNamesFile
           onReset={reset('draftField')}
-          resetTo="automatic"
+          resetTo={resetTarget(shared.draftField, 'automatic')}
         >
           {({ labelId }) =>
             fieldSelect('draftField', FieldType.Boolean, labelId)
@@ -422,12 +529,15 @@ export function CollectionPage({
           label="Image folder"
           help={
             <WithCode
-              text={`${assets.source === 'project' ? "The project's folder. " : ''}Images go in \`${assets.value}/${collection.name}\`.`}
+              text={`${assetsFromProject ? "The project's folder. " : ''}Images go in \`${assets.value}/${collection.name}\`.`}
             />
           }
           source={assets.source}
           onReset={reset('assetsDirectory')}
-          resetTo={scan.projectSettings.assetsDirectory.value}
+          resetTo={resetTarget(
+            shared.assetsDirectory,
+            scan.projectSettings.assetsDirectory.value
+          )}
         >
           {({ id }) => (
             <FolderInput
@@ -448,8 +558,12 @@ export function CollectionPage({
             />
           }
           source={resolved.useAbsoluteAssetPaths.source}
+          controlNamesFile
           onReset={reset('useAbsoluteAssetPaths')}
-          resetTo="the project's setting"
+          resetTo={resetTarget(
+            shared.useAbsoluteAssetPaths,
+            "the project's setting"
+          )}
         >
           {({ labelId }) => (
             <SettingSelect
@@ -464,16 +578,23 @@ export function CollectionPage({
               choices={[
                 {
                   value: AUTOMATIC,
-                  label: (
-                    <FoundValue
-                      source="Project setting"
-                      value={
-                        projectAbsolute
+                  label:
+                    shared.useAbsoluteAssetPaths === undefined ? (
+                      <FoundValue
+                        source="Project setting"
+                        value={
+                          projectAbsolute
+                            ? IMAGE_PATHS.absolute
+                            : IMAGE_PATHS.relative
+                        }
+                      />
+                    ) : (
+                      fromFile(
+                        shared.useAbsoluteAssetPaths
                           ? IMAGE_PATHS.absolute
                           : IMAGE_PATHS.relative
-                      }
-                    />
-                  ),
+                      )
+                    ),
                 },
                 { value: 'relative', label: IMAGE_PATHS.relative },
                 { value: 'absolute', label: IMAGE_PATHS.absolute },
@@ -489,13 +610,13 @@ export function CollectionPage({
           }
           source={resolved.urlPattern.source}
           onReset={reset('urlPattern')}
-          resetTo="none"
+          resetTo={resetTarget(shared.urlPattern, 'none')}
         >
           {({ id }) => (
             <PreferencesTextInput
               id={id}
               value={stored.urlPattern ?? ''}
-              placeholder="None"
+              placeholder={shared.urlPattern ?? 'None'}
               onCommit={value => update({ urlPattern: value })}
               className="font-mono text-xs"
             />
