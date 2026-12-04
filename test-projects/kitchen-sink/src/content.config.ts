@@ -65,6 +65,7 @@ const allFieldTypes = defineCollection({
         .describe('Where the work has got to'),
       difficulty: z.union([z.literal('easy'), z.literal('medium'), z.literal('hard')]).optional(),
       priority: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+      services: z.array(z.enum(['repair', 'fitting', 'servicing'])).optional(),
 
       // Numbers
       price: z.number().min(0).max(1000).optional().describe('In pounds, up to 1000'),

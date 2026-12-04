@@ -66,6 +66,17 @@
         }
       ]
     },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "repair",
+          "fitting",
+          "servicing"
+        ]
+      }
+    },
     "price": {
       "description": "In pounds, up to 1000",
       "type": "number",

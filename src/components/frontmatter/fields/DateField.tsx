@@ -4,7 +4,7 @@ import { DatePicker } from '../../ui/date-picker'
 import { FieldWrapper } from './FieldWrapper'
 import { RenameToDateLink } from './RenameToDateLink'
 import type { FieldControlProps } from './types'
-import { formatIsoDate, parseIsoDate } from '../../../lib/dates'
+import { formatIsoDate, parseDate } from '../../../lib/dates'
 
 interface DateFieldProps extends FieldControlProps {
   /** The collection's published date, which the file's name can follow */
@@ -18,6 +18,7 @@ export const DateField: React.FC<DateFieldProps> = ({
   isPublishedDate = false,
 }) => {
   const [value, setValue] = useFrontmatterValue(name)
+  const date = parseDate(value)
   const id = React.useId()
   const labelId = `${id}-label`
 
@@ -27,28 +28,16 @@ export const DateField: React.FC<DateFieldProps> = ({
       field={field}
       value={value}
       labelId={labelId}
-      after={
-        isPublishedDate && (
-          <RenameToDateLink
-            date={
-              value && typeof value === 'string'
-                ? parseIsoDate(value)
-                : undefined
-            }
-          />
-        )
-      }
+      after={isPublishedDate && <RenameToDateLink date={date} />}
     >
       <DatePicker
         id={id}
         aria-labelledby={`${labelId} ${id}`}
-        value={
-          value && typeof value === 'string' ? parseIsoDate(value) : undefined
-        }
-        onChange={(date: Date | undefined) => {
+        value={date}
+        onChange={(picked: Date | undefined) => {
           const dateValue =
-            date instanceof Date && !isNaN(date.getTime())
-              ? formatIsoDate(date)
+            picked instanceof Date && !isNaN(picked.getTime())
+              ? formatIsoDate(picked)
               : undefined
           setValue(dateValue)
         }}

@@ -198,6 +198,34 @@ describe('fieldGuidance', () => {
       )
     })
 
+    it('names the values in a list of options that are not options', () => {
+      const choices = field(FieldType.Array, undefined, {
+        subType: FieldType.Enum,
+        enumValues: ['a', 'b'],
+      })
+      expect(fieldGuidance(choices, ['a', 'b']).problem).toBeNull()
+      expect(fieldGuidance(choices, ['a', 'c']).problem?.message).toBe(
+        'Not an option: c'
+      )
+      expect(fieldGuidance(choices, ['c', 'd']).problem?.message).toBe(
+        'Not options: c, d'
+      )
+    })
+
+    it('takes only numbers in a dropdown of numbers', () => {
+      const choice = field(FieldType.Enum, undefined, {
+        subType: FieldType.Number,
+        enumValues: ['1', '2'],
+      })
+      expect(fieldGuidance(choice, 2).problem).toBeNull()
+      expect(fieldGuidance(choice, 3).problem?.message).toBe(
+        'Not one of the options'
+      )
+      expect(fieldGuidance(choice, '2').problem?.message).toBe(
+        'Not one of the options'
+      )
+    })
+
     it('only speaks up about a date that is not a date', () => {
       const date = field(FieldType.Date, { format: 'date-time' })
       expect(fieldGuidance(date, '2024-01-15')).toEqual({
@@ -205,6 +233,8 @@ describe('fieldGuidance', () => {
         count: null,
         problem: null,
       })
+      // Any date Astro reads, like its blog template's
+      expect(fieldGuidance(date, 'Jul 08 2022').problem).toBeNull()
       expect(fieldGuidance(date, 'next tuesday').problem?.message).toBe(
         'Not a date: next tuesday'
       )

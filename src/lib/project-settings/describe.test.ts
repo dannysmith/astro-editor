@@ -38,6 +38,15 @@ describe('describeFieldType', () => {
     expect(
       describeFieldType(field({ type: FieldType.Enum, enumValues: ['a', 'b'] }))
     ).toBe('one of `a`, `b`')
+    expect(
+      describeFieldType(
+        field({
+          type: FieldType.Array,
+          subType: FieldType.Enum,
+          enumValues: ['a', 'b'],
+        })
+      )
+    ).toBe('array of `a`, `b`')
   })
 })
 

@@ -10,6 +10,7 @@ import { NumberField } from './NumberField'
 import { BooleanField } from './BooleanField'
 import { DateField } from './DateField'
 import { EnumField } from './EnumField'
+import { MultiEnumField } from './MultiEnumField'
 import { ArrayField } from './ArrayField'
 import { ReferenceField } from './ReferenceField'
 import { JsonField } from './JsonField'
@@ -64,6 +65,8 @@ export const FrontmatterField: React.FC<FrontmatterFieldProps> = ({
       )
     case 'enum':
       return <EnumField {...props} options={field?.enumValues ?? []} />
+    case 'options':
+      return <MultiEnumField {...props} options={field?.enumValues ?? []} />
     case 'references':
     case 'reference':
       return <ReferenceField {...props} />

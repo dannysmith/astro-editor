@@ -4,7 +4,7 @@
 
 import type { FileEntry } from '@/types'
 import { CompleteSchema, FieldType } from '../schema'
-import { parseIsoDate } from '../dates'
+import { parseDate } from '../dates'
 
 /**
  * Maps semantic field purposes to actual frontmatter field names.
@@ -67,17 +67,8 @@ export function getPublishedDate(
     : [publishedDateField]
 
   for (const field of dateFields) {
-    const value = frontmatter[field]
-    if (value) {
-      // ISO dates keep the date as written (like the date picker), because
-      // `new Date('2024-01-15')` is UTC midnight: the previous day west of UTC
-      const date =
-        (typeof value === 'string' && parseIsoDate(value)) ||
-        new Date(value as string)
-      if (!isNaN(date.getTime())) {
-        return date
-      }
-    }
+    const date = parseDate(frontmatter[field])
+    if (date) return date
   }
   return null
 }

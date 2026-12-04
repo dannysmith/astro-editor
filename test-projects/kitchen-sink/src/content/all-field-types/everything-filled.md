@@ -7,6 +7,9 @@ contactEmail: hello@example.com
 status: in-progress
 difficulty: medium
 priority: 2
+services:
+  - repair
+  - servicing
 price: 45.5
 rating: 4
 weightKg: 12.3

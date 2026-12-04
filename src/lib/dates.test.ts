@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   formatDisplayDate,
   formatIsoDate,
+  parseDate,
   parseIsoDate,
   todayIsoDate,
 } from './dates'
@@ -46,6 +47,26 @@ describe('parseIsoDate', () => {
   ])('gives undefined for %o', text => {
     expect(parseIsoDate(text)).toBeUndefined()
   })
+})
+
+describe('parseDate', () => {
+  it.each([
+    // ISO dates as parseIsoDate reads them, not as UTC
+    ['2025-01-15', new Date(2025, 0, 15)],
+    // Astro's blog template writes its dates like this
+    ['Jul 08 2022', new Date(2022, 6, 8)],
+    ['July 8, 2022', new Date(2022, 6, 8)],
+    [0, new Date(0)],
+  ])('reads %o', (value, expected) => {
+    expect(parseDate(value)).toEqual(expected)
+  })
+
+  it.each(['next tuesday', '', true, null, undefined, { year: 2022 }])(
+    'gives undefined for %o',
+    value => {
+      expect(parseDate(value)).toBeUndefined()
+    }
+  )
 })
 
 describe('todayIsoDate', () => {

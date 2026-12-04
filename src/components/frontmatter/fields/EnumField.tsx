@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../ui/select'
+import { FieldType } from '../../../lib/schema'
 import { FieldWrapper } from './FieldWrapper'
 import type { FieldControlProps } from './types'
 import { NONE_SENTINEL } from './constants'
@@ -22,6 +23,8 @@ export const EnumField: React.FC<EnumFieldProps> = ({
   field,
 }) => {
   const [value, setValue] = useFrontmatterValue(name)
+  // A union of number literals: the options are numbers, saved as numbers
+  const isNumbers = field?.subType === FieldType.Number
 
   const labelId = `${React.useId()}-label`
 
@@ -37,12 +40,16 @@ export const EnumField: React.FC<EnumFieldProps> = ({
     <FieldWrapper label={label} field={field} value={value} labelId={labelId}>
       <Select
         items={items}
-        value={value && typeof value === 'string' ? value : NONE_SENTINEL}
+        value={
+          (value && typeof value === 'string') || typeof value === 'number'
+            ? String(value)
+            : NONE_SENTINEL
+        }
         onValueChange={value => {
           if (value === null) return
           // Special sentinel value means clear the field
-          const finalValue = value === NONE_SENTINEL ? undefined : value
-          setValue(finalValue)
+          if (value === NONE_SENTINEL) setValue(undefined)
+          else setValue(isNumbers ? Number(value) : value)
         }}
       >
         <SelectTrigger aria-labelledby={labelId}>

@@ -12,6 +12,7 @@ export type FieldControl =
   | 'number'
   | 'date'
   | 'enum'
+  | 'options'
   | 'references'
   | 'images'
   | 'json'
@@ -30,6 +31,7 @@ export const FIELD_CONTROL_LABELS: Record<FieldControl, string> = {
   number: 'Number input',
   date: 'Date picker',
   enum: 'Dropdown',
+  options: 'Dropdown, several',
   references: 'Entry picker, several',
   images: 'Image picker, several',
   json: 'Edited as JSON',
@@ -48,10 +50,11 @@ export const FIELD_CONTROL_LABELS: Record<FieldControl, string> = {
  * - Array references come before complex arrays, which would otherwise be
  *   JSON. An array of references whose collection the Zod parser didn't find
  *   has no `subReference`, so it's JSON.
- * - Arrays of images get an image picker each; arrays of anything else but
- *   strings and numbers (dates, objects, tuples) are JSON.
+ * - Arrays of string options (`z.array(z.enum([...]))`) are a dropdown you pick
+ *   several from. Arrays of images get an image picker each; arrays of anything
+ *   else but strings and numbers (dates, objects, tuples) are JSON.
  * - A list whose value doesn't fit it (`['react', 123]` for strings, or a
- *   single string) is JSON. The tag input would show only what fits, and the
+ *   single string) is JSON. The control would show only what fits, and the
  *   first edit would write only that.
  * - Every typed control comes before the title and description mappings, so
  *   those only replace plain string fields.
@@ -82,6 +85,9 @@ export function fieldControl(
   if (type === FieldType.Date) return 'date'
   if (type === FieldType.Enum && field?.enumValues) return 'enum'
   if (isArrayReference) return 'references'
+  if (isArray && field?.subType === FieldType.Enum && field.enumValues) {
+    return value == null || fitsList(value, field) ? 'options' : 'json'
+  }
   if (isComplexArray && field?.subType === FieldType.Image) return 'images'
   if (isComplexArray || type === FieldType.Object) return 'json'
   if (isArray) return value == null || fitsList(value, field) ? 'list' : 'json'
@@ -102,8 +108,8 @@ export function fieldControl(
   return 'text'
 }
 
-/** Whether `value` is a list the tag input shows whole: numbers for a list of
- * numbers, otherwise strings */
+/** Whether `value` is a list the tag input or options dropdown shows whole:
+ * numbers for a list of numbers, otherwise strings */
 function fitsList(value: unknown, field: SchemaField | undefined): boolean {
   const itemType =
     field?.subType === FieldType.Number || field?.subType === FieldType.Integer

@@ -18,6 +18,12 @@ export interface SchemaField {
 
   // Validation
   required: boolean
+  /**
+   * The optional object this field is required in, e.g. "cover" for
+   * "cover.alt": it's only required once that object has a value. `required`
+   * is false for such a field
+   */
+  requiredWith?: string
   constraints?: FieldConstraints
 
   // UI Metadata
@@ -79,6 +85,7 @@ interface RawCompleteSchema {
     fieldType: string
     subType?: string
     required: boolean
+    requiredWith?: string
     constraints?: FieldConstraints
     description?: string
     default?: unknown
@@ -125,6 +132,7 @@ export function deserializeCompleteSchema(
       type: fieldTypeFromString(field.fieldType),
       subType: field.subType ? fieldTypeFromString(field.subType) : undefined,
       required: field.required,
+      requiredWith: field.requiredWith,
       constraints: field.constraints,
       description: field.description,
       default: field.default,

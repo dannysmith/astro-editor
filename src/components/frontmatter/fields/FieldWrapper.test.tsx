@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { FieldWrapper } from './FieldWrapper'
 import { FieldType, type SchemaField } from '../../../lib/schema'
+import { useEditorStore } from '../../../store/editorStore'
 
 const fieldWith = (overrides: Partial<SchemaField>): SchemaField => ({
   name: 'test',
@@ -73,6 +74,21 @@ describe('FieldWrapper', () => {
         </FieldWrapper>
       )
       expect(frame(container)).not.toHaveClass('border-l-required')
+    })
+
+    it('marks a field in an optional object once the object has a value', () => {
+      const alt = fieldWith({ name: 'cover.alt', requiredWith: 'cover' })
+      const { container } = render(
+        <FieldWrapper label="Alt" field={alt} value={undefined}>
+          <input />
+        </FieldWrapper>
+      )
+      expect(frame(container)).not.toHaveClass('border-l-required')
+
+      act(() =>
+        useEditorStore.setState({ frontmatter: { cover: { image: 'a.jpg' } } })
+      )
+      expect(frame(container)).toHaveClass('border-l-required')
     })
 
     it('tells screen readers, filled or not', () => {

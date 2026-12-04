@@ -98,6 +98,9 @@ export function describeFieldType(field: SchemaField): string {
   if (field.type === FieldType.Array) {
     if (field.subReference)
       return `array of references to ${field.subReference}`
+    if (field.subType === FieldType.Enum && field.enumValues) {
+      return `array of ${field.enumValues.map(value => `\`${value}\``).join(', ')}`
+    }
     return field.subType ? `array of ${field.subType}` : 'array'
   }
   if (field.type === FieldType.Enum && field.enumValues) {
