@@ -28,6 +28,11 @@ pub struct SchemaField {
 
     // Validation
     pub required: bool,
+    /// The optional (or nullable) object above this field that it's required
+    /// in: the field is only required once that object has a value. `required`
+    /// is false for such a field
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_with: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub constraints: Option<FieldConstraints>,
 
@@ -402,13 +407,26 @@ fn parse_field(
                 .map(|r| r.iter().cloned().collect())
                 .unwrap_or_default();
 
-            // A writer can leave out an object that isn't required, fields and all
-            let object_required = is_required && field_schema.default.is_none();
             for (nested_name, nested_schema) in properties {
-                let is_nested_required = object_required && nested_required.contains(nested_name);
+                let is_nested_required = nested_required.contains(nested_name);
                 let parsed =
                     parse_field(nested_name, nested_schema, is_nested_required, &full_path)?;
                 nested_fields.extend(parsed);
+            }
+
+            // A writer can leave out an object that isn't required, fields and
+            // all, so its required fields are only required once it has a value.
+            // A field already required with an object further down keeps it,
+            // since that object having a value means this one does too
+            let object_optional = !is_required
+                || field_schema.default.is_some()
+                || !std::ptr::eq(value_schema, field_schema)
+                || matches!(&field_schema.type_, Some(StringOrArray::Array(types)) if types.iter().any(|t| t == "null"));
+            if object_optional {
+                for nested in nested_fields.iter_mut().filter(|f| f.required) {
+                    nested.required = false;
+                    nested.required_with = Some(full_path.clone());
+                }
             }
 
             return Ok(nested_fields);
@@ -424,6 +442,7 @@ fn parse_field(
         field_type: field_type_info.field_type,
         sub_type: field_type_info.sub_type,
         required: is_required && field_schema.default.is_none(),
+        required_with: None,
         constraints,
         description: field_schema
             .description
@@ -471,8 +490,9 @@ impl FieldTypeInfo {
 }
 
 /// The type for a field that takes one of a set of literal values (`enum`, or a
-/// union of `z.literal`s): a dropdown for strings, a number input for numbers
-/// (the dropdown would save them as strings), a text input for a mix
+/// union of `z.literal`s): a dropdown for strings or numbers, and a text input
+/// for a mix. A dropdown of numbers has the sub-type `number`, so it saves them
+/// as numbers
 fn literal_values_type(values: &[&Value]) -> FieldTypeInfo {
     if let Some(strings) = values
         .iter()
@@ -485,7 +505,11 @@ fn literal_values_type(values: &[&Value]) -> FieldTypeInfo {
         };
     }
     if values.iter().all(|v| v.is_number()) {
-        return FieldTypeInfo::plain("number");
+        return FieldTypeInfo {
+            sub_type: Some("number".to_string()),
+            enum_values: Some(values.iter().map(|v| v.to_string()).collect()),
+            ..FieldTypeInfo::plain("enum")
+        };
     }
     FieldTypeInfo::plain("string")
 }
@@ -840,8 +864,12 @@ fn extract_constraints(
     if let Some(max_length) = field_schema.max_length {
         constraints.max_length = Some(max_length);
     }
+    // Zod 4 gives `z.email()` its own pattern, which isn't the writer's rule
+    // and would be shown as one. The form checks emails itself
     if let Some(pattern) = &field_schema.pattern {
-        constraints.pattern = Some(pattern.clone());
+        if field_schema.format.as_deref() != Some("email") {
+            constraints.pattern = Some(pattern.clone());
+        }
     }
 
     // Format constraints
@@ -997,6 +1025,7 @@ fn parse_zod_schema(collection_name: &str, zod_schema: &str) -> Result<SchemaDef
                 field_type,
                 sub_type,
                 required: !f.optional,
+                required_with: None,
                 constraints: f.constraints.and_then(|c| parse_zod_constraints(&c)),
                 description: None,
                 default: f.default.map(Value::String),
@@ -1125,6 +1154,9 @@ mod tests {
                 }
                 if field.required {
                     line.push_str(", required");
+                }
+                if let Some(object) = &field.required_with {
+                    line.push_str(&format!(", required with {object}"));
                 }
                 if let Some(default) = &field.default {
                     line.push_str(&format!(", default {default}"));
@@ -1265,8 +1297,8 @@ mod tests {
                 "metadata.category: string, required, in metadata",
                 "metadata.priority: number, in metadata",
                 // Required in `author`, but `meta` and `author` are optional, so a writer can
-                // leave the whole object out
-                "meta.author.name: string, in meta.author",
+                // leave the whole object out. It's required once `author` has a value
+                "meta.author.name: string, required with meta.author, in meta.author",
                 r#"meta.author.email: email, constraints {"format":"email"}, in meta.author"#,
                 "seo.image: image, in seo",
             ]
@@ -1352,12 +1384,84 @@ mod tests {
     }
 
     #[test]
+    fn a_field_in_an_optional_object_is_required_once_the_object_has_a_value() {
+        let schema = r#"{
+            "type": "object",
+            "properties": {
+                "cover": {
+                    "type": "object",
+                    "properties": { "image": { "type": "string" }, "alt": { "type": "string" } },
+                    "required": ["image", "alt"]
+                },
+                "venue": {
+                    "type": "object",
+                    "properties": {
+                        "address": {
+                            "type": "object",
+                            "properties": { "city": { "type": "string" } },
+                            "required": ["city"]
+                        },
+                        "phone": {
+                            "type": ["object", "null"],
+                            "properties": { "number": { "type": "string" } },
+                            "required": ["number"]
+                        }
+                    },
+                    "required": ["address", "phone"]
+                },
+                "seo": {
+                    "type": "object",
+                    "properties": { "title": { "type": "string" } },
+                    "required": ["title"],
+                    "default": { "title": "Untitled" }
+                },
+                "meta": {
+                    "type": "object",
+                    "properties": { "category": { "type": "string" } },
+                    "required": ["category"]
+                }
+            },
+            "required": ["meta"]
+        }"#;
+        assert_eq!(
+            read(schema, HELPERS_SOURCE),
+            [
+                "cover.image: string, required with cover, in cover",
+                "cover.alt: string, required with cover, in cover",
+                // `address` is required in `venue`, so its fields wait for `venue`
+                "venue.address.city: string, required with venue, in venue.address",
+                // `phone` can be null, so its fields wait for it
+                "venue.phone.number: string, required with venue.phone, in venue.phone",
+                // An object with a default can be left out too
+                "seo.title: string, required with seo, in seo",
+                "meta.category: string, required, in meta",
+            ]
+        );
+    }
+
+    #[test]
     fn array_limits_are_item_counts() {
         let field: JsonSchemaProperty =
             serde_json::from_value(serde_json::json!({ "type": "array", "maxItems": 3 })).unwrap();
         let constraints = extract_constraints(&field, "array").unwrap();
         assert_eq!(constraints.max_items, Some(3));
         assert_eq!(constraints.max_length, None);
+    }
+
+    #[test]
+    fn an_email_field_drops_zods_pattern() {
+        let constraints = |schema: serde_json::Value| {
+            let field: JsonSchemaProperty = serde_json::from_value(schema).unwrap();
+            extract_constraints(&field, "email").unwrap()
+        };
+        let email = constraints(serde_json::json!({
+            "type": "string", "format": "email", "pattern": "^[^@]+@[^@]+$"
+        }));
+        assert_eq!(email.format.as_deref(), Some("email"));
+        assert_eq!(email.pattern, None);
+        // A pattern on a plain string is the writer's rule
+        let code = constraints(serde_json::json!({ "type": "string", "pattern": "^[A-Z]{3}$" }));
+        assert_eq!(code.pattern.as_deref(), Some("^[A-Z]{3}$"));
     }
 
     #[test]
@@ -1477,10 +1581,16 @@ mod tests {
 
         // Tuples are edited as YAML (an array of unknown items)
         assert_eq!(kind("tuple"), ("array", Some("unknown")));
-        // Numeric literals and enums take a number, so the YAML stays a number
+        // A numeric literal takes a number, and a set of them is a dropdown that
+        // saves numbers, so the YAML stays a number
         assert_eq!(kind("numLiteral"), ("number", None));
-        assert_eq!(kind("numEnum"), ("number", None));
-        assert_eq!(kind("numLiteralUnion"), ("number", None));
+        for name in ["numEnum", "numLiteralUnion"] {
+            assert_eq!(kind(name), ("enum", Some("number")));
+            assert_eq!(
+                field(name).enum_values,
+                Some(vec!["1".to_string(), "2".to_string()])
+            );
+        }
         assert_eq!(kind("strLiteral"), ("string", None));
         assert_eq!(kind("mixedLiteralUnion"), ("string", None));
         // Unions of string literals are dropdowns, nullable or not
@@ -1501,8 +1611,14 @@ mod tests {
         assert_eq!(kind("nullableEmail"), ("email", None));
         assert_eq!(kind("nullableObject.name"), ("string", None));
         assert_eq!(kind("nullableObject.age"), ("number", None));
-        assert!(field("nullableObject.name").required);
+        // A nullable object can be null, so its required fields wait for it to have a value
+        assert!(!field("nullableObject.name").required);
+        assert_eq!(
+            field("nullableObject.name").required_with.as_deref(),
+            Some("nullableObject")
+        );
         assert!(!field("nullableObject.age").required);
+        assert_eq!(field("nullableObject.age").required_with, None);
     }
 
     #[test]

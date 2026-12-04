@@ -13,7 +13,7 @@ Every field in your collection [schema](/frontmatter/overview/) becomes a contro
 | Number | `z.number()` | A number input |
 | Boolean | `z.boolean()` | A toggle switch |
 | Date | `z.date()` | A date picker |
-| Enum | `z.enum(['draft', 'published'])` | A dropdown of the listed options |
+| Enum | `z.enum(['draft', 'published'])`, or a union of string or number literals | A dropdown of the listed options |
 | List of text | `z.array(z.string())` | A tag input you add to and remove from |
 | Email | `z.string().email()` | A single-line input, hinted as an email |
 | URL | `z.string().url()` | A single-line input, hinted as a URL |
@@ -50,6 +50,8 @@ A field that isn't `.optional()` (and has no `.default()`) is required. While it
 title: z.string(),              // required → red edge while empty
 summary: z.string().optional(), // optional → no edge
 ```
+
+A required field inside an optional object, like `alt` in `cover: z.object({ image: image(), alt: z.string() }).optional()`, is only required once the object has a value. A file without `cover` is fine, but once it has a cover image, an empty `alt` gets the red edge.
 
 As above, the edge is a prompt, not a gate — saving isn't blocked when a required field is empty.
 

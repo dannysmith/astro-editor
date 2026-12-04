@@ -87,6 +87,9 @@ export function SchemaFields({
                   {field.required && (
                     <span className="text-required"> · required</span>
                   )}
+                  {field.requiredWith && (
+                    <span> · required with {field.requiredWith}</span>
+                  )}
                 </span>
               </div>
               <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">

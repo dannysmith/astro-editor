@@ -49,6 +49,23 @@ export function parseIsoDate(dateString: string): Date | undefined {
 }
 
 /**
+ * Read a frontmatter date as Astro's `z.coerce.date()` does, so any date the
+ * site accepts, like Astro's blog template's `'Jul 08 2022'`, reads here too.
+ * ISO dates go through `parseIsoDate`, keeping the date as written, because
+ * `new Date('2024-01-15')` is UTC midnight: the previous day west of UTC.
+ */
+export function parseDate(value: unknown): Date | undefined {
+  if (typeof value === 'string') {
+    const isoDate = parseIsoDate(value)
+    if (isoDate) return isoDate
+  } else if (typeof value !== 'number') {
+    return undefined
+  }
+  const date = new Date(value)
+  return isNaN(date.getTime()) ? undefined : date
+}
+
+/**
  * Format a Date for display, e.g. "5 Oct 2026" or "Oct 5, 2026" depending on
  * the user's locale. The month is always a name because the webview can't see
  * every macOS region setting and may fall back to US order, where a numeric

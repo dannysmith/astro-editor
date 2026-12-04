@@ -64,7 +64,7 @@ z.toJSONSchema(schema, {
 
 What follows from that:
 
-- **`io: 'input'` describes what the file may contain, not what Astro outputs.** Fields with `.default()` aren't in `required` (Rust also marks any field with a default as not required, and a nested field required only when every object above it is), and transforms and refinements leave no trace, so the form's validation is looser than Astro's.
+- **`io: 'input'` describes what the file may contain, not what Astro outputs.** Fields with `.default()` aren't in `required` (Rust also marks any field with a default as not required; a field required inside an optional, nullable or defaulted object gets `requiredWith`, the path of the deepest such object, and the form only treats it as required once that object has a value), and transforms and refinements leave no trace, so the form's validation is looser than Astro's.
 - **Images** are `{ "type": "string" }` because of the `image: () => z.string()` stub.
 - **References** are an `anyOf` of `{ "type": "number" }` (Astro 6.4.8 and 7 have it; Astro 5 doesn't), `{ "type": "string" }`, `{ id, collection }` and `{ slug, collection }`. `is_reference_field` detects them by the object branch.
 - **`$schema`:** Astro adds an optional `$schema` property (6.4.8 and 7 both do) to object schemas so editors can validate data files. `parse_entry_schema` skips it.
@@ -76,7 +76,7 @@ To see current output, read `.astro/collections/` in any of the `test-projects/`
 - **Objects with fixed fields are flattened** into a field each (`sponsor.name`), nullable ones too.
 - **Arrays of images** (`z.array(image())`, an array with `subType: image` once the Zod config is applied) get an image picker per image (`ImageArrayField`). Arrays of references whose collection the Zod parser didn't find fall through to JSON.
 - **Objects without fixed fields are edited as JSON:** records (`additionalProperties`) and `z.discriminatedUnion` (`oneOf`) are `object` fields, and tuples (`prefixItems` with `items: false`) are arrays of `unknown`.
-- **Literals:** an `enum`, or an `anyOf` of `const` (`z.union([z.literal('a'), z.literal('b')])`), is a dropdown when the values are strings and a number input when they're numbers, because the dropdown would save numbers as strings. A mix is a text input.
+- **Literals:** an `enum`, or an `anyOf` of `const` (`z.union([z.literal('a'), z.literal('b')])`), is a dropdown when the values are all strings or all numbers. A dropdown of numbers has the sub-type `number`, so it saves the value as a number rather than the string the dropdown holds. A mix is a text input.
 - **Nullable fields** (`anyOf: [T, null]`, or Zod 4.5+'s `type: [T, "null"]`) take the type and constraints of `T`.
 - **Number bounds:** `exclusiveMinimum` stays exclusive for decimals (shown as "> 0") and becomes `min + 1` for integers. `z.number().int()` adds the safe integer range as bounds, which are dropped.
 - **Unknown fields don't fail the collection.** serde ignores keywords it doesn't know, so a new shape usually falls back to a text input. One that doesn't fit the types in `JsonSchemaProperty` fails the whole collection's JSON parse and drops it to the Zod-only form, so test new shapes against real output.

@@ -1,7 +1,9 @@
 import React from 'react'
 import { FormField } from '@/components/ui/form-field'
 import { fieldGuidance, isEmptyValue } from '../../../lib/field-guidance'
+import { getNestedValue } from '../../../lib/object-utils'
 import type { SchemaField } from '../../../lib/schema'
+import { shownFrontmatter, useEditorStore } from '../../../store/editorStore'
 
 interface FieldWrapperProps {
   label: string
@@ -35,8 +37,9 @@ interface FieldWrapperProps {
 /**
  * A frontmatter field: a `FormField` whose footer states the schema's
  * constraints for the field and whether the value meets them. A required
- * field that's empty has a coloured left edge. Nothing here stops a value
- * being typed or saved.
+ * field that's empty has a coloured left edge. A field required in an optional
+ * object is only required once that object has a value. Nothing here stops a
+ * value being typed or saved.
  */
 export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   label,
@@ -54,6 +57,13 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
   hideDefaultValue = false,
 }) => {
   const [isFocused, setIsFocused] = React.useState(false)
+  const requiredWith = field?.requiredWith
+  const objectHasValue = useEditorStore(state =>
+    requiredWith
+      ? !isEmptyValue(getNestedValue(shownFrontmatter(state), requiredWith))
+      : false
+  )
+  const required = Boolean(field?.required) || objectHasValue
 
   const guidance = fieldGuidance(field, value, {
     hideDefault: hideDefaultValue,
@@ -69,8 +79,8 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({
       label={label}
       htmlFor={htmlFor}
       labelId={labelId}
-      required={field?.required}
-      missing={Boolean(field?.required) && isEmptyValue(value)}
+      required={required}
+      missing={required && isEmptyValue(value)}
       description={description ?? field?.description}
       footer={{
         text: shownProblem?.message ?? guidance.note,

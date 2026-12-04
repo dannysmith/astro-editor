@@ -5,7 +5,7 @@
  * happens when Astro builds the site.
  */
 
-import { parseIsoDate } from './dates'
+import { parseDate } from './dates'
 import { FieldType, type FieldConstraints, type SchemaField } from './schema'
 
 export interface FieldProblem {
@@ -185,13 +185,16 @@ function valueProblem(
   const constraints = field.constraints ?? {}
 
   if (field.type === FieldType.Enum && field.enumValues) {
-    return field.enumValues.includes(String(value))
+    // A union of number literals takes the number, not the text `'1'`
+    const rightType =
+      field.subType !== FieldType.Number || typeof value === 'number'
+    return rightType && field.enumValues.includes(String(value))
       ? null
       : { message: 'Not one of the options', whileTyping: true }
   }
   // Says what the file holds, since the picker can't show it
   if (field.type === FieldType.Date) {
-    return typeof value === 'string' && parseIsoDate(value)
+    return parseDate(value)
       ? null
       : { message: `Not a date: ${String(value)}`, whileTyping: true }
   }
