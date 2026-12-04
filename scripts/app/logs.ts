@@ -6,6 +6,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
+import { appLogDir } from '../lib/app-dirs'
 
 const LEVELS = ['trace', 'debug', 'info', 'warn', 'error'] as const
 type Level = (typeof LEVELS)[number]
@@ -39,10 +40,6 @@ const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g
 
 const MAX_MESSAGE = 400
 const MAX_EXTRA_LINES = 4
-
-function logDir(identifier: string) {
-  return path.join(homedir(), 'Library/Logs', identifier)
-}
 
 async function readIfExists(file: string) {
   try {
@@ -148,7 +145,7 @@ export async function readLogs(
   productName: string,
   options: LogOptions
 ): Promise<string> {
-  const dir = logDir(identifier)
+  const dir = appLogDir(identifier)
   const pluginEntries = parsePluginLog(
     await readIfExists(path.join(dir, `${productName}.log`))
   )

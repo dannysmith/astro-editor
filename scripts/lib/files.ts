@@ -32,6 +32,16 @@ export function run(
   if (!result.success) throw new Error(`${cmd.join(' ')} failed in ${cwd}`)
 }
 
+/** Runs a command and returns its output, trimmed. Throws with its errors if it fails */
+export function output(cmd: string[]): string {
+  const result = Bun.spawnSync(cmd, { stdout: 'pipe', stderr: 'pipe' })
+  if (!result.success) {
+    const errors = result.stderr.toString().trim()
+    throw new Error(`${cmd.join(' ')} failed${errors ? `: ${errors}` : ''}`)
+  }
+  return result.stdout.toString().trim()
+}
+
 /**
  * Whether anything listens on a localhost port. Vite listens on `localhost`,
  * which on macOS is IPv6 (::1), so both addresses are tried.

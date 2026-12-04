@@ -1,8 +1,8 @@
 // Talks to the running dev app through its debug-only agent bridge
 // (src-tauri/src/agent_bridge), and to the `window.__agentBridge` API it calls
 // in the webview (src/lib/agent-bridge).
-import { homedir } from 'node:os'
 import path from 'node:path'
+import { appDataDir } from '../lib/app-dirs'
 import { devIdentity } from '../lib/dev-slot'
 
 type BridgeInfo = { port: number; token: string; pid: number }
@@ -23,14 +23,7 @@ let bridge: BridgeInfo | undefined
 async function bridgeInfo(): Promise<BridgeInfo> {
   if (bridge) return bridge
   const { identifier, root: checkoutRoot } = await devIdentity()
-  const file = Bun.file(
-    path.join(
-      homedir(),
-      'Library/Application Support',
-      identifier,
-      'agent-bridge.json'
-    )
-  )
+  const file = Bun.file(path.join(appDataDir(identifier), 'agent-bridge.json'))
   if (!(await file.exists())) {
     throw new Error(
       `the dev app isn't running. Start it with \`bun run tauri:dev\` in ${checkoutRoot}`

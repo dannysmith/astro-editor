@@ -1,12 +1,12 @@
 // Screenshots of the dev app: `app shot` and `app styleguide` (takeShots), and
 // the website's shots from the list in shot-list.ts (`app shots`).
 import { mkdir, rm } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import path from 'node:path'
 import type { Scene } from '../../src/lib/agent-bridge/api'
+import { appDataDir } from '../lib/app-dirs'
 import { print } from '../lib/cli'
 import { devIdentity } from '../lib/dev-slot'
-import { exists, root } from '../lib/files'
+import { exists, output, root } from '../lib/files'
 import { HISTORY_DATE } from '../lib/test-projects'
 import {
   type AppState,
@@ -60,6 +60,48 @@ export interface ShotOptions {
 }
 
 /**
+ * Captures the app's X window, title bar and menu bar included, with xdotool
+ * and ImageMagick, which the `bun run linux` container has. The bridge's own
+ * snapshot is macOS-only, and on Linux would leave out the native bars.
+ *
+ * WebKitGTK paints to the window a few hundred milliseconds after the page
+ * changes, so it captures until two captures in a row are the same. Without
+ * their date chunks, captures of an unchanged window are byte-identical.
+ */
+async function captureLinuxWindow(file: string) {
+  const { pid } = await call<{ pid: number }>('GET', '/health')
+  const [window] = output([
+    'xdotool',
+    'search',
+    '--onlyvisible',
+    '--pid',
+    String(pid),
+  ]).split('\n')
+  if (!window) throw new Error(`no visible window for the dev app (pid ${pid})`)
+  await mkdir(path.dirname(file), { recursive: true })
+  let previous: Buffer | undefined
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await Bun.sleep(attempt === 0 ? 500 : 250)
+    output([
+      'import',
+      '-window',
+      window,
+      '-frame',
+      '-define',
+      'png:exclude-chunk=date,time',
+      file,
+    ])
+    const capture = Buffer.from(await Bun.file(file).arrayBuffer())
+    if (previous?.equals(capture)) break
+    previous = capture
+  }
+  const [width, height] = output(['identify', '-format', '%w %h', file])
+    .split(' ')
+    .map(Number)
+  return { width, height }
+}
+
+/**
  * Screenshots the current page in each theme, at `size` if given, then
  * restores the theme and size.
  */
@@ -86,13 +128,12 @@ export async function takeShots(
         out,
         `${name}-${t}-${window.width}x${window.height}-${runStamp}.png`
       )
-      const shot = await call<{ width: number; height: number }>(
-        'POST',
-        '/snapshot',
-        {
-          path: file,
-        }
-      )
+      const shot =
+        process.platform === 'linux'
+          ? await captureLinuxWindow(file)
+          : await call<{ width: number; height: number }>('POST', '/snapshot', {
+              path: file,
+            })
       print(`${path.relative(root, file)} (${shot.width}x${shot.height}px)`)
     }
   } finally {
@@ -215,9 +256,7 @@ async function cropBox(
 async function projectRegistry() {
   const { identifier } = await devIdentity()
   const file = path.join(
-    homedir(),
-    'Library/Application Support',
-    identifier,
+    appDataDir(identifier),
     'preferences/project-registry.json'
   )
   return { file, backup: Bun.file(`${file}.before-shot`) }
