@@ -594,9 +594,15 @@ fn handle_array_type(field_schema: &JsonSchemaProperty) -> Result<FieldTypeInfo,
             });
         }
 
+        // A set of number literals is a dropdown on its own, but in a list it's
+        // numbers, which the list control takes
+        let item_type = match item_type_info.sub_type {
+            Some(sub_type) if item_type_info.field_type == "enum" => sub_type,
+            _ => item_type_info.field_type,
+        };
         return Ok(FieldTypeInfo {
             field_type: "array".to_string(),
-            sub_type: Some(item_type_info.field_type),
+            sub_type: Some(item_type),
             enum_values: None,
             reference_collection: None,
             array_reference_collection: None,
@@ -1544,6 +1550,9 @@ mod tests {
             "numLiteralUnion": { "anyOf": [
                 { "type": "number", "const": 1 }, { "type": "number", "const": 2 }
             ] },
+            "numLiteralUnionList": { "type": "array", "items": { "anyOf": [
+                { "type": "number", "const": 1 }, { "type": "number", "const": 2 }
+            ] } },
             "literalUnion": { "anyOf": [
                 { "type": "string", "const": "a" }, { "type": "string", "const": "b" }
             ] },
@@ -1591,6 +1600,8 @@ mod tests {
                 Some(vec!["1".to_string(), "2".to_string()])
             );
         }
+        // In a list they're numbers, which the list control takes
+        assert_eq!(kind("numLiteralUnionList"), ("array", Some("number")));
         assert_eq!(kind("strLiteral"), ("string", None));
         assert_eq!(kind("mixedLiteralUnion"), ("string", None));
         // Unions of string literals are dropdowns, nullable or not
