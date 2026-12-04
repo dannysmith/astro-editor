@@ -87,9 +87,10 @@ export function useKeyboardShortcuts(
       const { selectedCollection } = useProjectStore.getState()
       if (selectedCollection) {
         window.dispatchEvent(new CustomEvent('create-new-file'))
-        // Fix for cursor disappearing - ensure cursor is visible
+        // Fix for cursor disappearing - ensure cursor is visible, forcing a
+        // reflow so the cursor change applies at once
         document.body.style.cursor = 'auto'
-        void document.body.offsetHeight
+        void document.body.getBoundingClientRect()
       }
     },
     DEFAULT_HOTKEY_OPTS
