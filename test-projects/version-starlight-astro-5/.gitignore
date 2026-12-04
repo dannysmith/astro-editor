@@ -1,0 +1,6 @@
+dist/
+node_modules/
+.DS_Store
+# Written by `astro dev`; `astro sync` writes its store to node_modules/.astro
+.astro/data-store.json
+.astro/settings.json

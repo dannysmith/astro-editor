@@ -1,417 +1,129 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { makeFileEntry } from '@/test/fixtures'
+import { commandError, mockCommands } from '@/test/ipc'
+import { useEditorStore } from '../../../store/editorStore'
+import { toast } from '../../toast'
 import {
   isImageFile,
-  extractFilename,
-  formatAsMarkdown,
   processDroppedFile,
   processDroppedFiles,
 } from './fileProcessing'
-import { IMAGE_EXTENSIONS_WITH_DOTS } from '../../files'
 
-// Mock Tauri invoke
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn(),
-}))
-
-// Mock editor store
-vi.mock('../../../store/editorStore', () => ({
-  useEditorStore: {
-    getState: vi.fn(() => ({
-      currentFile: {
-        path: '/project/path/src/content/blog/post.md',
-        collection: 'blog',
-      },
-    })),
-  },
-}))
-
-// Mock the shared files module
-vi.mock('../../files', async () => {
-  const actual =
-    await vi.importActual<typeof import('../../files')>('../../files')
-  return {
-    ...actual,
-    processFileToAssets: vi.fn(),
-  }
+describe('isImageFile', () => {
+  it.each([
+    ['photo.png', true],
+    // Converted to JPEG as it's added
+    ['IMG_1234.HEIC', true],
+    ['my-image.final.v2.png', true],
+    ['notes.backup.txt', false],
+    ['README', false],
+  ])('takes %s as an image: %s', (name, expected) => {
+    expect(isImageFile(name)).toBe(expected)
+  })
 })
 
-// The collection's image settings, as the scan resolves them by default
-vi.mock('../../project-scan', () => ({
-  assetSettings: () => ({
-    assetsDirectory: 'src/assets',
-    useRelativePaths: true,
-  }),
-}))
+describe('processDroppedFile', () => {
+  const post = makeFileEntry('blog/post')
 
-const mockProcessFileToAssets = vi.mocked(
-  (await import('../../files')).processFileToAssets
-)
-
-describe('File Processing', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    useEditorStore.setState({ currentFile: post })
   })
 
-  describe('IMAGE_EXTENSIONS_WITH_DOTS', () => {
-    it('should include common image extensions', () => {
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.png')
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.jpg')
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.jpeg')
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.gif')
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.webp')
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.svg')
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.bmp')
-      expect(IMAGE_EXTENSIONS_WITH_DOTS).toContain('.ico')
-    })
-  })
+  it('copies the file into the open entry’s assets and links it as an image', async () => {
+    const copyFileToAssets = vi.fn(() => ({
+      reference: '../../assets/2024-01-15-image.png',
+      path: '/site/src/assets/2024-01-15-image.png',
+    }))
+    mockCommands({ copyFileToAssets })
 
-  describe('isImageFile', () => {
-    it('should return true for image files', () => {
-      expect(isImageFile('image.png')).toBe(true)
-      expect(isImageFile('photo.jpg')).toBe(true)
-      expect(isImageFile('avatar.jpeg')).toBe(true)
-      expect(isImageFile('icon.gif')).toBe(true)
-      expect(isImageFile('logo.webp')).toBe(true)
-      expect(isImageFile('graphic.svg')).toBe(true)
-      expect(isImageFile('bitmap.bmp')).toBe(true)
-      expect(isImageFile('favicon.ico')).toBe(true)
-      expect(isImageFile('photo.avif')).toBe(true)
-      expect(isImageFile('scan.tiff')).toBe(true)
-    })
+    const result = await processDroppedFile(
+      '/Users/me/image.png',
+      '/site',
+      'blog'
+    )
 
-    it('counts HEIC, which is converted as it is added', () => {
-      expect(isImageFile('IMG_1234.HEIC')).toBe(true)
-      expect(isImageFile('photo.heif')).toBe(true)
-    })
-
-    it('should return false for non-image files', () => {
-      expect(isImageFile('document.txt')).toBe(false)
-      expect(isImageFile('script.js')).toBe(false)
-      expect(isImageFile('style.css')).toBe(false)
-      expect(isImageFile('data.json')).toBe(false)
-      expect(isImageFile('readme.md')).toBe(false)
-      expect(isImageFile('archive.zip')).toBe(false)
-    })
-
-    it('should be case insensitive', () => {
-      expect(isImageFile('IMAGE.PNG')).toBe(true)
-      expect(isImageFile('Photo.JPG')).toBe(true)
-      expect(isImageFile('Icon.GIF')).toBe(true)
-      expect(isImageFile('Logo.WEBP')).toBe(true)
-    })
-
-    it('should handle files without extensions', () => {
-      expect(isImageFile('filename')).toBe(false)
-      expect(isImageFile('readme')).toBe(false)
-    })
-
-    it('should handle empty filenames', () => {
-      expect(isImageFile('')).toBe(false)
-    })
-
-    it('should handle complex filenames', () => {
-      expect(isImageFile('my-image.final.v2.png')).toBe(true)
-      expect(isImageFile('document.backup.txt')).toBe(false)
+    // No scan loaded, so the collection's settings are the conventions
+    expect(copyFileToAssets).toHaveBeenCalledWith(
+      '/Users/me/image.png',
+      '/site',
+      'blog',
+      'src/assets',
+      post.path,
+      true
+    )
+    expect(result).toEqual({
+      originalPath: '/Users/me/image.png',
+      filename: 'image.png',
+      isImage: true,
+      markdownText: '![image.png](../../assets/2024-01-15-image.png)',
     })
   })
 
-  describe('extractFilename', () => {
-    it('should extract filename from Unix path', () => {
-      expect(extractFilename('/home/user/documents/file.txt')).toBe('file.txt')
-      expect(extractFilename('/path/to/image.png')).toBe('image.png')
-    })
+  it('says why a copy failed, and links the original file instead', async () => {
+    const error = vi.spyOn(toast, 'error')
+    mockCommands({ copyFileToAssets: () => commandError('Disk full') })
 
-    it('should extract filename from Windows path', () => {
-      expect(extractFilename('C:\\Users\\User\\Documents\\file.txt')).toBe(
-        'file.txt'
-      )
-      expect(extractFilename('D:\\Images\\photo.jpg')).toBe('photo.jpg')
-    })
+    const result = await processDroppedFile(
+      '/Users/me/image.png',
+      '/site',
+      'blog'
+    )
 
-    it('should handle mixed path separators', () => {
-      expect(extractFilename('/home/user\\documents/file.txt')).toBe('file.txt')
-      expect(extractFilename('C:\\path/to\\file.png')).toBe('file.png')
+    expect(error).toHaveBeenCalledWith("Couldn't add image.png", {
+      description: 'Disk full',
     })
-
-    it('should handle filename without path', () => {
-      expect(extractFilename('file.txt')).toBe('file.txt')
-      expect(extractFilename('image.png')).toBe('image.png')
-    })
-
-    it('should handle empty string', () => {
-      expect(extractFilename('')).toBe('')
-    })
-
-    it('should handle path ending with separator', () => {
-      expect(extractFilename('/path/to/directory/')).toBe('')
-      expect(extractFilename('C:\\path\\to\\directory\\')).toBe('')
-    })
-
-    it('should handle complex filenames', () => {
-      expect(extractFilename('/path/to/my-file.final.v2.txt')).toBe(
-        'my-file.final.v2.txt'
-      )
-      expect(extractFilename('C:\\Users\\User\\my file (1).png')).toBe(
-        'my file (1).png'
-      )
-    })
+    expect(result.markdownText).toBe('![image.png](/Users/me/image.png)')
   })
 
-  describe('formatAsMarkdown', () => {
-    it('should format image as markdown image', () => {
-      const result = formatAsMarkdown('image.png', '/assets/image.png', true)
-      expect(result).toBe('![image.png](/assets/image.png)')
-    })
+  it('links the original file when no file is open', async () => {
+    const error = vi.spyOn(toast, 'error')
+    useEditorStore.setState({ currentFile: null })
 
-    it('should format non-image as markdown link', () => {
-      const result = formatAsMarkdown(
-        'document.pdf',
-        '/assets/document.pdf',
-        false
-      )
-      expect(result).toBe('[document.pdf](/assets/document.pdf)')
-    })
+    const result = await processDroppedFile(
+      '/Users/me/notes.pdf',
+      '/site',
+      'blog'
+    )
 
-    it('should handle special characters in filename', () => {
-      const result = formatAsMarkdown(
-        'my file (1).png',
-        '/assets/my file (1).png',
-        true
-      )
-      expect(result).toBe('![my file (1).png](/assets/my file (1).png)')
+    expect(error).toHaveBeenCalledWith("Couldn't add notes.pdf", {
+      description: 'No file is currently open',
     })
-
-    it('should handle empty filename', () => {
-      const result = formatAsMarkdown('', '/assets/file', true)
-      expect(result).toBe('![](/assets/file)')
-    })
-
-    it('should handle complex paths', () => {
-      const result = formatAsMarkdown(
-        'file.txt',
-        '/assets/docs/2023/file.txt',
-        false
-      )
-      expect(result).toBe('[file.txt](/assets/docs/2023/file.txt)')
-    })
+    expect(result.markdownText).toBe('[notes.pdf](/Users/me/notes.pdf)')
   })
+})
 
-  describe('processDroppedFile', () => {
-    it('should process image file successfully', async () => {
-      mockProcessFileToAssets.mockResolvedValue({
-        relativePath: '/assets/collection/image.png',
-        wasCopied: true,
-        filename: 'image.png',
-      })
+describe('processDroppedFiles', () => {
+  it('gives each file in order, links to files that failed going to the original', async () => {
+    useEditorStore.setState({ currentFile: makeFileEntry('blog/post') })
+    mockCommands({
+      copyFileToAssets: sourcePath =>
+        sourcePath.endsWith('.png')
+          ? {
+              reference: '../../assets/2024-01-15-image.png',
+              path: '/site/src/assets/2024-01-15-image.png',
+            }
+          : commandError('Disk full'),
+    })
 
-      const result = await processDroppedFile(
-        '/path/to/image.png',
-        '/project/path',
-        'collection'
-      )
+    const result = await processDroppedFiles(
+      ['/Users/me/image.png', '/Users/me/notes.pdf'],
+      '/site',
+      'blog'
+    )
 
-      expect(result).toEqual({
-        originalPath: '/path/to/image.png',
+    expect(result).toEqual([
+      {
+        originalPath: '/Users/me/image.png',
         filename: 'image.png',
         isImage: true,
-        markdownText: '![image.png](/assets/collection/image.png)',
-      })
-
-      expect(mockProcessFileToAssets).toHaveBeenCalledWith({
-        sourcePath: '/path/to/image.png',
-        projectPath: '/project/path',
-        collection: 'collection',
-        copyStrategy: 'always',
-        currentFilePath: '/project/path/src/content/blog/post.md',
-        assetsDirectory: 'src/assets',
-        useRelativePaths: true,
-      })
-    })
-
-    it('should process non-image file successfully', async () => {
-      mockProcessFileToAssets.mockResolvedValue({
-        relativePath: '/assets/collection/document.pdf',
-        wasCopied: true,
-        filename: 'document.pdf',
-      })
-
-      const result = await processDroppedFile(
-        '/path/to/document.pdf',
-        '/project/path',
-        'collection'
-      )
-
-      expect(result).toEqual({
-        originalPath: '/path/to/document.pdf',
-        filename: 'document.pdf',
+        markdownText: '![image.png](../../assets/2024-01-15-image.png)',
+      },
+      {
+        originalPath: '/Users/me/notes.pdf',
+        filename: 'notes.pdf',
         isImage: false,
-        markdownText: '[document.pdf](/assets/collection/document.pdf)',
-      })
-    })
-
-    it('should handle copy failure gracefully', async () => {
-      mockProcessFileToAssets.mockRejectedValue(new Error('Copy failed'))
-
-      const result = await processDroppedFile(
-        '/path/to/image.png',
-        '/project/path',
-        'collection'
-      )
-
-      expect(result).toEqual({
-        originalPath: '/path/to/image.png',
-        filename: 'image.png',
-        isImage: true,
-        markdownText: '![image.png](/path/to/image.png)',
-      })
-    })
-
-    it('should handle Windows paths', async () => {
-      mockProcessFileToAssets.mockResolvedValue({
-        relativePath: '/assets/collection/file.txt',
-        wasCopied: true,
-        filename: 'file.txt',
-      })
-
-      const result = await processDroppedFile(
-        'C:\\Users\\User\\file.txt',
-        'C:\\Projects\\Blog',
-        'collection'
-      )
-
-      expect(result).toEqual({
-        originalPath: 'C:\\Users\\User\\file.txt',
-        filename: 'file.txt',
-        isImage: false,
-        markdownText: '[file.txt](/assets/collection/file.txt)',
-      })
-    })
-
-    it('should handle complex filenames', async () => {
-      mockProcessFileToAssets.mockResolvedValue({
-        relativePath: '/assets/collection/my-file.final.v2.png',
-        wasCopied: true,
-        filename: 'my-file.final.v2.png',
-      })
-
-      const result = await processDroppedFile(
-        '/path/to/my-file.final.v2.png',
-        '/project/path',
-        'collection'
-      )
-
-      expect(result).toEqual({
-        originalPath: '/path/to/my-file.final.v2.png',
-        filename: 'my-file.final.v2.png',
-        isImage: true,
-        markdownText:
-          '![my-file.final.v2.png](/assets/collection/my-file.final.v2.png)',
-      })
-    })
-  })
-
-  describe('processDroppedFiles', () => {
-    it('should process multiple files successfully', async () => {
-      mockProcessFileToAssets
-        .mockResolvedValueOnce({
-          relativePath: '/assets/collection/image.png',
-          wasCopied: true,
-          filename: 'image.png',
-        })
-        .mockResolvedValueOnce({
-          relativePath: '/assets/collection/document.pdf',
-          wasCopied: true,
-          filename: 'document.pdf',
-        })
-
-      const result = await processDroppedFiles(
-        ['/path/to/image.png', '/path/to/document.pdf'],
-        '/project/path',
-        'collection'
-      )
-
-      expect(result).toHaveLength(2)
-      expect(result[0]).toEqual({
-        originalPath: '/path/to/image.png',
-        filename: 'image.png',
-        isImage: true,
-        markdownText: '![image.png](/assets/collection/image.png)',
-      })
-      expect(result[1]).toEqual({
-        originalPath: '/path/to/document.pdf',
-        filename: 'document.pdf',
-        isImage: false,
-        markdownText: '[document.pdf](/assets/collection/document.pdf)',
-      })
-    })
-
-    it('should handle empty array', async () => {
-      const result = await processDroppedFiles(
-        [],
-        '/project/path',
-        'collection'
-      )
-      expect(result).toHaveLength(0)
-    })
-
-    it('should handle mix of successes and failures', async () => {
-      mockProcessFileToAssets
-        .mockResolvedValueOnce({
-          relativePath: '/assets/collection/image.png',
-          wasCopied: true,
-          filename: 'image.png',
-        })
-        .mockRejectedValueOnce(new Error('Copy failed'))
-
-      const result = await processDroppedFiles(
-        ['/path/to/image.png', '/path/to/document.pdf'],
-        '/project/path',
-        'collection'
-      )
-
-      expect(result).toHaveLength(2)
-      expect(result[0]).toEqual({
-        originalPath: '/path/to/image.png',
-        filename: 'image.png',
-        isImage: true,
-        markdownText: '![image.png](/assets/collection/image.png)',
-      })
-      expect(result[1]).toEqual({
-        originalPath: '/path/to/document.pdf',
-        filename: 'document.pdf',
-        isImage: false,
-        markdownText: '[document.pdf](/path/to/document.pdf)',
-      })
-    })
-
-    it('should process many files concurrently', async () => {
-      const filePaths = Array.from(
-        { length: 10 },
-        (_, i) => `/path/to/file${i}.txt`
-      )
-      mockProcessFileToAssets.mockImplementation(({ sourcePath }) => {
-        const filename = sourcePath.split('/').pop() || ''
-        return Promise.resolve({
-          relativePath: `/assets/collection/${filename}`,
-          wasCopied: true,
-          filename,
-        })
-      })
-
-      const result = await processDroppedFiles(
-        filePaths,
-        '/project/path',
-        'collection'
-      )
-
-      expect(result).toHaveLength(10)
-      expect(mockProcessFileToAssets).toHaveBeenCalledTimes(10)
-
-      // Verify all files were processed
-      filePaths.forEach((path, index) => {
-        expect(result[index]?.originalPath).toBe(path)
-        expect(result[index]?.filename).toBe(`file${index}.txt`)
-      })
-    })
+        markdownText: '[notes.pdf](/Users/me/notes.pdf)',
+      },
+    ])
   })
 })

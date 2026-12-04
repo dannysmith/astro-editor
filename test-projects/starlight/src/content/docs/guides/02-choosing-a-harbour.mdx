@@ -1,0 +1,41 @@
+---
+title: Choosing a harbour
+description: Find the right harbour for where you are, and what to do when yours isn't listed.
+status: beta
+---
+
+import { Aside, Badge, Card, CardGrid } from '@astrojs/starlight/components'
+import HarbourCard from '../../../components/mdx/HarbourCard.astro'
+import TerminalOutput from '../../../components/mdx/TerminalOutput.astro'
+
+Tideline knows over 600 harbours, from the big standard ports to small secondary ones whose times are worked out from a standard port nearby. <Badge text="Secondary ports are in beta" variant="tip" />
+
+## Standard and secondary ports
+
+<CardGrid>
+  <Card title="Standard ports" icon="approve-check">
+    Predicted directly from long records of the tide there. The most accurate.
+  </Card>
+  <Card title="Secondary ports" icon="information">
+    Worked out from a standard port, with a time and height difference.
+  </Card>
+</CardGrid>
+
+Two harbours with very different tides:
+
+<HarbourCard name="Avonmouth" region="south-west" tidalRange={12.3} code="avonmouth" />
+
+<HarbourCard name="Weymouth" region="south-west" tidalRange={1.9} />
+
+## Searching
+
+<TerminalOutput command="tideline harbours search mouth">
+Avonmouth      standard    south-west
+Dartmouth      secondary   south-west
+Exmouth        secondary   south-west
+Weymouth       standard    south-west
+</TerminalOutput>
+
+<Aside type="note">
+If your harbour isn't listed, choose the nearest one on the same stretch of coast. Times can differ by twenty minutes or more a few miles away, so allow for it.
+</Aside>

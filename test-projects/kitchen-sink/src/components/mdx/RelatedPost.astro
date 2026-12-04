@@ -1,0 +1,16 @@
+---
+// A card linking to another article on this site
+import type { CollectionEntry } from 'astro:content'
+
+interface Props {
+  post: CollectionEntry<'articles'>
+}
+
+const { post } = Astro.props
+---
+
+<a class="related" href={`/articles/${post.id}/`}>
+  <span class="label">Related</span>
+  <strong>{post.data.title}</strong>
+  {post.data.description && <span>{post.data.description}</span>}
+</a>

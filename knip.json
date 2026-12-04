@@ -1,17 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/main.tsx",
     "src/styleguide/main.tsx",
-    "scripts/*.ts",
+    "scripts/lib/dev-slot.ts",
     "scripts/starlight-components/generate.ts"
   ],
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts"],
-  "ignore": ["src/test/**"],
-  "ignoreDependencies": [
-    "@testing-library/user-event",
-    "baseline-browser-mapping"
-  ],
+  "ignoreDependencies": ["baseline-browser-mapping"],
+  "ignoreBinaries": ["sips", "xcode-select"],
   "ignoreExportsUsedInFile": true,
   "includeEntryExports": true
 }

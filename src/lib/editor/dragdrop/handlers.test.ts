@@ -2,15 +2,14 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { EditorView } from '@codemirror/view'
 import { useEditorStore } from '../../../store/editorStore'
 import { useProjectStore } from '../../../store/projectStore'
-import { processDroppedFiles } from './fileProcessing'
 import {
   handleTauriFileDrop,
   isDropWithinElement,
   selectionAfterInsert,
 } from './handlers'
 import type { ProcessedFile } from './types'
-
-vi.mock('./fileProcessing', () => ({ processDroppedFiles: vi.fn() }))
+import type { CopiedAsset } from '@/lib/bindings'
+import { mockCommands } from '@/test/ipc'
 
 /** An element at 0,0 to 100,100, and a child inside it */
 function target() {
@@ -112,17 +111,20 @@ describe('handleTauriFileDrop', () => {
     useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({ currentFile: note('a') })
     let finishCopy = () => {}
-    vi.mocked(processDroppedFiles).mockReturnValue(
-      new Promise(resolve => {
-        finishCopy = () =>
-          resolve([{ markdownText: '![](./photo.png)' } as never])
-      })
+    const copyFileToAssets = vi.fn(
+      () =>
+        new Promise<CopiedAsset>(resolve => {
+          finishCopy = () =>
+            resolve({ reference: './photo.png', path: '/site/photo.png' })
+        })
     )
+    mockCommands({ copyFileToAssets })
 
     const dropping = handleTauriFileDrop(
       { paths: ['/Users/me/photo.png'], position: { x: 50, y: 50 } },
       view
     )
+    await vi.waitFor(() => expect(copyFileToAssets).toHaveBeenCalled())
     useEditorStore.setState({ currentFile: note('b') })
     finishCopy()
 

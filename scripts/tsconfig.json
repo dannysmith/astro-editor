@@ -1,0 +1,34 @@
+// The dev scripts, run with Bun. `bun run typecheck` checks them along with src
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    // DOM, JSX and the `@/` paths are for the app's types that the scripts
+    // import from src (the agent bridge's and the Tauri bindings')
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["../src/*"]
+    },
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "types": ["bun"],
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true
+  },
+  "include": ["**/*.ts"],
+  "exclude": [
+    // Uses TypeScript 6's compiler API, which TypeScript 7 doesn't have. The
+    // script installs TypeScript 6 when it runs
+    "starlight-components/generate.ts"
+  ]
+}

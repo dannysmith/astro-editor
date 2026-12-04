@@ -1,0 +1,73 @@
+---
+import { Image } from 'astro:assets'
+import Base from '../layouts/Base.astro'
+import { formatDate, getArticles, getBooks, getNotes } from '../lib/content'
+
+const articles = await getArticles()
+const featured = articles.filter(article => article.data.featured)
+const latest = articles.slice(0, 5)
+const notes = (await getNotes()).slice(0, 5)
+const books = (await getBooks()).slice(0, 4)
+---
+
+<Base>
+  <h1>Hello, I'm Alex.</h1>
+  <p class="lead">
+    I write about slow mornings, good books, long walks and what to cook on a Tuesday. Pull up a
+    chair.
+  </p>
+
+  {
+    featured.length > 0 && (
+      <>
+        <h2>Start here</h2>
+        <ul class="post-list">
+          {featured.map(article => (
+            <li>
+              <a href={`/articles/${article.id}/`}>{article.data.title}</a>
+              {article.data.description && <p>{article.data.description}</p>}
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  <h2>Latest articles</h2>
+  <ul class="post-list">
+    {
+      latest.map(article => (
+        <li>
+          <a href={`/articles/${article.id}/`}>{article.data.title}</a>
+          <p class="meta">{formatDate(article.data.pubDate)}</p>
+        </li>
+      ))
+    }
+  </ul>
+  <p><a href="/articles/">All articles →</a></p>
+
+  <h2>Recently read</h2>
+  <ul class="shelf">
+    {
+      books.map(book => (
+        <li>
+          <a href={`/books/${book.id}/`}>
+            {book.data.cover && <Image src={book.data.cover} alt={book.data.title} width={240} />}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+  <p><a href="/books/">All books →</a></p>
+
+  <h2>Recent notes</h2>
+  <ul class="post-list">
+    {
+      notes.map(note => (
+        <li>
+          <a href={`/notes/${note.id}/`}>{note.data.emoji} {note.data.title}</a>
+        </li>
+      ))
+    }
+  </ul>
+</Base>

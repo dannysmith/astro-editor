@@ -1,0 +1,25 @@
+---
+// A blog post, in Starlight's page shell. Every post gets a page, drafts
+// included, so a wrong import fails the build
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { getCollection, getEntry, render } from 'astro:content'
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog')
+  return posts.map(post => ({ params: { id: post.id }, props: { post } }))
+}
+
+const { post } = Astro.props
+const { Content, headings } = await render(post)
+const author = await getEntry(post.data.author)
+---
+
+<StarlightPage
+  frontmatter={{ title: post.data.title, description: post.data.description }}
+  headings={headings}
+>
+  <p>
+    {author?.data.name}, {post.data.pubDate.toLocaleDateString('en-GB', { dateStyle: 'long' })}
+  </p>
+  <Content />
+</StarlightPage>

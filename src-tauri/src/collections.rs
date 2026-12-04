@@ -2,7 +2,7 @@
 //! one, combined with the user's settings and AE's conventions. Every resolved
 //! setting records where its value came from, so the settings UI can say.
 //!
-//! See `docs/developer/app-data.md`.
+//! See `docs/developer/project-scan.md`.
 
 use crate::content_config::pattern::EntryPattern;
 use crate::content_config::{self, normalize, ConfigCollection, GlobBase, Loader};
@@ -12,8 +12,8 @@ use crate::models::collection::{
     ResolvedCollectionSettings, ResolvedProjectSettings, SchemaStatus, SettingSource,
 };
 use crate::models::preferences::{
-    CollectionSettings, FileType, GlobalSettings, ProjectSettings, ProjectSettingsData,
-    SkippedFiles,
+    CollectionSettings, DefaultSort, FileType, GlobalSettings, ProjectSettings,
+    ProjectSettingsData, SkippedFiles, SortDirection,
 };
 use crate::project_file::{self, FILE_NAME};
 use crate::schema_merger::{self, SchemaDefinition};
@@ -463,6 +463,14 @@ fn resolve_project_settings(
     }
 }
 
+/// Whether a schema has Starlight's numeric `sidebar.order`, as its docs collection does
+fn has_sidebar_order(schema: &SchemaDefinition) -> bool {
+    schema
+        .fields
+        .iter()
+        .any(|f| f.name == "sidebar.order" && matches!(f.field_type.as_str(), "number" | "integer"))
+}
+
 /// The writer's value if they set one, else the project file's
 fn layered<T: Clone>(set: &Option<T>, file: &Option<T>) -> Option<Resolved<T>> {
     match (set, file) {
@@ -575,7 +583,19 @@ fn resolve_collection_settings(
             &["draft"],
             "boolean",
         )),
-        default_sort: set_or_none(&set.default_sort, &file.default_sort),
+        default_sort: match layered(&set.default_sort, &file.default_sort) {
+            Some(sort) => Resolved::new(Some(sort.value), sort.source),
+            // Starlight's docs are ordered by `sidebar.order`, so list them as
+            // the site's sidebar does
+            None if schema.is_some_and(has_sidebar_order) => Resolved::new(
+                Some(DefaultSort {
+                    mode: "order".to_string(),
+                    direction: SortDirection::Asc,
+                }),
+                SettingSource::Schema,
+            ),
+            None => Resolved::new(None, SettingSource::Convention),
+        },
         new_file_type,
         file_name_pattern: set_or(
             &set.file_name_pattern,
@@ -629,36 +649,9 @@ fn relative_to(path: &Path, project: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::preferences::DefaultSort;
-
-    struct Site(tempfile::TempDir);
+    use crate::test_support::Site;
 
     impl Site {
-        fn new(config: &str) -> Self {
-            let dir = tempfile::tempdir().unwrap();
-            std::fs::create_dir_all(dir.path().join("src")).unwrap();
-            if !config.is_empty() {
-                std::fs::write(dir.path().join("src/content.config.ts"), config).unwrap();
-            }
-            Self(dir)
-        }
-
-        fn dir(self, path: &str) -> Self {
-            std::fs::create_dir_all(self.0.path().join(path)).unwrap();
-            self
-        }
-
-        fn file(self, path: &str, content: &str) -> Self {
-            let path = self.0.path().join(path);
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(path, content).unwrap();
-            self
-        }
-
-        fn root(&self) -> PathBuf {
-            dunce::canonicalize(self.0.path()).unwrap()
-        }
-
         fn scan(&self) -> ProjectScan {
             self.scan_with(&ProjectSettingsData::default())
         }
@@ -767,14 +760,9 @@ mod tests {
 
     #[test]
     fn finds_unreadable_loaders_files_in_the_data_store() {
-        let project =
-            dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/loaders"))
-                .unwrap();
-        let scan = scan_project(
-            &project,
-            &ProjectSettingsData::default(),
-            &GlobalSettings::default(),
-        );
+        let site = Site::copy_of("project-scan");
+        let project = site.root();
+        let scan = site.scan();
         let folder = |name: &str| {
             let collection = named(&scan, name);
             (
@@ -810,6 +798,98 @@ mod tests {
         for name in ["scrobbles", "bookmarks"] {
             assert_eq!(named(&scan, name).folder_source, SettingSource::Convention);
         }
+    }
+
+    /// What AE makes of every collection in `test-data/project-scan`, a site
+    /// with Astro's real output, is kept in its `scan.txt`. After a deliberate
+    /// change, or regenerating the site's `.astro/`, regenerate it with
+    /// `UPDATE_SNAPSHOTS=1` and review the diff.
+    #[test]
+    fn project_scan_site_matches_the_snapshot() {
+        let site = Site::copy_of("project-scan");
+        let project = site.root();
+        let scan = site.scan();
+        let relative = |path: &Path| relative_to(path, &project);
+        let mut out = String::from(
+            "# What AE reads from each collection in this site. Checked by\n\
+             # `project_scan_site_matches_the_snapshot` in `src-tauri/src/collections.rs`.\n",
+        );
+        if let Some(error) = &scan.config_error {
+            out.push_str(&format!("config error: {error}\n"));
+        }
+        for c in &scan.collections {
+            out.push_str(&format!("\n=== {}\n", c.name));
+            let loader = match (&c.loader_name, c.inline_loader) {
+                (_, true) => " (inline loader)".to_string(),
+                (Some(name), _) => format!(" ({name}())"),
+                (None, _) => String::new(),
+            };
+            out.push_str(&format!("kind: {:?}{loader}\n", c.kind));
+            out.push_str(&format!(
+                "folder: {} ({:?}, {:?}), base {}\n",
+                relative(&c.path),
+                c.folder_source,
+                c.folder_status,
+                relative(&c.base),
+            ));
+            if let Some(patterns) = &c.patterns {
+                out.push_str(&format!("patterns: {}\n", patterns.join(", ")));
+            }
+            if let Some(error) = &c.pattern_error {
+                out.push_str(&format!("pattern error: {error}\n"));
+            }
+            let s = &c.settings;
+            out.push_str(&format!(
+                "fields: title {:?} ({:?}), description {:?} ({:?}), date {:?} ({:?}), draft {:?} ({:?})\n",
+                s.title_field.value,
+                s.title_field.source,
+                s.description_field.value,
+                s.description_field.source,
+                s.published_date_field.value,
+                s.published_date_field.source,
+                s.draft_field.value,
+                s.draft_field.source,
+            ));
+            out.push_str(&format!("schema: {:?}\n", c.schema_status));
+            if let Some(error) = &c.schema_error {
+                out.push_str(&format!("schema error: {error}\n"));
+            }
+            // As the frontend gets it
+            let schema: serde_json::Value = c
+                .complete_schema
+                .as_ref()
+                .map(|json| serde_json::from_str(json).unwrap())
+                .unwrap_or_default();
+            let fields = schema["fields"].as_array().into_iter().flatten();
+            for field in fields {
+                let text = |key: &str| field[key].as_str().unwrap_or_default().to_string();
+                let mut line = format!("  {}: {}", text("name"), text("fieldType"));
+                if field["subType"].is_string() {
+                    line.push_str(&format!(" of {}", text("subType")));
+                }
+                for key in ["referenceCollection", "arrayReferenceCollection"] {
+                    if field[key].is_string() {
+                        line.push_str(&format!(" → {}", text(key)));
+                    }
+                }
+                if let Some(values) = field["enumValues"].as_array() {
+                    line.push_str(&format!(" {}", serde_json::Value::from(values.clone())));
+                }
+                if field["required"] == true {
+                    line.push_str(", required");
+                }
+                for key in ["default", "constraints"] {
+                    if !field[key].is_null() {
+                        line.push_str(&format!(", {key} {}", field[key]));
+                    }
+                }
+                out.push_str(&format!("{line}\n"));
+            }
+        }
+        crate::test_support::check_snapshot(
+            &crate::test_support::test_data().join("project-scan/scan.txt"),
+            out,
+        );
     }
 
     #[test]
@@ -1040,6 +1120,63 @@ mod tests {
             notes.settings.published_date_field.value,
             PUBLISHED_DATE_FIELDS
         );
+    }
+
+    #[test]
+    fn sorts_starlight_docs_by_sidebar_order() {
+        // Starlight's docs schema, cut down to the fields that matter
+        const DOCS_SCHEMA: &str = r#"{
+            "type": "object",
+            "properties": {
+                "title": { "type": "string" },
+                "sidebar": {
+                    "type": "object",
+                    "properties": { "order": { "type": "number" } }
+                }
+            },
+            "required": ["title"]
+        }"#;
+        let site = Site::new(
+            r#"export const collections = {
+                docs: defineCollection({ loader: glob({ pattern: '**/*.md', base: 'src/docs' }) }),
+                blog: defineCollection({ loader: glob({ pattern: '**/*.md', base: 'src/blog' }) }),
+            };"#,
+        )
+        .dir("src/docs")
+        .dir("src/blog")
+        .file(".astro/collections/docs.schema.json", DOCS_SCHEMA)
+        .file(".astro/collections/blog.schema.json", BLOG_SCHEMA);
+        let by_title = DefaultSort {
+            mode: "title".to_string(),
+            direction: SortDirection::Asc,
+        };
+
+        let scan = site.scan();
+        let docs = &named(&scan, "docs").settings.default_sort;
+        assert_eq!(
+            docs.value,
+            Some(DefaultSort {
+                mode: "order".to_string(),
+                direction: SortDirection::Asc,
+            })
+        );
+        assert_eq!(docs.source, SettingSource::Schema);
+        let blog = &named(&scan, "blog").settings.default_sort;
+        assert_eq!(blog.value, None);
+        assert_eq!(blog.source, SettingSource::Convention);
+
+        // A sort set on the collection still wins
+        let settings = with_collection(
+            "docs",
+            CollectionSettings {
+                default_sort: Some(by_title.clone()),
+                ..Default::default()
+            },
+        );
+        let scan = site.scan_with(&settings);
+        let docs = &named(&scan, "docs").settings.default_sort;
+        assert_eq!(docs.value, Some(by_title));
+        assert_eq!(docs.source, SettingSource::Set);
     }
 
     #[test]

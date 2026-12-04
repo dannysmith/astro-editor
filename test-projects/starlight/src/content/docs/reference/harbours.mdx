@@ -1,0 +1,31 @@
+---
+title: Harbours by region
+description: How Tideline groups harbours, and which are standard ports.
+status: beta
+---
+
+import { Card, CardGrid, Icon, LinkButton } from '@astrojs/starlight/components'
+import HarbourCard from '../../../components/mdx/HarbourCard.astro'
+
+Harbours are grouped into six regions. <Icon name="information" color="var(--sl-color-text-accent)" /> Standard ports are marked; the rest are secondary.
+
+<CardGrid>
+  <Card title="South west" icon="sun">
+    Falmouth, Plymouth, Avonmouth and 140 more.
+  </Card>
+  <Card title="South east" icon="rocket">
+    Dover, Portsmouth, Southampton and 110 more.
+  </Card>
+  <Card title="Scotland" icon="mountain">
+    Leith, Oban, Aberdeen and 190 more.
+  </Card>
+  <Card title="Wales" icon="star">
+    Milford Haven, Holyhead and 70 more.
+  </Card>
+</CardGrid>
+
+<HarbourCard name="Leith" region="scotland" tidalRange={4.8} code="leith" />
+
+<LinkButton href="/guides/02-choosing-a-harbour/" variant="secondary" icon="right-arrow">
+  Choosing a harbour
+</LinkButton>

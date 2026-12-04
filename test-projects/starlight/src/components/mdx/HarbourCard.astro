@@ -1,0 +1,21 @@
+---
+// A harbour Tideline knows, with its usual tidal range. Sits beside
+// Starlight's own components in the docs
+interface Props {
+  name: string
+  region: 'south-west' | 'south-east' | 'north-east' | 'north-west' | 'scotland' | 'wales'
+  /** The usual spring tidal range, in metres */
+  tidalRange?: number
+  /** Tideline's code for it, as used with `tideline tide <code>` */
+  code?: string
+}
+
+const { name, region, tidalRange, code } = Astro.props
+---
+
+<div class="harbour-card">
+  <strong>{name}</strong>
+  <span>{region.replace('-', ' ')}</span>
+  {tidalRange !== undefined && <span>Spring range {tidalRange} m</span>}
+  {code && <code>{code}</code>}
+</div>

@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { commandError, mockCommands } from '@/test/ipc'
 import { saveRecoveryData } from '.'
 
 const data = {
@@ -13,24 +14,22 @@ const data = {
 }
 
 describe('saveRecoveryData', () => {
-  beforeEach(() => {
-    globalThis.mockTauri.reset()
-  })
-
   it('resolves true when the recovery files are written', async () => {
-    globalThis.mockTauri.invoke.mockResolvedValueOnce(null)
+    mockCommands({ saveRecoveryData: () => null })
     await expect(saveRecoveryData(data)).resolves.toBe(true)
   })
 
   it('resolves false when the write fails', async () => {
-    globalThis.mockTauri.invoke.mockRejectedValueOnce('disk full')
+    mockCommands({ saveRecoveryData: () => commandError('disk full') })
     await expect(saveRecoveryData(data)).resolves.toBe(false)
   })
 
   it('resolves false without writing when no file is open', async () => {
+    const save = vi.fn(() => null)
+    mockCommands({ saveRecoveryData: save })
     await expect(
       saveRecoveryData({ ...data, currentFile: null })
     ).resolves.toBe(false)
-    expect(globalThis.mockTauri.invoke).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
   })
 })

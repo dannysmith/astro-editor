@@ -12,7 +12,7 @@
 //! changes, so it only holds collections the config had when Astro last ran.
 //! Collections with no entries, or whose loader failed, aren't in it.
 //!
-//! See `docs/developer/app-data.md`.
+//! See `docs/developer/project-scan.md`.
 
 use crate::content_config::normalize;
 use crate::content_config::pattern::MARKDOWN_EXTENSIONS;
@@ -190,6 +190,7 @@ pub fn serialize(collections: &[(&str, &[Option<&str>])]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::Site;
 
     #[test]
     fn reads_each_entrys_file_path() {
@@ -223,7 +224,7 @@ mod tests {
     #[test]
     fn reads_a_store_astro_wrote() {
         let json = std::fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/loaders/.astro/data-store.json"),
+            crate::test_support::test_data().join("project-scan/.astro/data-store.json"),
         )
         .unwrap();
         let parsed = parse(&json).unwrap();
@@ -251,18 +252,14 @@ mod tests {
 
     #[test]
     fn prefers_the_newest_store_for_each_collection() {
-        let dir = tempfile::tempdir().unwrap();
-        let project = dir.path();
-        std::fs::create_dir_all(project.join(".astro")).unwrap();
-        std::fs::create_dir_all(project.join("node_modules/.astro")).unwrap();
-        let old = project.join("node_modules/.astro/data-store.json");
-        let new = project.join(".astro/data-store.json");
-        std::fs::write(
-            &old,
-            serialize(&[("a", &[Some("old/a.md")]), ("b", &[Some("old/b.md")])]),
-        )
-        .unwrap();
-        std::fs::write(&new, serialize(&[("a", &[Some("new/a.md")])])).unwrap();
+        let older = serialize(&[("a", &[Some("old/a.md")]), ("b", &[Some("old/b.md")])]);
+        let site = Site::new("")
+            .file("node_modules/.astro/data-store.json", &older)
+            .file(
+                ".astro/data-store.json",
+                &serialize(&[("a", &[Some("new/a.md")])]),
+            );
+        let old = site.path("node_modules/.astro/data-store.json");
         let earlier = SystemTime::now() - std::time::Duration::from_secs(60);
         std::fs::File::options()
             .write(true)
@@ -271,7 +268,7 @@ mod tests {
             .set_modified(earlier)
             .unwrap();
 
-        let combined = read(project);
+        let combined = read(&site.root());
         assert_eq!(combined["a"], [Some("new/a.md".to_string())]);
         assert_eq!(combined["b"], [Some("old/b.md".to_string())]);
     }

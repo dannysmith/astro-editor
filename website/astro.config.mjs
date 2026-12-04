@@ -1,4 +1,5 @@
 // @ts-check
+import { satteri } from '@astrojs/markdown-satteri'
 import { defineConfig } from 'astro/config'
 import starlight from '@astrojs/starlight'
 import starlightThemeFlexoki from 'starlight-theme-flexoki'
@@ -7,6 +8,7 @@ import starlightKbd from 'starlight-kbd'
 import AutoImport from 'astro-auto-import'
 import starlightPageActions from 'starlight-page-actions'
 import { BLUESKY_URL } from './src/consts.ts'
+import { screenshotImages } from './src/plugins/screenshot-images.ts'
 
 const OG_IMAGE = 'https://astroeditor.danny.is/og-image.png'
 
@@ -16,6 +18,9 @@ export default defineConfig({
   // Astro 7's default ('jsx') drops whitespace between inline elements on
   // separate lines, which runs words together in our components and plugins.
   compressHTML: true,
+  markdown: {
+    processor: satteri({ mdastPlugins: [screenshotImages] }),
+  },
   redirects: {
     '/reference/overrides': '/reference/settings/',
     '/editor/copyedit-modes': '/editor/copyediting/',
@@ -24,7 +29,10 @@ export default defineConfig({
     starlight({
       plugins: [
         starlightThemeFlexoki({ accentColor: 'blue' }),
-        starlightLlmsTxt(),
+        starlightLlmsTxt({
+          // Screenshots appear once: not the zoomed copy or the dark one
+          customSelectors: { all: ['dialog', '.screenshot-dark'] },
+        }),
         starlightKbd({
           types: [
             { id: 'mac', label: 'macOS', detector: 'apple', default: true },
@@ -158,7 +166,6 @@ export default defineConfig({
     // need importing by hand. Keep this list in sync with website/AGENTS.md.
     AutoImport({
       imports: [
-        './src/components/Figure.astro',
         './src/components/AEDemo.astro',
         {
           'starlight-kbd/components': ['Kbd'],

@@ -1,124 +1,54 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { EditorView } from '@codemirror/view'
-import { EditorState, EditorSelection } from '@codemirror/state'
+import { describe, it, expect } from 'vitest'
+import { EditorState } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
+import { editorWith, makeEditor } from '@/test/editor'
 import { addCursorsToLineEnds } from './addCursorsToLineEnds'
 
-const mockDispatch = vi.fn()
+const multipleSelections = EditorState.allowMultipleSelections.of(true)
 
-const createMockView = (content: string, from: number, to: number) => {
-  const state = EditorState.create({
-    doc: content,
-    selection: EditorSelection.range(from, to),
-    extensions: [EditorState.allowMultipleSelections.of(true)],
-  })
-
-  return {
-    state,
-    dispatch: mockDispatch,
-  } as unknown as EditorView
+/** The view's text with a `|` at each cursor */
+const cursors = (view: EditorView) => {
+  let text = view.state.doc.toString()
+  for (const { head } of [...view.state.selection.ranges].reverse()) {
+    text = `${text.slice(0, head)}|${text.slice(head)}`
+  }
+  return text
 }
 
 describe('addCursorsToLineEnds', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
+  it.each([
+    ['«line 1\nline 2»\nline 3', 'line 1|\nline 2|\nline 3'],
+    ['lin«e 1\nline 2»\nline 3', 'line 1|\nline 2|\nline 3'],
+    ['«line 1\n\nline 3»', 'line 1|\n|\nline 3|'],
+  ])('puts a cursor at the end of each selected line: %j', (before, after) => {
+    const view = editorWith(before, multipleSelections)
+
+    expect(addCursorsToLineEnds(view)).toBe(true)
+    expect(cursors(view)).toBe(after)
+    expect(view.state.selection.mainIndex).toBe(
+      view.state.selection.ranges.length - 1
+    )
   })
 
-  it('returns false when no selection (cursor only)', () => {
-    const view = createMockView('line 1\nline 2', 5, 5)
+  it('works on a selection made backwards', () => {
+    const view = makeEditor('line 1\nline 2', {
+      selection: { anchor: 13, head: 0 },
+      extensions: multipleSelections,
+    })
+
+    expect(addCursorsToLineEnds(view)).toBe(true)
+    expect(cursors(view)).toBe('line 1|\nline 2|')
+  })
+
+  it.each([
+    ['a cursor', 'line| 1\nline 2'],
+    ['a selection on one line', '«line» 1\nline 2'],
+    ['a selection ending at the start of the next line', '«line 1\n»line 2'],
+  ])('does nothing for %s', (_, markup) => {
+    const view = editorWith(markup, multipleSelections)
+    const before = view.state
+
     expect(addCursorsToLineEnds(view)).toBe(false)
-    expect(mockDispatch).not.toHaveBeenCalled()
-  })
-
-  it('returns false for single line selection', () => {
-    const view = createMockView('line 1\nline 2', 0, 4)
-    expect(addCursorsToLineEnds(view)).toBe(false)
-    expect(mockDispatch).not.toHaveBeenCalled()
-  })
-
-  it('creates cursors at end of each line for multi-line selection', () => {
-    // "line 1\nline 2\nline 3" - select from start to end of line 2
-    const view = createMockView('line 1\nline 2\nline 3', 0, 13)
-    expect(addCursorsToLineEnds(view)).toBe(true)
-
-    expect(mockDispatch).toHaveBeenCalledWith({
-      selection: EditorSelection.create(
-        [
-          EditorSelection.cursor(6), // end of "line 1"
-          EditorSelection.cursor(13), // end of "line 2"
-        ],
-        1 // main selection is last cursor
-      ),
-    })
-  })
-
-  it('excludes line when selection ends at line start', () => {
-    // "line 1\nline 2" - select "line 1\n" (positions 0-7, where 7 is start of line 2)
-    const view = createMockView('line 1\nline 2', 0, 7)
-    expect(addCursorsToLineEnds(view)).toBe(false)
-    expect(mockDispatch).not.toHaveBeenCalled()
-  })
-
-  it('includes empty lines', () => {
-    // "line 1\n\nline 3" - select all
-    const view = createMockView('line 1\n\nline 3', 0, 14)
-    expect(addCursorsToLineEnds(view)).toBe(true)
-
-    expect(mockDispatch).toHaveBeenCalledWith({
-      selection: EditorSelection.create(
-        [
-          EditorSelection.cursor(6), // end of "line 1"
-          EditorSelection.cursor(7), // empty line (from and to are the same)
-          EditorSelection.cursor(14), // end of "line 3"
-        ],
-        2 // main selection is last cursor
-      ),
-    })
-  })
-
-  it('handles selection spanning all lines', () => {
-    const content = 'first\nsecond\nthird'
-    const view = createMockView(content, 0, content.length)
-    expect(addCursorsToLineEnds(view)).toBe(true)
-
-    expect(mockDispatch).toHaveBeenCalledWith({
-      selection: EditorSelection.create(
-        [
-          EditorSelection.cursor(5), // end of "first"
-          EditorSelection.cursor(12), // end of "second"
-          EditorSelection.cursor(18), // end of "third"
-        ],
-        2
-      ),
-    })
-  })
-
-  it('handles selection starting mid-line', () => {
-    // Select from middle of line 1 to end of line 2
-    const view = createMockView('line 1\nline 2\nline 3', 3, 13)
-    expect(addCursorsToLineEnds(view)).toBe(true)
-
-    expect(mockDispatch).toHaveBeenCalledWith({
-      selection: EditorSelection.create(
-        [
-          EditorSelection.cursor(6), // end of "line 1"
-          EditorSelection.cursor(13), // end of "line 2"
-        ],
-        1
-      ),
-    })
-  })
-
-  it('handles backwards selection (normalized by CodeMirror)', () => {
-    // CodeMirror normalizes selections so from <= to
-    // We create a normal selection but note that backwards selections work the same
-    const view = createMockView('line 1\nline 2', 0, 13)
-    expect(addCursorsToLineEnds(view)).toBe(true)
-
-    expect(mockDispatch).toHaveBeenCalledWith({
-      selection: EditorSelection.create(
-        [EditorSelection.cursor(6), EditorSelection.cursor(13)],
-        1
-      ),
-    })
+    expect(view.state).toBe(before)
   })
 })

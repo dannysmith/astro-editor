@@ -1,22 +1,18 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { mockCommands } from '@/test/ipc'
 import { CopySlugButton } from './CopySlugButton'
 
 describe('CopySlugButton', () => {
-  beforeEach(() => {
-    globalThis.mockTauri.reset()
-    globalThis.mockTauri.invoke.mockResolvedValue(null)
-  })
-
   it('copies the title as a slug and says so', async () => {
+    const copyTextToClipboard = vi.fn(() => null)
+    mockCommands({ copyTextToClipboard })
     render(<CopySlugButton text="Getting Started" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy as slug' }))
 
     await waitFor(() => expect(screen.getByTitle('Copied')).toBeInTheDocument())
-    const [command, args] = globalThis.mockTauri.invoke.mock.calls[0]!
-    expect(command).toBe('copy_text_to_clipboard')
-    expect(args).toMatchObject({ text: 'getting-started' })
+    expect(copyTextToClipboard).toHaveBeenCalledWith('getting-started')
   })
 
   it('renders nothing when the slug would be empty', () => {

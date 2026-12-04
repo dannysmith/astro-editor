@@ -2,8 +2,7 @@ import { Layout } from './components/layout'
 import { ThemeProvider } from './lib/theme-provider'
 import { check } from '@tauri-apps/plugin-updater'
 import { info, error } from '@tauri-apps/plugin-log'
-import { listen } from '@tauri-apps/api/event'
-import { commands } from '@/lib/bindings'
+import { commands, events } from '@/lib/bindings'
 import { useEffect } from 'react'
 import { UpdateDialog } from '@/components/update-dialog'
 import { useUpdateStore } from '@/store/updateStore'
@@ -82,7 +81,7 @@ function App() {
       : setTimeout(() => void checkForUpdates(false), 5000)
 
     // Listen for manual update check from menu
-    const unlistenPromise = listen('menu-check-updates', () => {
+    const unlistenPromise = events.menuCheckUpdates.listen(() => {
       void checkForUpdates(true)
     })
 

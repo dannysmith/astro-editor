@@ -127,17 +127,11 @@ fn is_unc_path(path: &str) -> bool {
     path.starts_with(r"\\") || path.starts_with("//")
 }
 
-/// Validates a file path for basic security
+/// Checks a path can be opened in the IDE: absolute, so it can't be read as
+/// an option (`-…`), and not on a network share. Any characters are fine: the
+/// path is the IDE's one argument, with no shell in between (on Windows, Rust
+/// escapes the arguments of a `.cmd` or `.bat` it runs through `cmd.exe`)
 fn validate_file_path(path: &str) -> Result<(), String> {
-    // Check for obviously malicious patterns (cross-platform)
-    if path.contains("&&") || path.contains("||") || path.contains(';') || path.contains('|') {
-        return Err("File path contains shell command separators".to_string());
-    }
-
-    if path.contains('`') || path.contains("$(") {
-        return Err("File path contains command substitution".to_string());
-    }
-
     // Reject UNC paths (network paths) - not supported for IDE opening
     if is_unc_path(path) {
         return Err("Network paths (UNC) are not supported for IDE opening".to_string());
@@ -235,109 +229,65 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_expand_tilde() {
-        // Test that non-tilde paths are unchanged
+    fn expands_a_leading_tilde_in_the_ide_command() {
         assert_eq!(expand_tilde("code"), "code");
         assert_eq!(expand_tilde("/usr/bin/vim"), "/usr/bin/vim");
-
-        // Test tilde expansion (if home dir is available)
+        assert_eq!(expand_tilde("~"), "~");
+        assert_eq!(expand_tilde("~user/bin"), "~user/bin");
         if let Some(home) = std::env::home_dir() {
             let expected = format!("{}/bin/editor", home.display());
             assert_eq!(expand_tilde("~/bin/editor"), expected);
         }
-
-        // Test that ~ alone or ~user is not expanded (only ~/)
-        assert_eq!(expand_tilde("~"), "~");
-        assert_eq!(expand_tilde("~user/bin"), "~user/bin");
     }
 
     #[test]
     #[cfg(not(target_os = "windows"))]
-    fn test_validate_file_path() {
-        // Valid Unix paths
-        assert!(validate_file_path("/home/user/file.txt").is_ok());
-        assert!(validate_file_path("~/Documents/test.md").is_ok());
-
-        // Invalid paths with command injection
-        assert!(validate_file_path("/home/user/file.txt && rm -rf /").is_err());
-        assert!(validate_file_path("/home/user/file.txt || cat /etc/passwd").is_err());
-        assert!(validate_file_path("/home/user/file.txt; echo hello").is_err());
-        assert!(validate_file_path("/home/user/file.txt | cat").is_err());
-        assert!(validate_file_path("/home/user/file`echo test`.txt").is_err());
-        assert!(validate_file_path("/home/user/file$(whoami).txt").is_err());
-
-        // Relative paths should be rejected
-        assert!(validate_file_path("./file.txt").is_err());
-        assert!(validate_file_path("../file.txt").is_err());
-        assert!(validate_file_path("file.txt").is_err());
-
-        // UNC paths should be rejected
-        assert!(validate_file_path(r"\\server\share\file.txt").is_err());
-        assert!(validate_file_path("//server/share/file.txt").is_err());
+    fn opens_only_absolute_local_paths() {
+        const UNC: Result<(), &str> = Err("Network paths (UNC) are not supported for IDE opening");
+        const RELATIVE: Result<(), &str> = Err("File path must be absolute");
+        let cases = [
+            ("/home/user/file.txt", Ok(())),
+            ("/Users/test/file.md", Ok(())),
+            ("/home/user/projects/post.md", Ok(())),
+            ("~/Documents/test.md", Ok(())),
+            ("/single/slash", Ok(())),
+            // No shell reads the path, so shell syntax in a name is just text
+            ("/Users/me/Notes; draft.md", Ok(())),
+            ("/Users/me/A && B | C || D.md", Ok(())),
+            ("/Users/me/file`echo test`$(whoami).md", Ok(())),
+            ("-n", RELATIVE),
+            ("--help", RELATIVE),
+            ("path; echo pwned", RELATIVE),
+            (r"\\server\share\file.txt", UNC),
+            (r"\\server\share", UNC),
+            ("//server/share/file.txt", UNC),
+            ("./file.txt", RELATIVE),
+            ("../file.txt", RELATIVE),
+            ("file.txt", RELATIVE),
+            (r"\single\backslash", RELATIVE),
+            (r"C:\Users\test", RELATIVE),
+        ];
+        for (path, expected) in cases {
+            let expected = expected.map_err(String::from);
+            assert_eq!(validate_file_path(path), expected, "{path:?}");
+        }
     }
 
     #[test]
-    fn test_is_windows_absolute_path() {
-        // Valid Windows absolute paths
-        assert!(is_windows_absolute_path(r"C:\Users\test"));
-        assert!(is_windows_absolute_path(r"D:\Projects\file.md"));
-        assert!(is_windows_absolute_path("C:/Users/test")); // Forward slashes also valid
-
-        // Invalid cases
-        assert!(!is_windows_absolute_path("/home/user")); // Unix path
-        assert!(!is_windows_absolute_path("C:")); // Too short
-        assert!(!is_windows_absolute_path("C:file")); // No slash after colon
-        assert!(!is_windows_absolute_path("")); // Empty
-        assert!(!is_windows_absolute_path("file.txt")); // Relative
-    }
-
-    #[test]
-    fn test_is_unc_path() {
-        // Valid UNC paths
-        assert!(is_unc_path(r"\\server\share"));
-        assert!(is_unc_path(r"\\server\share\file.txt"));
-        assert!(is_unc_path("//server/share")); // Forward slash variant
-
-        // Not UNC paths
-        assert!(!is_unc_path(r"C:\Users\test"));
-        assert!(!is_unc_path("/home/user"));
-        assert!(!is_unc_path(r"\single\backslash"));
-        assert!(!is_unc_path("/single/slash"));
-    }
-
-    #[test]
-    fn test_validate_file_path_command_injection_cross_platform() {
-        // These should be rejected on all platforms
-        assert!(validate_file_path("path && rm -rf /").is_err());
-        assert!(validate_file_path("path || cat secret").is_err());
-        assert!(validate_file_path("path; echo pwned").is_err());
-        assert!(validate_file_path("path | cat").is_err());
-        assert!(validate_file_path("path`whoami`").is_err());
-        assert!(validate_file_path("path$(id)").is_err());
-    }
-
-    #[test]
-    fn test_validate_file_path_unc_rejection() {
-        // UNC paths should be rejected on all platforms
-        assert!(validate_file_path(r"\\server\share\file.txt").is_err());
-        assert!(validate_file_path("//server/share/file.txt").is_err());
-    }
-
-    #[test]
-    #[cfg(target_os = "windows")]
-    fn test_validate_file_path_windows_valid_paths() {
-        // Valid Windows absolute paths should be accepted
-        assert!(validate_file_path(r"C:\Users\test\file.md").is_ok());
-        assert!(validate_file_path(r"D:\Projects\astro-site\content\post.md").is_ok());
-        assert!(validate_file_path("C:/Users/test/file.md").is_ok()); // Forward slashes also valid
-    }
-
-    #[test]
-    #[cfg(not(target_os = "windows"))]
-    fn test_validate_file_path_unix_valid_paths() {
-        // Valid Unix absolute paths should be accepted
-        assert!(validate_file_path("/Users/test/file.md").is_ok());
-        assert!(validate_file_path("/home/user/projects/post.md").is_ok());
-        assert!(validate_file_path("~/Documents/file.md").is_ok());
+    fn recognises_windows_absolute_paths() {
+        let cases = [
+            (r"C:\Users\test", true),
+            (r"C:\Users\test\file.md", true),
+            (r"D:\Projects\astro-site\content\post.md", true),
+            ("C:/Users/test/file.md", true),
+            ("/home/user", false),
+            ("C:", false),
+            ("C:file", false),
+            ("", false),
+            ("file.txt", false),
+        ];
+        for (path, expected) in cases {
+            assert_eq!(is_windows_absolute_path(path), expected, "{path:?}");
+        }
     }
 }

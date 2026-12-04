@@ -1,0 +1,42 @@
+---
+title: Tideline
+description: Tide times for UK harbours, in your terminal.
+template: splash
+hero:
+  tagline: Tide times for over 600 UK harbours, in your terminal. Free, open source and offline once it has its data.
+  image:
+    file: ../../assets/houston.webp
+  actions:
+    - text: Install Tideline
+      link: /getting-started/installation/
+      icon: right-arrow
+    - text: Read the guides
+      link: /guides/reading-a-tide-table/
+      icon: open-book
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+## What it does
+
+<CardGrid stagger>
+  <Card title="Tide times" icon="seti:clock">
+    High and low water for today or any day, from the public tidal predictions.
+  </Card>
+  <Card title="Offline" icon="download">
+    It downloads a year of predictions once, then works on a boat with no signal.
+  </Card>
+  <Card title="Scriptable" icon="seti:shell">
+    JSON output for your own scripts, prompts and dashboards.
+  </Card>
+  <Card title="Small" icon="star">
+    One binary, no runtime, under 5 MB.
+  </Card>
+</CardGrid>
+
+<LinkCard
+  title="New to tide tables?"
+  description="Start with what high water, low water and the range mean."
+  href="/guides/reading-a-tide-table/"
+/>

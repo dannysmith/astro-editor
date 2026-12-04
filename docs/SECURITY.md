@@ -1,27 +1,15 @@
-# Security Policy
+# Security policy
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-**Do not** create a public GitHub issue for security vulnerabilities.
+Please don't open a public issue. Report it privately through [GitHub's private vulnerability reporting](https://github.com/dannysmith/astro-editor/security/advisories/new), with what you found, how to reproduce it and what it could affect. I'll reply there as soon as I can.
 
-Instead, please contact the project maintainer directly via private communication with:
+Only the latest release gets security fixes.
 
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
+## What the app sends
 
-We'll respond within 48 hours and provide updates on our progress.
+Astro Editor reads and writes files on your computer and never sends your content anywhere. It checks GitHub for updates, and release builds send an anonymous install ID; the [privacy page](https://astroeditor.danny.is/privacy/) says exactly what.
 
-## Security for Developers
+## For contributors
 
-When contributing:
-
-- Follow the [Tauri Security Guide](https://v2.tauri.app/security/)
-- Run `bun run check:all` before committing
-- Be careful with file system operations - only access user-selected project directories
-- Review Tauri command implementations for privilege escalation risks
-- Update dependencies when security patches are available
-
-## About This Application
-
-Astro Editor is a local-first application that stores data on your machine and does not transmit content to external servers. It uses Tauri v2's security framework with sandboxed web views and validated IPC communication.
+The Rust commands are the boundary for file access: they check paths before reading or writing. See "Security boundaries" in `docs/developer/architecture-guide.md`, and the [Tauri security guide](https://v2.tauri.app/security/).

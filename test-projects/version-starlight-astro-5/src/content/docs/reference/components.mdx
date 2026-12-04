@@ -1,0 +1,36 @@
+---
+title: Components
+description: Starlight's components, as Starlight 0.37 has them.
+sidebar:
+  order: 1
+---
+
+import { Aside, Badge, Card, CardGrid, Icon, Steps, TabItem, Tabs } from '@astrojs/starlight/components'
+
+Starlight's own components on Starlight 0.37.7, the last release for Astro 5. Astro Editor's list of them comes from a newer Starlight, so this page is where a prop or icon this version doesn't have would show up. <Badge text="Starlight 0.37" variant="note" />
+
+<Aside type="tip" title="Icons">
+The cards below use icons: <Icon name="star" /> is one.
+</Aside>
+
+<CardGrid>
+  <Card title="Rocket" icon="rocket">
+    A card with an icon.
+  </Card>
+  <Card title="Puzzle" icon="puzzle">
+    Another one.
+  </Card>
+</CardGrid>
+
+<Tabs>
+  <TabItem label="npm">`npm install`</TabItem>
+  <TabItem label="bun">`bun install`</TabItem>
+</Tabs>
+
+<Steps>
+
+1. A first step.
+
+2. A second step.
+
+</Steps>

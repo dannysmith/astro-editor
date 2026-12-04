@@ -29,22 +29,22 @@ mountScenes(`
 /* ---------------- Scene G: montage ---------------- */
 const WALL = [
   [
-    'command-palette',
-    'main-demo-image-light',
-    'typewriter-mode',
-    'copyedit-checks',
+    'command-palette.screenshot',
+    'main-demo-image.screenshot',
+    'typewriter-mode.screenshot',
+    'copyedit-checks.screenshot',
   ],
   [
-    'git-tab',
-    'image-preview-demo',
-    'main-demo-image-distractionless-dark',
-    'mdx-builder-1',
+    'git-tab.screenshot',
+    'image-preview-demo.screenshot',
+    'main-demo-image-distractionless.screenshot.dark',
+    'mdx-builder-1.screenshot',
   ],
   [
-    'file-manager-drafts-filter',
-    'frontmatter-sidebar-overview',
-    'main-demo-image-dark',
-    'command-palette',
+    'file-manager-drafts-filter.screenshot',
+    'frontmatter-sidebar-overview.screenshot',
+    'main-demo-image.screenshot.dark',
+    'command-palette.screenshot',
   ],
 ]
 WALL.forEach((col, i) => {

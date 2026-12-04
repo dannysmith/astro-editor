@@ -1,4 +1,5 @@
 [install]
 # Don't install versions published in the last day, to give the registry time
-# to catch compromised releases before they reach us.
-minimumReleaseAge = "1d"
+# to catch compromised releases before they reach us. In seconds: Dependabot's
+# bun rejects a duration like "1d".
+minimumReleaseAge = 86400

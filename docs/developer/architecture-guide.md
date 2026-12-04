@@ -1,18 +1,19 @@
 # Architecture guide
 
-How the app fits together, and why it's built the way it is. AGENTS.md states the rules in one line each; this doc gives the reasoning behind them. Area docs go deeper: `editor.md`, `schema-system.md`, `commands-and-shortcuts.md`, `ui-patterns.md`, `app-data.md`.
+How the app fits together, and why it's built the way it is. AGENTS.md states the rules in one line each; this doc gives the reasoning behind them. Area docs go deeper: `editor.md`, `schema-system.md`, `commands-and-shortcuts.md`, `ui-patterns.md`, `project-scan.md`, `app-data.md`.
 
 ## Shape
 
 - **Rust (`src-tauri/`)** does everything that touches the filesystem: scanning projects, reading and writing files, parsing schemas, watching for changes, building native menus, and writing preferences. Commands are typed end to end with tauri-specta; `src/lib/bindings.ts` is generated, and every command returns a `Result` (`{ status: 'ok', data }` or `{ status: 'error', error }`) rather than throwing. serde_json's `preserve_order` feature is on, so objects keep their key order through commands and when frontmatter is written, nested objects included; without it they're sorted alphabetically.
 - **React (`src/`)** renders the UI and holds editing state. `components/layout/Layout.tsx` wires things together: it renders the panels, registers the auto-save callback and sets up the app-wide listeners.
 
+What the writer sees maps onto `src/components/` like this: the title bar (`layout/unified-title-bar/`), the left sidebar's collections and files (`layout/left-sidebar/`), the editor (`editor/`, a CodeMirror view), and the right sidebar's panels (`frontmatter/`, `copyedit/`, `git/`). Over them open the command palette (`command-palette/`), the component builder (`component-builder/`), Find Content (`content-linker/`), and the preferences, project settings and project list dialogs.
+
 ## State
 
 State lives in one of three places, chosen by where the data comes from:
 
-- **TanStack Query** for anything read from disk: collections and their schemas, directory listings, file content. Keys come from `src/lib/query-keys.ts` and are hierarchical, so invalidating a prefix (a project, or a collection's directories) refreshes everything under it. A collection's full listing (`useCollectionFilesQuery`) reads every file in it and goes out of date on each save that changes frontmatter, so UI that stays mounted beside the open file only enables it while in use (the tag input's suggestions, while it has focus) and otherwise reads what's cached.
-- **Zustand** for app state that several components share. The stores are split by how often they change: `editorStore` on every keystroke, `projectStore` (project, settings, watcher) rarely, `uiStore` (panels, modes) occasionally, plus small stores for single features. Splitting them is what stops typing from re-rendering the sidebar.
+- **TanStack Query** for anything read from disk: collections and their schemas, directory listings, file content. Keys come from `src/lib/query-keys.ts` and are hierarchical, so invalidating a prefix (a project, or a collection's directories) refreshes everything under it.- **Zustand** for app state that several components share. The stores are split by how often they change: `editorStore` on every keystroke, `projectStore` (project, settings, watcher) rarely, `uiStore` (panels, modes) occasionally, plus small stores for single features. Splitting them is what stops typing from re-rendering the sidebar.
 - **`useState`** for state one component owns: hover, open/closed, a draft value.
 
 ### Zustand rules
@@ -40,12 +41,12 @@ Frontmatter fields each take a field `name`, and read and write their value with
 - **`lib/`** is plain TypeScript: business logic, utilities, classes. It may read a store with `getState()` (a one-way call with no React coupling) but never subscribe. The one exception is `lib/theme-provider.tsx`, a context provider kept with its hook.
 - **`components/ui/`** is shadcn (see `ui-patterns.md`); **`components/tauri/`** holds reusable components that call Tauri APIs.
 
-ast-grep enforces the first two (`hooks-in-hooks-dir`, `no-store-subscription-in-lib`), because `lib/` code that subscribes to a store can't be used or tested outside React. That means a React subscription (`useStore(selector)`). A CodeMirror extension may follow a store with its plain `.subscribe()`, unsubscribing in its plugin's `destroy`: the copyedit and Harper extensions do, so they run again whenever their settings change, wherever they're changed from.
+ast-grep enforces the first two (`hooks-in-hooks-dir`, `no-store-subscription-in-lib`), because `lib/` code with a React subscription (`useStore(selector)`) can't be used or tested outside React. A plain `.subscribe()` that's torn down is fine: the copyedit and Harper CodeMirror extensions follow their settings that way, unsubscribing in their plugin's `destroy`, so they run again whenever the settings change, wherever they're changed from.
 
 ## How the parts talk
 
 - **Tauri commands** for request and response, through `@/lib/bindings`. Tauri runs each command's body on one of the async runtime's few worker threads, so a command that walks a collection or reads many files runs that work in `run_blocking` (`commands/mod.rs`). Otherwise a slow walk holds up the commands behind it, saves included.
-- **Tauri events** from Rust: native menu items (`menu-*`, handled in `useMenuEvents`), the file watcher, schema changes and `rust-toast`.
+- **Tauri events** from Rust: native menu items (handled in `useMenuEvents`), the file watcher, schema changes, quitting and toasts. Each is a type in `src-tauri/src/events.rs`, listed in `collect_events!` in `bindings.rs`, and the frontend listens through `events` from `@/lib/bindings` (`events.fileChanged.listen(…)`), so both sides agree on its name and payload. Add an event the same way.
 - **DOM custom events** when code that can't call hooks (a palette command, a store) needs an action that lives in one, such as creating a file. `useDOMEventListeners` (mounted by Layout) handles them.
 - **`useEditorStore.subscribe`** to push store changes into CodeMirror without re-rendering (see `editor.md`).
 
@@ -61,11 +62,7 @@ Something that's hidden but keeps working (a panel in a background tab) goes in 
 
 The right sidebar holds a panel per tab: Frontmatter, Copyedit (the part-of-speech highlights and Harper's spelling, grammar and style checks), and Git, an experiment each project switches on (see `git.md`). `RIGHT_SIDEBAR_TABS` (`lib/right-sidebar.ts`) lists the tabs, and the tab bar, the ⌘2/⌘3… shortcuts and the palette commands are built from it, keeping the tabs `isRightSidebarTabAvailable` allows for the open project. When the shown tab isn't available (switching to a project without Git), the sidebar shows Frontmatter. A panel doesn't assume a file is open; it shows its own empty state.
 
-`uiStore` holds `rightSidebarVisible` and `rightSidebarTab`, with three actions:
-
-- **`toggleRightSidebar`** opens or closes it and keeps the tab: the title bar button.
-- **`toggleRightSidebarTab(tab)`** closes it if it's open on that tab, and otherwise opens it there: the tab's shortcut, menu item and palette command.
-- **`showRightSidebarTab(tab)`** only opens: for code that reveals a panel, like creating a file with a title field.
+`uiStore` holds whether it's open and on which tab, with an action for each way of showing it (the title bar button, a tab's shortcut, code that reveals a panel); their comments say which is which.
 
 To add a tab, add it to `RIGHT_SIDEBAR_TABS`, map its id to the panel in `RightSidebar.tsx` (a typed `Record`, so a tab can't lack one), and add its View menu item in `lib.rs` (`toggle_right_sidebar_tab_<id>`, with its shortcut). The Git tab has no menu item while it's an experiment, since the native menu can't follow a project setting without more work.
 
@@ -105,8 +102,8 @@ Decisions a newcomer might be tempted to undo, and why not to:
 
 - **Vanilla CodeMirror, not a React wrapper.** Custom decorations, transactions and the store sync need direct access to the view.
 - **Astro's generated JSON schemas are the source of truth** for frontmatter fields; parsing Zod is limited to what the JSON loses. See `schema-system.md`.
-- **YAML is read in one place, the way Astro reads it.** `src-tauri/src/yaml.rs` holds the only serde-saphyr calls (Clippy's `disallowed-methods` keeps them there), so frontmatter, the sidebar listings and `file()` collections can't read the same text differently. serde-saphyr is pinned to an exact version because its defaults have changed between minor versions; upgrade it only after the frontmatter corpus tests and the comparison with Astro pass (`test/frontmatter/README.md`). YAML is written by our own renderer, `frontmatter/write.rs`, which splices edits into the user's text (see `editor.md`).
+- **YAML is read in one place, the way Astro reads it.** `src-tauri/src/yaml.rs` holds the only serde-saphyr calls (Clippy's `disallowed-methods` keeps them there), so frontmatter, the sidebar listings and `file()` collections can't read the same text differently. serde-saphyr is pinned to an exact version because its defaults have changed between minor versions; upgrade it only after the frontmatter corpus tests and the comparison with Astro pass (`test-data/frontmatter/README.md`). YAML is written by our own renderer, `frontmatter/write.rs`, which splices edits into the user's text (see `editor.md`).
 - **shadcn on Base UI, not Radix.** It's shadcn's default, and its Combobox needs Base UI anyway. See `ui-patterns.md`.
 - **Every colour is a `light-dark()` token** in `App.css`. See `color-system.md`.
 - **Native menus and context menus** come from Tauri, not HTML, so they behave like macOS menus.
-- **Writer mode only.** No git, publishing, previews or code-editing features; see the product principles in AGENTS.md.
+- **Writer mode only.** Publishing, previews, code editing and managing a repository are out of scope; a feature touches them only to solve a problem a writer hits while writing, as the Git tab does. See the product principles in AGENTS.md.

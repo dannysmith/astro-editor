@@ -63,7 +63,7 @@ astro-editor://new?project=%2FUsers%2Fyou%2Fsite&collection=notes&title=Great%20
 - [x] Rust: `create_file` (`src-tauri/src/commands/files.rs`) takes the same parts as `save_markdown_content` (values, raw frontmatter, body, imports). The frontend reads the template with `parse_markdown_content` and passes its parts; the values are spliced into its raw block with `reorder` off. Tests for keeping comments, order, unknown keys, imports and body, and copying unreadable frontmatter unchanged.
 - [x] Frontend: `createFileIn(createFile, collectionName, subdirectory)` in `src/hooks/useCreateFile.ts`; ⌘N calls it with the sidebar's collection and folder. `newFileFrontmatter` takes the template's values and layers the defaults, title and date over them. The template's title is the placeholder when it has one. Phase 2 adds `title` and `body` to it.
 - [x] Project Settings: a Template row under New Files on `CollectionPage.tsx`, only when there's a template, giving its path with Copy Path and Open in IDE buttons and a docs link (`DOCS_URLS.templates`, the page Phase 3 writes). Checking the template against the schema there was left out: the page only knows the template's path.
-- [x] Templates in `test/dummy-astro-project`: `notes/.template.md` and `articles/.template.mdx` (in a Markdown collection). Both tried in the app.
+- [x] Templates in `test-projects/dummy`: `notes/.template.md` and `articles/.template.mdx`. Both tried in the app.
 
 ## Phase 2: URL scheme
 

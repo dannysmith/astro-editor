@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "draft": {
+      "default": false,
+      "type": "boolean"
+    },
+    "pubDate": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "emoji": {
+      "description": "Shown as the note's icon",
+      "type": "string",
+      "maxLength": 4
+    },
+    "sourceURL": {
+      "description": "The page this note is about",
+      "type": "string",
+      "format": "uri"
+    },
+    "rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "$schema": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title"
+  ]
+}

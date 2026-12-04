@@ -31,7 +31,10 @@ export const fetchCollectionFiles = async (
 
 /**
  * `enabled: false` reads only what's cached, and isn't re-read when a save
- * marks it out of date
+ * marks it out of date. The listing reads every file in the collection and goes
+ * out of date on each save that changes frontmatter, so UI that stays mounted
+ * beside the open file enables it only while in use (the tag input's
+ * suggestions, while it has focus).
  */
 export const useCollectionFilesQuery = (
   projectPath: string | null,

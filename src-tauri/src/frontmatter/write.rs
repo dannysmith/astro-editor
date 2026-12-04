@@ -185,7 +185,11 @@ fn splice(
         }
         out.extend(rendered);
         // And the blank lines that separated it from the next key
-        out.extend(std::iter::repeat_n(String::new(), blank));
+        out.extend(
+            entry.lines[entry.lines.len() - blank..]
+                .iter()
+                .map(|l| l.to_string()),
+        );
     }
     // Blank lines that separated a key that's been moved or deleted from the
     // next don't end up at the end of the block
@@ -1052,7 +1056,7 @@ mod tests {
     }
 
     #[test]
-    fn still_writes_an_inline_object_correctly() {
+    fn an_inline_object_reads_back_the_same_after_an_edit() {
         let raw = "---\nseo: { title: Old, robots: index } # inline\n---";
         let new = json!({ "seo": { "title": "New", "robots": "index" } });
         let written = edit(raw, new.clone());
@@ -1060,7 +1064,7 @@ mod tests {
     }
 
     #[test]
-    fn still_writes_an_object_holding_an_alias_correctly() {
+    fn an_object_holding_an_alias_reads_back_the_same_after_an_edit() {
         let raw = "---\nbase: &name Shared\nseo:\n  # Kept if it can be\n  title: *name\n  robots: index\n---";
         let new = json!({
             "base": "Shared",
@@ -1286,7 +1290,8 @@ mod tests {
 
     #[test]
     fn keeps_dates_when_writing_the_whole_block() {
-        // The alias can't be split off, so the block is written whole
+        // An alias to another key's anchor can't be split off, so the block is
+        // written whole, with the alias's value written out
         let raw = "---\ntitle: Hello\nauthor: &me Danny\neditor: *me\nupdated: 2024-02-01\nnote: \"2024-02-01\"\n---";
         assert_eq!(
             edit(
@@ -1340,7 +1345,10 @@ mod tests {
             raw,
             json!({ "title": "A", "description": "B", "pubDate": "2024-01-15", "count": 3, "draft": false, "author": "Danny" }),
         );
-        assert!(written.ends_with("author: \"Danny\"\n---"), "{written}");
+        assert_eq!(
+            written,
+            "---\ntitle: \"A\"\ndescription: \"B\"\npubDate: 2024-01-15\ncount: 3\ndraft: false\nauthor: \"Danny\"\n---"
+        );
     }
 
     #[test]
@@ -1369,20 +1377,6 @@ mod tests {
         assert_eq!(
             written,
             "---\nactions:\n  - text: Go\n    link: /go/\n  - text: Stop\ngrid:\n  - - a\n    - b\n  - - c\nempty:\n  list: []\n  object: {}\n---"
-        );
-    }
-
-    #[test]
-    fn falls_back_to_writing_the_whole_block() {
-        // An alias to another key's anchor can't be split off, so the block is
-        // written whole, with the alias's value written out
-        let raw = "---\nauthor: &me Danny\neditor: *me\ntitle: A\n---";
-        assert_eq!(
-            edit(
-                raw,
-                json!({ "author": "Danny", "editor": "Danny", "title": "B" })
-            ),
-            "---\nauthor: Danny\neditor: Danny\ntitle: B\n---"
         );
     }
 

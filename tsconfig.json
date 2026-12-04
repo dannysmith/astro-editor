@@ -1,9 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "useDefineForClassFields": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
 
     /* Bundler mode */
     "moduleResolution": "bundler",
@@ -13,6 +11,7 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    "types": ["node"],
 
     /* Linting */
     "strict": true,
@@ -32,10 +31,5 @@
     }
   },
   "include": ["src"],
-  "exclude": [
-    "temp-dummy-astro-project",
-    "test/dummy-astro-project",
-    "src-tauri/src/test_fixtures"
-  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

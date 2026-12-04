@@ -1,0 +1,22 @@
+---
+import Base from '../../layouts/Base.astro'
+import { formatDate, getArticles } from '../../lib/content'
+
+const articles = await getArticles()
+---
+
+<Base title="Articles">
+  <h1>Articles</h1>
+  <ul class="post-list">
+    {
+      articles.map(article => (
+        <li>
+          <a href={`/articles/${article.id}/`}>{article.data.title}</a>
+          {article.data.draft && <span class="tag">draft</span>}
+          <p class="meta">{formatDate(article.data.pubDate)}</p>
+          {article.data.description && <p>{article.data.description}</p>}
+        </li>
+      ))
+    }
+  </ul>
+</Base>

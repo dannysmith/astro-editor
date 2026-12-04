@@ -35,33 +35,3 @@ impl DirectoryInfo {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::path::PathBuf;
-
-    #[test]
-    fn test_directory_info_creation() {
-        let collection_root = PathBuf::from("/test/posts");
-        let dir_path = PathBuf::from("/test/posts/2024");
-
-        let dir_info = DirectoryInfo::new(dir_path.clone(), &collection_root).unwrap();
-
-        assert_eq!(dir_info.name, "2024");
-        assert_eq!(dir_info.relative_path, "2024");
-        assert_eq!(dir_info.full_path, dir_path);
-    }
-
-    #[test]
-    fn test_nested_directory_info() {
-        let collection_root = PathBuf::from("/test/posts");
-        let dir_path = PathBuf::from("/test/posts/2024/january");
-
-        let dir_info = DirectoryInfo::new(dir_path.clone(), &collection_root).unwrap();
-
-        assert_eq!(dir_info.name, "january");
-        assert_eq!(dir_info.relative_path, "2024/january");
-        assert_eq!(dir_info.full_path, dir_path);
-    }
-}

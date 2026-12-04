@@ -12,7 +12,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "check": "astro check && bun run lint && bun run format:check",
+    "check": "astro check && bun run lint && bun run format:check && bun run test",
+    "test": "node --test 'src/**/*.test.ts'",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -21,9 +22,11 @@
     "video:clips": "node video/clips.mjs"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "^0.4.6",
     "@astrojs/starlight": "^0.42.8",
     "astro": "^7.4.5",
     "astro-auto-import": "^0.6.0",
+    "satteri": "^0.10.5",
     "sharp": "^0.35.5",
     "starlight-kbd": "^0.4.0",
     "starlight-llms-txt": "^0.12.0",

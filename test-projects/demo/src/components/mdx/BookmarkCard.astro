@@ -1,0 +1,37 @@
+---
+// A link to another site, shown as a card
+interface Props {
+  url: string
+  title?: string
+  description?: string
+}
+
+const { url, title, description } = Astro.props
+const host = new URL(url).hostname.replace(/^www\./, '')
+---
+
+<a class="bookmark" href={url}>
+  <strong>{title ?? host}</strong>
+  {description && <span>{description}</span>}
+  <small>{host}</small>
+</a>
+
+<style>
+  .bookmark {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 1.5rem 0;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .bookmark:hover {
+    border-color: var(--accent);
+  }
+  small {
+    color: var(--muted);
+  }
+</style>

@@ -1,410 +1,189 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { processFileToAssets } from './fileProcessing'
+import { describe, it, expect, vi } from 'vitest'
+import {
+  extractFilename,
+  processFileToAssets,
+  savePastedImage,
+} from './fileProcessing'
 import type { ProcessFileToAssetsOptions } from './types'
-
-// Mock typed commands from bindings
-vi.mock('@/lib/bindings', () => ({
-  commands: {
-    isPathInProject: vi.fn(),
-    copyFileToAssets: vi.fn(),
-    getRelativePath: vi.fn(),
-  },
-}))
-
-import { commands } from '@/lib/bindings'
+import { commandError, mockCommands, type CommandHandlers } from '@/test/ipc'
 import { useGitPanelStore } from '../../store/gitPanelStore'
 
+const post = '/site/src/content/blog/post.md'
+
+const options: ProcessFileToAssetsOptions = {
+  sourcePath: '/Users/me/Downloads/image.png',
+  projectPath: '/site',
+  collection: 'blog',
+  assetsDirectory: 'src/assets',
+  copyStrategy: 'always',
+  currentFilePath: post,
+  useRelativePaths: true,
+}
+
+const copied = {
+  reference: '../../assets/2024-01-15-image.png',
+  path: '/site/src/assets/2024-01-15-image.png',
+}
+
 describe('processFileToAssets', () => {
-  const baseOptions: ProcessFileToAssetsOptions = {
-    sourcePath: '/Users/test/Downloads/image.png',
-    projectPath: '/Users/test/project',
-    collection: 'blog',
-    assetsDirectory: 'src/assets',
-    copyStrategy: 'always',
-    currentFilePath: '/Users/test/project/src/content/blog/post.md',
-    useRelativePaths: true,
-  }
+  it('always copies with the "always" strategy, even a file in the project', async () => {
+    const copyFileToAssets = vi.fn(() => copied)
+    mockCommands({ copyFileToAssets })
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  describe('always copy strategy', () => {
-    it('should copy file to default assets directory', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'src/assets/2024-01-15-image.png',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        copyStrategy: 'always',
-      })
-
-      expect(commands.copyFileToAssets).toHaveBeenCalledWith(
-        '/Users/test/Downloads/image.png',
-        '/Users/test/project',
-        'blog',
-        'src/assets',
-        '/Users/test/project/src/content/blog/post.md',
-        true
-      )
-      expect(result).toEqual({
-        relativePath: 'src/assets/2024-01-15-image.png',
-        wasCopied: true,
-        filename: 'image.png',
-      })
+    const result = await processFileToAssets({
+      ...options,
+      sourcePath: '/site/images/image.png',
     })
 
-    it('should copy file to override assets directory', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'custom/assets/2024-01-15-image.png',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        assetsDirectory: 'custom/assets',
-        copyStrategy: 'always',
-      })
-
-      expect(commands.copyFileToAssets).toHaveBeenCalledWith(
-        '/Users/test/Downloads/image.png',
-        '/Users/test/project',
-        'blog',
-        'custom/assets',
-        '/Users/test/project/src/content/blog/post.md',
-        true
-      )
-      expect(result).toEqual({
-        relativePath: 'custom/assets/2024-01-15-image.png',
-        wasCopied: true,
-        filename: 'image.png',
-      })
-    })
-
-    it('should copy file even if already in project', async () => {
-      // With 'always' strategy, we never check if file is in project
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'src/assets/2024-01-15-existing.png',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        sourcePath: '/Users/test/project/images/existing.png',
-        copyStrategy: 'always',
-      })
-
-      // Should call copyFileToAssets, not isPathInProject
-      expect(commands.copyFileToAssets).toHaveBeenCalledWith(
-        '/Users/test/project/images/existing.png',
-        '/Users/test/project',
-        'blog',
-        'src/assets',
-        '/Users/test/project/src/content/blog/post.md',
-        true
-      )
-      expect(commands.isPathInProject).not.toHaveBeenCalled()
-      expect(result.wasCopied).toBe(true)
+    expect(copyFileToAssets).toHaveBeenCalledWith(
+      '/site/images/image.png',
+      '/site',
+      'blog',
+      'src/assets',
+      post,
+      true
+    )
+    expect(result).toEqual({
+      relativePath: '../../assets/2024-01-15-image.png',
+      wasCopied: true,
+      filename: 'image.png',
     })
   })
 
-  describe('only-if-outside-project strategy', () => {
-    it('should copy file when outside project', async () => {
-      vi.mocked(commands.isPathInProject).mockResolvedValue(false)
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'src/assets/2024-01-15-image.png',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        copyStrategy: 'only-if-outside-project',
-      })
-
-      expect(commands.isPathInProject).toHaveBeenCalledWith(
-        '/Users/test/Downloads/image.png',
-        '/Users/test/project'
-      )
-      expect(commands.copyFileToAssets).toHaveBeenCalledWith(
-        '/Users/test/Downloads/image.png',
-        '/Users/test/project',
-        'blog',
-        'src/assets',
-        '/Users/test/project/src/content/blog/post.md',
-        true
-      )
-      expect(result).toEqual({
-        relativePath: 'src/assets/2024-01-15-image.png',
-        wasCopied: true,
-        filename: 'image.png',
-      })
+  it('copies a file from outside the project', async () => {
+    mockCommands({
+      isPathInProject: () => false,
+      copyFileToAssets: () => copied,
     })
 
-    it('should reuse existing path when file is in project', async () => {
-      vi.mocked(commands.isPathInProject).mockResolvedValue(true)
-      vi.mocked(commands.getRelativePath).mockResolvedValue({
-        status: 'ok',
-        data: 'images/existing.png',
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        sourcePath: '/Users/test/project/images/existing.png',
-        copyStrategy: 'only-if-outside-project',
-      })
-
-      expect(commands.isPathInProject).toHaveBeenCalledWith(
-        '/Users/test/project/images/existing.png',
-        '/Users/test/project'
-      )
-      expect(commands.getRelativePath).toHaveBeenCalledWith(
-        '/Users/test/project/images/existing.png',
-        '/Users/test/project',
-        '/Users/test/project/src/content/blog/post.md',
-        true
-      )
-      expect(commands.copyFileToAssets).not.toHaveBeenCalled()
-      expect(result).toEqual({
-        relativePath: 'images/existing.png',
-        wasCopied: false,
-        filename: 'existing.png',
-      })
+    const result = await processFileToAssets({
+      ...options,
+      copyStrategy: 'only-if-outside-project',
     })
 
-    it('copies a HEIC already in the project, which is converted', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'src/assets/2024-01-15-img-1234.jpg',
-          path: '/real/project/copied.jpg',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        sourcePath: '/Users/test/project/photos/IMG_1234.HEIC',
-        copyStrategy: 'only-if-outside-project',
-      })
-
-      expect(commands.isPathInProject).not.toHaveBeenCalled()
-      expect(result.relativePath).toBe('src/assets/2024-01-15-img-1234.jpg')
-    })
-
-    it('should use override assets directory when copying from outside project', async () => {
-      vi.mocked(commands.isPathInProject).mockResolvedValue(false)
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'custom/assets/2024-01-15-image.png',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        assetsDirectory: 'custom/assets',
-        copyStrategy: 'only-if-outside-project',
-      })
-
-      expect(commands.copyFileToAssets).toHaveBeenCalledWith(
-        '/Users/test/Downloads/image.png',
-        '/Users/test/project',
-        'blog',
-        'custom/assets',
-        '/Users/test/project/src/content/blog/post.md',
-        true
-      )
-      expect(result.wasCopied).toBe(true)
+    expect(result).toEqual({
+      relativePath: '../../assets/2024-01-15-image.png',
+      wasCopied: true,
+      filename: 'image.png',
     })
   })
 
-  describe('path formatting', () => {
-    it('should return path in format provided by Rust (relative)', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: '../../assets/2024-01-15-image.png',
-          path: '/real/project/copied.png',
-        },
-      })
+  it('points at a file already in the project, without copying it or offering it to the Git tab', async () => {
+    const getRelativePath = vi.fn(() => '../../../images/existing.png')
+    mockCommands({ isPathInProject: () => true, getRelativePath })
 
-      const result = await processFileToAssets({
-        ...baseOptions,
+    const result = await processFileToAssets({
+      ...options,
+      sourcePath: '/site/images/existing.png',
+      copyStrategy: 'only-if-outside-project',
+    })
+
+    expect(getRelativePath).toHaveBeenCalledWith(
+      '/site/images/existing.png',
+      '/site',
+      post,
+      true
+    )
+    expect(result).toEqual({
+      relativePath: '../../../images/existing.png',
+      wasCopied: false,
+      filename: 'existing.png',
+    })
+    expect(useGitPanelStore.getState().added).toEqual({})
+  })
+
+  it('copies a HEIC already in the project, which is converted', async () => {
+    mockCommands({
+      copyFileToAssets: () => ({
+        reference: '../../assets/2024-01-15-img-1234.jpg',
+        path: '/site/src/assets/2024-01-15-img-1234.jpg',
+      }),
+    })
+
+    const result = await processFileToAssets({
+      ...options,
+      sourcePath: '/site/photos/IMG_1234.HEIC',
+      copyStrategy: 'only-if-outside-project',
+    })
+
+    expect(result.relativePath).toBe('../../assets/2024-01-15-img-1234.jpg')
+  })
+
+  it.each<[string, CommandHandlers]>([
+    ['checking the path', { isPathInProject: () => commandError('No access') }],
+    [
+      'copying',
+      {
+        isPathInProject: () => false,
+        copyFileToAssets: () => commandError('No access'),
+      },
+    ],
+    [
+      'finding the path',
+      {
+        isPathInProject: () => true,
+        getRelativePath: () => commandError('No access'),
+      },
+    ],
+  ])('fails with Rust’s error when %s fails', async (_, stubs) => {
+    mockCommands(stubs)
+
+    await expect(
+      processFileToAssets({
+        ...options,
+        copyStrategy: 'only-if-outside-project',
+      })
+    ).rejects.toThrow('No access')
+  })
+
+  it("remembers where a copy landed for the Git tab, against the entry it's for", async () => {
+    mockCommands({ copyFileToAssets: () => copied })
+
+    await processFileToAssets(options)
+
+    // Where Rust says it went, not worked out from the settings
+    expect(useGitPanelStore.getState().added).toEqual({
+      [post]: ['/site/src/assets/2024-01-15-image.png'],
+    })
+  })
+})
+
+describe('savePastedImage', () => {
+  it('sends the image as base64 and remembers the copy for the Git tab', async () => {
+    const saveImageToAssets = vi.fn(() => copied)
+    mockCommands({ saveImageToAssets })
+
+    const reference = await savePastedImage(
+      new Blob(['png bytes'], { type: 'image/png' }),
+      'image.png',
+      options
+    )
+
+    expect(reference).toBe('../../assets/2024-01-15-image.png')
+    expect(saveImageToAssets).toHaveBeenCalledWith(
+      btoa('png bytes'),
+      'image.png',
+      {
+        projectPath: '/site',
+        collection: 'blog',
+        assetsDirectory: 'src/assets',
+        currentFilePath: post,
         useRelativePaths: true,
-        copyStrategy: 'always',
-      })
-
-      expect(result.relativePath).toBe('../../assets/2024-01-15-image.png')
-    })
-
-    it('should return path in format provided by Rust (absolute)', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: '/src/assets/2024-01-15-image.png',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        useRelativePaths: false,
-        copyStrategy: 'always',
-      })
-
-      expect(result.relativePath).toBe('/src/assets/2024-01-15-image.png')
+      }
+    )
+    expect(useGitPanelStore.getState().added).toEqual({
+      [post]: ['/site/src/assets/2024-01-15-image.png'],
     })
   })
+})
 
-  describe('filename extraction', () => {
-    it('should extract filename from Unix path', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'src/assets/2024-01-15-image.png',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        sourcePath: '/Users/test/Downloads/image.png',
-        copyStrategy: 'always',
-      })
-
-      expect(result.filename).toBe('image.png')
-    })
-
-    it('should extract filename from Windows path', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'src/assets/2024-01-15-document.pdf',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        sourcePath: 'C:\\Users\\test\\Downloads\\document.pdf',
-        copyStrategy: 'always',
-      })
-
-      expect(result.filename).toBe('document.pdf')
-    })
-
-    it('should handle path with no directory separators', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: 'src/assets/2024-01-15-file.txt',
-          path: '/real/project/copied.png',
-        },
-      })
-
-      const result = await processFileToAssets({
-        ...baseOptions,
-        sourcePath: 'file.txt',
-        copyStrategy: 'always',
-      })
-
-      expect(result.filename).toBe('file.txt')
-    })
-  })
-
-  describe('error handling', () => {
-    it('should throw error when isPathInProject fails', async () => {
-      vi.mocked(commands.isPathInProject).mockRejectedValue(
-        new Error('Failed to check path')
-      )
-
-      await expect(
-        processFileToAssets({
-          ...baseOptions,
-          copyStrategy: 'only-if-outside-project',
-        })
-      ).rejects.toThrow('Failed to check path')
-    })
-
-    it('should throw error when copyFileToAssets returns error', async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'error',
-        error: 'Failed to copy file',
-      })
-
-      await expect(
-        processFileToAssets({
-          ...baseOptions,
-          copyStrategy: 'always',
-        })
-      ).rejects.toThrow('Failed to copy file')
-    })
-
-    it('should throw error when getRelativePath returns error', async () => {
-      vi.mocked(commands.isPathInProject).mockResolvedValue(true)
-      vi.mocked(commands.getRelativePath).mockResolvedValue({
-        status: 'error',
-        error: 'Failed to get relative path',
-      })
-
-      await expect(
-        processFileToAssets({
-          ...baseOptions,
-          copyStrategy: 'only-if-outside-project',
-        })
-      ).rejects.toThrow('Failed to get relative path')
-    })
-  })
-
-  describe('remembering copies for the Git tab', () => {
-    beforeEach(() => useGitPanelStore.setState({ added: {} }))
-
-    it("records where a copy landed, against the entry it's for", async () => {
-      vi.mocked(commands.copyFileToAssets).mockResolvedValue({
-        status: 'ok',
-        data: {
-          reference: '../../../assets/blog/2024-01-15-image-1.png',
-          path: '/real/project/src/assets/blog/2024-01-15-image-1.png',
-        },
-      })
-
-      await processFileToAssets(baseOptions)
-
-      // Where Rust says it went, not worked out from the settings
-      expect(useGitPanelStore.getState().added).toEqual({
-        '/Users/test/project/src/content/blog/post.md': [
-          '/real/project/src/assets/blog/2024-01-15-image-1.png',
-        ],
-      })
-    })
-
-    it("records nothing when the file's already in the project", async () => {
-      vi.mocked(commands.isPathInProject).mockResolvedValue(true)
-      vi.mocked(commands.getRelativePath).mockResolvedValue({
-        status: 'ok',
-        data: 'images/existing.png',
-      })
-
-      await processFileToAssets({
-        ...baseOptions,
-        copyStrategy: 'only-if-outside-project',
-      })
-
-      expect(useGitPanelStore.getState().added).toEqual({})
-    })
+describe('extractFilename', () => {
+  it.each([
+    ['/Users/me/Downloads/my file (1).png', 'my file (1).png'],
+    ['C:\\Users\\me\\Downloads\\notes.pdf', 'notes.pdf'],
+    ['image.png', 'image.png'],
+    ['/Users/me/Downloads/', ''],
+  ])('takes %s as %o', (path, expected) => {
+    expect(extractFilename(path)).toBe(expected)
   })
 })

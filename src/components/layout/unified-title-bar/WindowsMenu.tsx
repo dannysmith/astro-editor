@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react'
 import { error as logError } from '@tauri-apps/plugin-log'
 import { MoreHorizontal } from 'lucide-react'
-import { emit } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { message } from '@tauri-apps/plugin-dialog'
 import { useEditorStore } from '../../../store/editorStore'
 import { useProjectStore } from '../../../store/projectStore'
-import { commands } from '@/lib/bindings'
+import { commands, events } from '@/lib/bindings'
 import { toast } from '@/lib/toast'
 import {
   RIGHT_SIDEBAR_TABS,
@@ -58,23 +57,23 @@ export const WindowsMenu: React.FC = () => {
   }, [])
 
   const handleOpenProject = () => {
-    void emit('menu-open-project')
+    void events.menuOpenProject.emit()
   }
 
   const handleNewFile = () => {
-    void emit('menu-new-file')
+    void events.menuNewFile.emit()
   }
 
   const handleSave = () => {
-    void emit('menu-save')
+    void events.menuSave.emit()
   }
 
   const handleToggleLeftSidebar = () => {
-    void emit('menu-toggle-left-sidebar')
+    void events.menuToggleLeftSidebar.emit()
   }
 
   const handleToggleRightSidebar = () => {
-    void emit('menu-toggle-right-sidebar')
+    void events.menuToggleRightSidebar.emit()
   }
 
   const handleFullScreen = async () => {
@@ -89,11 +88,11 @@ export const WindowsMenu: React.FC = () => {
   }
 
   const handlePreferences = () => {
-    void emit('menu-preferences')
+    void events.menuPreferences.emit()
   }
 
   const handleCheckUpdates = () => {
-    void emit('menu-check-updates')
+    void events.menuCheckUpdates.emit()
   }
 
   const handleAbout = async () => {
@@ -108,7 +107,7 @@ export const WindowsMenu: React.FC = () => {
     }
 
     await message(
-      `Astro Editor\nVersion ${version}\n\nA native markdown editor for Astro content collections.\n\nBuilt with Tauri and React.`,
+      `Astro Editor\nVersion ${version}\n\nWriter mode for your Astro content.\nastroeditor.danny.is\n\nCopyright © Danny Smith`,
       { title: 'About Astro Editor', kind: 'info' }
     )
   }
@@ -166,7 +165,7 @@ export const WindowsMenu: React.FC = () => {
         ).map(tab => (
           <DropdownMenuItem
             key={tab.id}
-            onClick={() => void emit('menu-toggle-right-sidebar-tab', tab.id)}
+            onClick={() => void events.menuToggleRightSidebarTab.emit(tab.id)}
           >
             Toggle {tab.label} Panel
             <DropdownMenuShortcut>

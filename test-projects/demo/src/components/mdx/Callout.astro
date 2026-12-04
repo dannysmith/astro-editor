@@ -1,0 +1,39 @@
+---
+// A highlighted box for an aside, a tip or a warning
+interface Props {
+  type?: 'info' | 'tip' | 'success' | 'warning'
+  title?: string
+}
+
+const { type = 'info', title } = Astro.props
+const icons = { info: 'ℹ️', tip: '💡', success: '✅', warning: '⚠️' }
+---
+
+<aside class:list={['callout', type]}>
+  <p class="title">{icons[type]} {title ?? type[0].toUpperCase() + type.slice(1)}</p>
+  <slot />
+</aside>
+
+<style>
+  .callout {
+    margin: 1.5rem 0;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid var(--accent);
+    background: var(--surface);
+    border-radius: 0 6px 6px 0;
+  }
+  .tip,
+  .success {
+    border-color: #2f8f5b;
+  }
+  .warning {
+    border-color: #c47a1f;
+  }
+  .title {
+    margin: 0 0 0.25rem;
+    font-weight: 600;
+  }
+  .callout :global(p:last-child) {
+    margin-bottom: 0;
+  }
+</style>

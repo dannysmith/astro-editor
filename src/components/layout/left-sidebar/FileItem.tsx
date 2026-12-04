@@ -47,7 +47,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   return (
     <button
       onClick={() => onFileClick(file)}
-      onContextMenu={e => void onContextMenu(e, file)}
+      onContextMenu={e => onContextMenu(e, file)}
       className={cn(
         '@container w-full text-left p-3 rounded-md transition-colors',
         isSelected && 'bg-primary/15 hover:bg-primary/20',

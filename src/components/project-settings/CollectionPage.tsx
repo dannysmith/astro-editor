@@ -219,7 +219,8 @@ export function CollectionPage({
     collection.patterns.every(p => /(^|\/)index\.[^/]+$/.test(p))
   )
 
-  const sortChoices = defaultSortChoices(getSortOptionsForCollection(schema))
+  const sortOptions = getSortOptionsForCollection(schema)
+  const sortChoices = defaultSortChoices(sortOptions)
   const sortKey = (sort: DefaultSort) => `${sort.mode}:${sort.direction}`
   const sortValue = stored.defaultSort ? sortKey(stored.defaultSort) : AUTOMATIC
   const fileSort = shared.defaultSort
@@ -227,6 +228,15 @@ export function CollectionPage({
     fileSort &&
     (sortChoices.find(c => c.value === sortKey(fileSort))?.label ??
       sortKey(fileSort))
+  // Without one set here or in the project file, Starlight's docs sort by
+  // `sidebar.order`, lowest first, as Rust's `default_sort` decides from the
+  // schema. Worked out here rather than read from the resolved setting, which
+  // is the user's once they set one
+  const detectedSort = sortOptions.some(
+    o => o.id === 'order' && o.field === 'sidebar.order'
+  )
+    ? sortChoices.find(c => c.value === 'order:asc')?.label
+    : undefined
 
   const globalFileType = globalSettings?.general.defaultFileType ?? 'md'
   const projectAbsolute = scan.projectSettings.useAbsoluteAssetPaths.value
@@ -327,7 +337,7 @@ export function CollectionPage({
           source={resolved.defaultSort.source}
           controlNamesFile
           onReset={reset('defaultSort')}
-          resetTo={resetTarget(fileSort, 'newest first')}
+          resetTo={resetTarget(fileSort, detectedSort ?? 'newest first')}
         >
           {({ labelId }) => (
             <SettingSelect
@@ -343,6 +353,8 @@ export function CollectionPage({
                   value: AUTOMATIC,
                   label: fileSortLabel ? (
                     fromFile(fileSortLabel)
+                  ) : detectedSort ? (
+                    <FoundValue source="Detected" value={detectedSort} />
                   ) : (
                     <FoundValue source="Default" value="newest first" />
                   ),

@@ -1,0 +1,37 @@
+---
+import { getEntry, render } from 'astro:content'
+import { Image } from 'astro:assets'
+import Base from '../../layouts/Base.astro'
+import { formatDate, getBooks, stars } from '../../lib/content'
+
+export async function getStaticPaths() {
+  const books = await getBooks()
+  return books.map(book => ({ params: { id: book.id }, props: { book } }))
+}
+
+const { book } = Astro.props
+const { data } = book
+const { Content } = await render(book)
+const reviewer = data.reviewer ? await getEntry(data.reviewer) : undefined
+---
+
+<Base title={data.title} description={`A review of ${data.title} by ${data.author}`}>
+  <article>
+    <header class="book-header">
+      {data.cover && <Image src={data.cover} alt={`The cover of ${data.title}`} width={320} />}
+      <div>
+        <h1>{data.title}</h1>
+        <p class="byline">by {data.author}{data.publicationYear && ` · ${data.publicationYear}`}</p>
+        <p class="stars" aria-label={`${data.rating} out of 5`}>{stars(data.rating)}</p>
+        <p class="meta">
+          Read as a {data.format}
+          {data.dateRead && <> · finished {formatDate(data.dateRead)}</>}
+          {reviewer && <> · reviewed by {reviewer.data.name}</>}
+          {data.draftBookReview && <span class="tag">draft</span>}
+        </p>
+      </div>
+    </header>
+    <div class="prose"><Content /></div>
+    {data.tags && <p>{data.tags.map(tag => <span class="tag">{tag}</span>)}</p>}
+  </article>
+</Base>

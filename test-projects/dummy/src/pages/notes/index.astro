@@ -1,0 +1,24 @@
+---
+import Base from '../../layouts/Base.astro'
+import { formatDate, getNotes } from '../../lib/content'
+
+const notes = await getNotes()
+---
+
+<Base title="Notes">
+  <h1>Notes</h1>
+  <p>Shorter things: links worth reading, quotes, and half-formed thoughts.</p>
+  <ul class="post-list">
+    {
+      notes.map(note => (
+        <li>
+          <a href={`/notes/${note.id}/`}>
+            {note.data.emoji} {note.data.title}
+          </a>
+          {note.data.draft && <span class="tag">draft</span>}
+          {note.data.pubDate && <p class="meta">{formatDate(note.data.pubDate)}</p>}
+        </li>
+      ))
+    }
+  </ul>
+</Base>

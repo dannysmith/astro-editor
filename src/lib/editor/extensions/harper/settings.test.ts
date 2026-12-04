@@ -1,26 +1,17 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import type { CopyeditSettings, GlobalSettings } from '@/lib/bindings'
+import { describe, it, expect, beforeEach } from 'vitest'
+import type { CopyeditSettings } from '@/lib/bindings'
 import { useProjectStore } from '@/store/projectStore'
+import { makeGlobalSettings } from '@/test/fixtures'
+import { mockCommands } from '@/test/ipc'
 import { addWord, readCopyedit, setCheck } from './settings'
 
-vi.mock('@/lib/bindings', () => ({
-  commands: {
-    saveGlobalSettings: vi.fn(() =>
-      Promise.resolve({ status: 'ok', data: null })
-    ),
-  },
-}))
-
 function withCopyedit(copyedit: Partial<CopyeditSettings>) {
+  const settings = makeGlobalSettings()
   useProjectStore.setState({
     globalSettings: {
-      copyedit: {
-        dialect: 'british',
-        checks: { spelling: false, grammar: false, style: false },
-        dictionary: [],
-        ...copyedit,
-      },
-    } as unknown as GlobalSettings,
+      ...settings,
+      copyedit: { ...settings.copyedit, dialect: 'british', ...copyedit },
+    },
   })
 }
 
@@ -28,7 +19,10 @@ function withCopyedit(copyedit: Partial<CopyeditSettings>) {
 const current = () => readCopyedit(useProjectStore.getState().globalSettings)
 
 describe('Harper settings', () => {
-  beforeEach(() => withCopyedit({}))
+  beforeEach(() => {
+    mockCommands({ saveGlobalSettings: () => null })
+    withCopyedit({})
+  })
 
   it('has every check off until the settings have loaded', () => {
     expect(readCopyedit(null)).toEqual({

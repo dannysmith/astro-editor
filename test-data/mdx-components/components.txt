@@ -1,0 +1,356 @@
+# What the component builder reads from each component here. Checked by
+# `fixtures_match_the_snapshot` in `src-tauri/src/mdx_components/mod.rs`.
+
+=== astro-cactus
+FormattedDate (components/FormattedDate.astro)
+    date: Date  →  Date
+    dateTimeOptions?: Intl.DateTimeFormatOptions  →  Unknown
+Masthead (components/blog/Masthead.astro)
+    content: CollectionEntry<"post">  →  CollectionEntry { collection: "post" }
+    readingTime: string  →  String
+Note (components/note/Note.astro)
+    note: CollectionEntry<"note">  →  CollectionEntry { collection: "note" }
+    isPreview?: boolean | undefined  →  Boolean  = false
+Paginator (components/Paginator.astro)
+    nextUrl?: PaginationLink  →  Unknown
+    prevUrl?: PaginationLink  →  Unknown
+PostPreview (components/blog/PostPreview.astro)
+    post: CollectionEntry<"post">  →  CollectionEntry { collection: "post" }
+    withDesc?: boolean  →  Boolean  = false
+
+=== astro-docs
+Badge (Badge.astro)
+Box (tutorial/Box.astro) [slot]
+    icon?: 'puzzle-piece' | 'question-mark' | 'check-list'  →  Literals { values: ["puzzle-piece", "question-mark", "check-list"] }
+Button (Button.astro) [slot]
+    variant: 'primary' | 'secondary' | 'minimal'  →  Literals { values: ["primary", "secondary", "minimal"] }
+    link: string  →  String
+    icon?: undefined | { type: 'icon'; name: IconName } | { type: 'raw'; html: string }  →  Unknown
+Checklist (Checklist.astro) [slot]
+    key?: string  →  String  = default
+LoopingVideo (LoopingVideo.astro)
+    sources: { src: string; type: 'video/mp4' | 'video/webm'; }[]  →  Array { items: Unknown }
+Option (tutorial/Option.astro) [slot]
+    isCorrect?: boolean  →  Boolean
+RecipeLinks (RecipeLinks.astro)
+    slugs: string[]  →  Array { items: String }
+ShowcaseCard (ShowcaseCard.astro)
+    href: string  →  String
+    title: string  →  String
+    thumbnail: string  →  String
+Since (Since.astro)
+    pkg?: string  →  String  = astro
+    v: string  →  String
+SourcePR (SourcePR.astro) [slot]
+    number?: unknown  →  Unknown
+    title?: unknown  →  Unknown
+Spoiler (Spoiler.astro) [slot]
+TabbedContent (tabs/TabbedContent.astro) [slot]
+    tabs?: { label: string; id: string; initial?: boolean }[]  →  Array { items: Unknown }  // List of content for the tab list.
+
+To use more complex mark-up for the tab list, pass `<TabListItem>`s inside a `<Fragment slot="tab-list">`.
+    styled?: boolean  →  Boolean  // Enable default styles for the tab list and panels.
+    class?: string  →  String  // Additional class names to apply to `.tab-list` and `.panels`.
+Version (Version.astro)
+    pkgName: string  →  String
+
+=== astro-embed
+BaselineStatus (astro-embed-baseline-status/BaselineStatus.astro)
+    id: string  →  String  // ID of the feature from https://github.com/web-platform-dx/web-features/ e.g. `"anchor-positioning"`
+Gist (astro-embed-gist/Gist.astro)
+    id: string  →  String  // Gist URL to fetch
+    file?: string  →  String  // Optional file name to fetch, case sensitive
+LinkPreview (astro-embed-link-preview/LinkPreview.astro)
+    id: string  →  String  // URL to fetch Open Graph data.
+    hideMedia?: boolean  →  Boolean  = false  // Hide any image or video even if set in the OpenGraph data.
+MastodonPost (astro-embed-mastodon/src/MastodonPost.astro)
+    id: string  →  String
+Tweet (astro-embed-twitter/Tweet.astro)
+    id: string  →  String
+    theme?: TweetTheme  →  Literals { values: ["light", "dark"] }  = light
+Vimeo (astro-embed-vimeo/Vimeo.astro)
+    id: string  →  String  // Vimeo video ID or URL.
+    poster?: string  →  String  // URL to an image to use as the poster instead of the default thumbnail.
+    posterQuality?: 'max' | 'high' | 'default' | 'low'  →  Literals { values: ["max", "high", "default", "low"] }  = default  // Resolution to use for the Vimeo poster image.
+    params?: string  →  String  =   // See https://vimeo.zendesk.com/hc/en-us/articles/360001494447-Player-parameters-overview
+    playlabel?: string  →  String  = Play  // Label for the button that will play the video. Default label: `'Play'`
+YouTube (astro-embed-youtube/YouTube.astro)
+    id: string  →  String
+    poster?: string  →  String
+    posterQuality?: 'max' | 'high' | 'default' | 'low'  →  Literals { values: ["max", "high", "default", "low"] }  = default
+    params?: string  →  String
+    playlabel?: string  →  String
+post (astro-embed-bluesky/src/post.astro)
+    id?: string  →  String
+    post?: string | Post | AppBskyFeedDefs.PostView  →  Unknown
+
+=== astro-examples
+AddToCart (ssr/AddToCart.svelte)
+    id?: unknown  →  Unknown
+    name?: unknown  →  Unknown
+Aside (with-markdoc/Aside.astro) [slot]
+    type?: 'note' | 'tip' | 'caution' | 'danger'  →  Literals { values: ["note", "tip", "caution", "danger"] }  = note
+    title?: string  →  String
+Counter (framework-react/Counter.tsx) [slot]
+    count: number  →  Number
+Counter (framework-svelte/Counter.svelte) [slot]
+FormattedDate (blog/FormattedDate.astro)
+    date: Date  →  Date
+Grid (portfolio/Grid.astro) [slot]
+    variant?: 'offset' | 'small'  →  Literals { values: ["offset", "small"] }
+Icon (portfolio/Icon.astro)
+    icon: keyof typeof iconPaths  →  literals(24 values)
+    color?: string  →  String  = currentcolor
+    gradient?: boolean  →  Boolean
+    size?: string  →  String
+Message (framework-preact/Message.tsx) [slot]
+
+=== dannyis
+Accordion (Accordion.astro) [slot]
+    header: string  →  String
+    open?: boolean  →  Boolean  = false
+BasicImage (BasicImage.astro)
+    src: string  →  String
+    height?: number  →  Number
+    width?: number  →  Number
+    bleed?: 'left' | 'right' | 'full'  →  Literals { values: ["left", "right", "full"] }  = null
+    alt?: string  →  String  = 
+    showAlt?: boolean  →  Boolean  = false
+    caption?: string  →  String
+    sourceUrl?: string  →  String
+    sourceTitle?: string  →  String
+    framed?: boolean  →  Boolean  = false
+BlockQuoteCitation (BlockQuoteCitation.astro) [slot]
+    author?: string  →  String
+    title?: string  →  String
+    url?: string  →  String
+    small?: boolean  →  Boolean
+BookmarkCard (BookmarkCard.astro)
+    url: string  →  String
+    className?: string  →  String  = 
+ButtonLink (ButtonLink.astro) [slot]
+    href: string  →  String
+    variant?: 'primary' | 'secondary'  →  Literals { values: ["primary", "secondary"] }  = primary
+    inline?: boolean  →  Boolean  = false
+Callout (Callout.astro) [slot]
+    title?: string  →  String
+    type?: 'default' | 'red' | 'blue' | 'green' | 'orange' | 'yellow' | 'purple'  →  literals(7 values)  = default
+    icon?: string  →  String
+    emoji?: string  →  String
+    className?: string  →  String
+    largeHeading?: boolean  →  Boolean  = false  // Give `title` more presence (larger, with a hairline rule beneath) so it doesn't get lost above long callout bodies. No effect without a `title`.
+Center (Center.astro) [slot]
+ColorSwatch (ColorSwatch.astro)
+    color: string  →  String  // CSS color value or variable
+    name?: string  →  String  // Label shown inside the swatch
+    class?: string  →  String  // Additional classes
+ContentCard (ContentCard.astro)  — Renders any content-collection item as its card — sugar for MDX content, so a card only needs a `"collection/id"` string, not an entry prop. Looks the entry up with getEntry() and dispatches to the right card component, passing `compact` through. Unknown collections or ids fail the build with a clear error.
+    item: string  →  String  // `"collection/id"`, e.g. `"articles/my-article-slug"`
+    compact?: boolean  →  Boolean  = false  // Render the card's compact tile variant
+Embed (Embed.astro)
+    url: string  →  String
+    className?: string  →  String  = 
+FeedEmbed (FeedEmbed.astro)  — The feed version of a video embed: an iframe, with a plain link as its fallback content. `cleanFeedHtml` moves the fallback out to a paragraph after the iframe, so readers that keep iframes show the player and the link, and readers that strip them still have the link.
+    src: string  →  String  // The player URL loaded in the iframe.
+    href: string  →  String  // Where the link goes: the video's own page.
+    label: string  →  String  // The link text, e.g. "Watch on YouTube".
+    title?: string  →  String  // The video's title, for the iframe's accessible name.
+    width?: number  →  Number  = 560
+    height?: number  →  Number  = 315
+FileTree (file-tree/FileTree.astro)  — FileTree — renders a `tree` fenced code block as a macOS-Finder-like file tree. Usually invoked via the `remark-tree-block` plugin (which rewrites a ```tree fence into a <file-tree> element mapped here), but it's also exported from the mdx barrel so it can be hand-placed in MDX like <FileTree code={`…`} /> if ever needed.
+    code: string  →  String  // Raw tree text.
+    title?: string  →  String  // Optional label shown in the frame header.
+    frame?: string  →  String  // `"none"` drops the frame; anything else keeps the default frame.
+    highlight?: string  →  String  // Comma-separated 1-based line numbers to highlight (e.g. "2,5,6,7").
+FileTreeNodes (file-tree/FileTreeNodes.astro)  — FileTreeNodes — renders one level of a parsed file tree as a <ul>, and recurses into folders via <Astro.self>. Internal helper for FileTree; not exported from the mdx barrel and never authored directly.
+    nodes: TreeNode[]  →  Array { items: Unknown }
+    highlight: Set<number>  →  Unknown
+    depth?: number  →  Number  = 0  // Indent depth (in --ft-indent units) of the rows in this list. Used to offset the comment column so all comments align regardless of nesting.
+    isRoot?: boolean  →  Boolean  = true  // True for the root list. Root folders aren't indented; nested ones are.
+Grid (Grid.astro) [slot]  — Grid - A responsive CSS Grid wrapper for MDX content.
+    columns?: number  →  Number  = 2
+    rows?: number  →  Number  = 1
+    gap?: string  →  String  = var(--space-s)
+Highlight (typography/Highlight.astro) [slot]
+IntroParagraph (IntroParagraph.astro) [slot]
+LCVid (LCVid.astro)
+    src: string  →  String  // Full URL, absolute path or bare slug pointing at a v.danny.is video.
+    title?: string  →  String  // Override the title fetched from the JSON.
+    description?: string  →  String  // Override the description fetched from the JSON.
+    aspectRatio?: string  →  String  // Override the player aspect ratio (e.g. "16 / 9"). Defaults to the video's actual width/height.
+    showTitle?: boolean  →  Boolean  = true
+    showDescription?: boolean  →  Boolean  = true
+    showMeta?: boolean  →  Boolean  = true
+    showOpenLink?: boolean  →  Boolean  = true
+    showTranscript?: boolean  →  Boolean  = false
+    className?: string  →  String  = 
+Loom (Loom.astro)  — Loom embed component with facade pattern for performance. Only loads heavy iframe (~5MB JS) when user clicks play. Similar approach to lite-youtube-embed. In feeds (`Astro.locals.feed`) it renders a plain iframe and link instead (see FeedEmbed).
+    id: string  →  String
+    poster?: string  →  String  // Optional custom poster image URL. Falls back to oEmbed thumbnail or styled placeholder.
+    className?: string  →  String  = 
+MarkdownBlock (markdown-block/MarkdownBlock.astro)  — MarkdownBlock — renders an included chunk of markdown twice: once as styled prose (default view), once as a source-view code block with the site's Expressive Code treatment. A toggle button switches between the two; a copy button puts the raw markdown on the clipboard.
+    code: string  →  String  // Raw markdown string to render.
+    title?: string  →  String  // Optional filename / label shown in the header.
+    defaultView?: 'rendered' | 'source'  →  Literals { values: ["rendered", "source"] }  = rendered  // Which pane to show first. Defaults to `rendered`.
+MarkdownFrontmatter (markdown-block/MarkdownFrontmatter.astro)  — MarkdownFrontmatter — the frontmatter panel at the top of MarkdownBlock's rendered pane. Shows each entry as a row of a compact key/value table, or the raw block if it isn't valid YAML. Renders nothing when the markdown has no frontmatter, or it's empty.
+    markdown: string  →  String  // The full markdown document, frontmatter included.
+Notion (Notion.astro)
+    href: string  →  String
+    title?: string  →  String
+ResizableContainer (ResizableContainer.astro) [slot]
+    initialWidth?: string  →  String  = 100%  // Starting width (CSS value, e.g., '400px' or '50%')
+    minWidth?: string  →  String  = 200px  // Minimum resize width
+    maxWidth?: string  →  String  = 100%  // Maximum resize width
+SmallCaps (typography/SmallCaps.astro) [slot]
+SmartLink (SmartLink.astro) [slot]
+    href: string  →  String
+Spacer (Spacer.astro)
+    size?: '3xs' | '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | '2xl' | '3xl'  →  literals(9 values)  = m
+    height?: string  →  String
+TabItem (TabItem.astro) [slot]  — TabItem - A single tab panel for use within <Tabs>
+    label: string  →  String
+Tabs (Tabs.astro) [slot]  — Tabs - Accessible tabbed interface component
+    class?: string  →  String  // Optional class for custom styling
+Tweet (Tweet.astro)  — A tweet, rendered as static HTML from FxTwitter's JSON at build time.
+    id: string  →  String  // A twitter.com/x.com status URL, or a bare tweet ID.
+WrappedTable (WrappedTable.astro) [slot]
+
+=== expressive-code
+Code (Code.astro) [slot]
+    code: string  →  String  // The plaintext contents of the code block.
+    lang?: string | undefined  →  String  // The code block's language.
+
+Please use a valid [language identifier](https://expressive-code.com/key-features/syntax-highlighting/#supported-languages) to ensure proper syntax highlighting.
+    meta?: string | undefined  →  String  // An optional meta string. In markdown or MDX documents, this is the part of the code block's opening fence that comes after the language name.
+    locale?: string | undefined  →  String  // The code block's locale (e.g. `en-US` or `de-DE`). This is used by plugins to display localized strings depending on the language of the containing page.
+
+If no locale is defined here, most Expressive Code integrations will attempt to auto-detect the block locale using the configured [`getBlockLocale`](https://expressive-code.com/reference/configuration/#getblocklocale) function, and finally fall back to the configured [`defaultLocale`](https://expressive-code.com/reference/configuration/#defaultlocale).
+    class?: string | undefined  →  String  // The CSS class name(s) to apply to the code block's container element.
+
+=== handwritten
+Alert (Alert.tsx) [slot]
+    variant: 'info' | 'warning' | 'error' | 'success'  →  Literals { values: ["info", "warning", "error", "success"] }
+    title?: string  →  String
+Badge (Badge.svelte)
+    variant?: 'default' | 'success' | 'warning' | 'error'  →  Literals { values: ["default", "success", "warning", "error"] }  = default
+    text: string  →  String
+    rounded?: boolean  →  Boolean  = true
+BookmarkCard (BookmarkCard.astro)
+    url: string  →  String
+    className?: string  →  String  = 
+Button (Button.tsx)
+    variant: 'primary' | 'secondary' | 'outline'  →  Literals { values: ["primary", "secondary", "outline"] }
+    size?: 'sm' | 'md' | 'lg'  →  Literals { values: ["sm", "md", "lg"] }  = md
+    label: string  →  String
+    disabled?: boolean  →  Boolean  = false
+Callout (Callout.astro) [slot]
+    title?: string  →  String
+    type?: 'default' | 'red' | 'blue' | 'green' | 'orange' | 'yellow' | 'purple'  →  literals(7 values)  = default
+    emoji?: string  →  String
+Card (Card.vue) [slot]
+    title: string  →  String
+    subtitle?: string  →  String
+    variant?: 'default' | 'featured'  →  Literals { values: ["default", "featured"] }
+Embed (Embed.astro)
+    url: string  →  String
+    className?: string  →  String  = 
+Event (Event.astro) [slot]  — An event listing. Uses one prop of each kind the component builder understands, for testing its form.
+    title: string  →  String  // What the event is called
+    date: Date  →  Date
+    format?: Format  →  Literals { values: ["in-person", "online", "hybrid"] }  = in-person
+    capacity?: number  →  Number  = 50  // Maximum number of attendees
+    free?: boolean  →  Boolean  = true
+    featured: boolean  →  Boolean
+    speakers?: string[]  →  Array { items: String }
+    sessions?: number[]  →  Array { items: Number }
+    tracks?: ('design' | 'engineering' | 'writing')[]  →  Array { items: Literals { values: ["design", "engineering", "writing"] } }
+    location?: { lat: number; lng: number }  →  Unknown
+Figure (Figure.astro)  — An image with a caption, optionally linking to a related article. Uses the Astro types the component builder will eventually give their own pickers.
+    image: ImageMetadata  →  Image
+    alt: string  →  String
+    caption?: string  →  String
+    related?: CollectionEntry<'articles'>  →  CollectionEntry { collection: "articles" }
+    width?: 'normal' | 'wide' | 'full'  →  Literals { values: ["normal", "wide", "full"] }  = normal
+InfoBox (InfoBox.vue) [slot]
+    type: 'note' | 'tip' | 'warning'  →  Literals { values: ["note", "tip", "warning"] }
+    icon?: string  →  String
+Notion (Notion.astro)
+    href: string  →  String
+    title?: string  →  String
+Poll (Poll.svelte)
+    question: string  →  String  // The question to ask
+    options: string[]  →  Array { items: String }
+    layout?: 'list' | 'grid'  →  Literals { values: ["list", "grid"] }  = list
+    maxChoices?: number  →  Number  = 1  // How many options a reader may pick
+    showResults?: boolean  →  Boolean  = false
+Pricing (Pricing.astro) [slot]  — A pricing card. Its prop types are imported from a sibling file and it passes extra HTML attributes through.
+    plan: Plan  →  Literals { values: ["starter", "team", "enterprise"] }
+    price: number  →  Number  // Price per month, in whole units
+    currency?: Currency  →  Literals { values: ["GBP", "USD", "EUR"] }  = GBP
+    recommended?: boolean  →  Boolean  = false  // Highlight this plan as the recommended one
+Rating (Rating.vue)
+    value: number  →  Number
+    max?: number  →  Number  = 5
+    icon?: 'star' | 'heart' | 'circle'  →  Literals { values: ["star", "heart", "circle"] }  = star
+    readonly?: boolean  →  Boolean  = true
+Timeline (Timeline.tsx) [slot]
+    title?: string  →  String
+    orientation?: Orientation  →  Literals { values: ["vertical", "horizontal"] }  = vertical
+    years: number[]  →  Array { items: Number }  // Years to mark on the timeline
+
+=== kestra-docs
+ApiDoc (content/ApiDoc.astro)
+    specUrl?: unknown  →  Unknown
+ApiDoc (content/ApiDoc.vue)
+    specUrl?: unknown  →  String  = /kestra.yml
+ChildCard (docs/ChildCard.astro)
+    title?: string  →  String
+    directory?: string  →  String
+    reverse?: boolean  →  Boolean  = false
+ChildTableOfContents (content/ChildTableOfContents.astro)
+    pageUrl?: unknown  →  Unknown
+    max?: unknown  →  Unknown
+FeatureScopeMarker (docs/FeatureScopeMarker.astro)
+    editions?: string[]  →  Array { items: String }
+GuidesChildCard (content/GuidesChildCard.vue)
+    pageUrl?: unknown  →  String
+    navigation?: unknown  →  Array { items: Unknown }
+HomePageButtons (content/HomePageButtons.astro)
+    buttons: Array<{ label: string; href: string; type?: string }>  →  Array { items: Unknown }
+LivePluginCount (content/LivePluginCount.astro) [slot]
+    body?: string  →  String
+PluginCount (content/PluginCount.vue)
+    subgroups?: any[]  →  Array { items: Unknown }
+
+=== starlight
+Aside (user-components/Aside.astro) [slot]
+    type?: AsideVariant  →  Literals { values: ["note", "tip", "caution", "danger"] }  = note
+    title?: string  →  String
+    icon?: StarlightIcon  →  literals(277 values)
+Badge (user-components/Badge.astro)
+Card (user-components/Card.astro) [slot]
+    icon?: StarlightIcon  →  literals(277 values)
+    title: string  →  String
+CardGrid (user-components/CardGrid.astro) [slot]
+    stagger?: boolean  →  Boolean  = false
+FileTree (user-components/FileTree.astro) [slot]
+Icon (user-components/Icon.astro)
+    name: StarlightIcon  →  literals(277 values)
+    label?: string  →  String
+    color?: string  →  String
+    size?: string  →  String  = 1em
+    class?: string  →  String
+LinkButton (user-components/LinkButton.astro) [slot]
+    href: string | URL  →  String
+    icon?: StarlightIcon | undefined  →  literals(277 values)
+    iconPlacement?: 'start' | 'end' | undefined  →  Literals { values: ["start", "end"] }  = end
+    variant?: 'primary' | 'secondary' | 'minimal'  →  Literals { values: ["primary", "secondary", "minimal"] }  = primary
+LinkCard (user-components/LinkCard.astro)
+    title: string  →  String
+    description?: string  →  String
+Steps (user-components/Steps.astro) [slot]
+TabItem (user-components/TabItem.astro) [slot]
+    icon?: StarlightIcon  →  literals(277 values)
+    label: string  →  String
+Tabs (user-components/Tabs.astro) [slot]
+    syncKey?: string  →  String

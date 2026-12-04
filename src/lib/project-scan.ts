@@ -3,7 +3,7 @@
  * (`scan_project`). Hooks read them through `useProjectScanQuery`; code outside
  * React reads the same query cache here.
  *
- * See `docs/developer/app-data.md`.
+ * See `docs/developer/project-scan.md`.
  */
 
 import { commands, type Collection, type ProjectScan } from '@/lib/bindings'

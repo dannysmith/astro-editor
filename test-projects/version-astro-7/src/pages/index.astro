@@ -1,0 +1,19 @@
+---
+import { getCollection } from 'astro:content'
+
+const posts = await getCollection('blog')
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Version test site</title>
+  </head>
+  <body>
+    <h1>Version test site</h1>
+    <ul>
+      {posts.map(post => <li><a href={`/blog/${post.id}/`}>{post.data.title}</a></li>)}
+    </ul>
+  </body>
+</html>

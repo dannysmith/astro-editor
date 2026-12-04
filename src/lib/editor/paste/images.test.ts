@@ -13,7 +13,8 @@ const clipboard = (
 
 const file = (name: string, type: string) => new File(['bytes'], name, { type })
 
-// Shapes from real pastes (see the task doc for pasting images)
+// The files WebKit gave real pastes: a screenshot (and an image copied in
+// Preview), a photo copied from Photos, and a file copied in Finder
 const screenshot = () => file('image.png', 'image/png')
 const fromPhotos = () =>
   file('89A58956-C685-4501-8437-5AE39912AF79_1_105_c.jpeg', 'image/jpeg')

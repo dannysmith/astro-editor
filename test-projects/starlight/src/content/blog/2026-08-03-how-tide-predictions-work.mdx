@@ -1,0 +1,45 @@
+---
+title: How tide predictions work
+description: Tide tables are worked out years ahead from a handful of regular rhythms. Here's what harmonic constituents are, in plain language.
+pubDate: 2026-08-03
+author: ade
+tags:
+  - explainer
+  - tides
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components'
+
+People are sometimes surprised that Tideline can print the tides for next Christmas without an internet connection. The predictions aren't measurements; they're sums. This post explains what's being added up.
+
+## Tides are rhythms
+
+The tide is pulled mainly by the moon and the sun. Each pull repeats on a regular cycle: the moon's comes round roughly every 12 hours 25 minutes, the sun's every 12 hours exactly. Then there are slower cycles on top, as the moon's orbit tilts and stretches and the earth moves closer to the sun and further away.
+
+Each of these regular cycles is called a harmonic constituent. Every one has a fixed period, which is the same everywhere on earth because it comes from astronomy. What changes from place to place is how strongly each one shows up and how late it arrives. The coastline, the depth of the water and the shape of the seabed all play a part.
+
+<Aside type="note">
+The main lunar constituent is called M2 and the main solar one S2. When they line up you get spring tides, with a big range; when they work against each other you get neaps.
+</Aside>
+
+## From a tide gauge to a table
+
+Working out a harbour's constituents takes a long record of real water levels. After that, the prediction is arithmetic:
+
+<Steps>
+
+1. Measure the water level at the harbour every few minutes, ideally for a year or more.
+
+2. Fit a wave of each known period to the record. The fit gives each constituent's size (its amplitude) and its delay (its phase) at that harbour.
+
+3. For any future moment, work out where each constituent is in its cycle and add them all together. That gives the height of the water.
+
+4. Step through the day and pick out the peaks and troughs. Those are your high and low waters.
+
+</Steps>
+
+Big standard ports use dozens of constituents. Secondary ports skip all this and borrow a nearby standard port's curve, shifted by a time and height difference.
+
+## What it can't predict
+
+Weather. A deep low or a strong onshore wind can push the water well above the prediction, and no amount of astronomy will tell you about next week's storm. Treat the times as very good and the heights as a guide, and keep an eye on the forecast too.

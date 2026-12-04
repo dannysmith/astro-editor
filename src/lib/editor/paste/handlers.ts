@@ -91,16 +91,19 @@ const pasteUrlOverSelection = (
   const { state } = view
   const { from, to } = state.selection.main
   const selectedText = state.sliceDoc(from, to)
+  const text = selectedText.trim()
 
-  if (selectedText.trim()) {
-    // Create markdown link with selected text and pasted URL
+  if (text) {
+    // The link holds the selected text without the spaces around it, which
+    // stay outside, as they were
+    const start = from + selectedText.length - selectedText.trimStart().length
     const trimmedUrl = clipboardText.trim()
-    const linkText = `[${selectedText}](${trimmedUrl})`
-    const urlStart = from + selectedText.length + 3 // Position after "[selectedText]("
+    const linkText = `[${text}](${trimmedUrl})`
+    const urlStart = start + text.length + 3 // Position after "[text]("
     const urlEnd = urlStart + trimmedUrl.length // End of URL
 
     view.dispatch({
-      changes: { from, to, insert: linkText },
+      changes: { from: start, to: start + text.length, insert: linkText },
       selection: EditorSelection.range(urlStart, urlEnd), // Select just the URL part
     })
     return true // Prevent default paste

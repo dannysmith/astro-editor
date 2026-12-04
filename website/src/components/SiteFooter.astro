@@ -19,7 +19,13 @@ const footerLinks = [
 <footer class="site-footer">
   <div class="container bar">
     <a class="brand" href="/">
-      <Image src={logo} alt="Astro Editor logo" width={28} height={28} />
+      <Image
+        src={logo}
+        alt="Astro Editor logo"
+        width={28}
+        height={28}
+        densities={[1, 2]}
+      />
       <span>Astro Editor</span>
     </a>
 

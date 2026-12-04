@@ -1,8 +1,5 @@
-import {
-  extractFilename,
-  isImageFile,
-  formatAsMarkdown,
-} from './fileProcessing'
+import { extractFilename } from '../../files'
+import { isImageFile, formatAsMarkdown } from './fileProcessing'
 
 /**
  * Build fallback markdown for file paths when project context is unavailable

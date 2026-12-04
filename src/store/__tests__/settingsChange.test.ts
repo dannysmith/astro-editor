@@ -1,63 +1,44 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
+import { QueryObserver } from '@tanstack/react-query'
 import { useEditorStore } from '../editorStore'
 import { useProjectStore } from '../projectStore'
-import { makeCollection, makeScan } from '../../test/fixtures'
-import type { FileEntry } from '@/types'
+import { queryClient } from '../../lib/query-client'
+import { queryKeys } from '../../lib/query-keys'
+import type { ProjectScan } from '@/lib/bindings'
+import { commandError, mockCommands } from '../../test/ipc'
+import { makeCollection, makeFileEntry, makeScan } from '../../test/fixtures'
 
-const { fetchQuery, getQueryData } = vi.hoisted(() => ({
-  fetchQuery: vi.fn(),
-  getQueryData: vi.fn(),
-}))
-
-vi.mock('../../lib/query-client', () => ({
-  queryClient: {
-    fetchQuery,
-    getQueryData,
-    cancelQueries: vi.fn().mockResolvedValue(undefined),
-    invalidateQueries: vi.fn().mockResolvedValue(undefined),
-  },
-}))
-
-vi.mock('@/lib/bindings', () => ({
-  commands: {
-    saveProjectSettings: vi.fn(() =>
-      Promise.resolve({ status: 'ok', data: null })
-    ),
-    startWatchingProject: vi.fn(() =>
-      Promise.resolve({ status: 'ok', data: null })
-    ),
-    stopWatchingProject: vi.fn(() =>
-      Promise.resolve({ status: 'ok', data: null })
-    ),
-  },
-}))
-
-const file: FileEntry = {
-  id: 'blog/post',
-  name: 'post',
-  path: '/site/src/content/blog/post.md',
-  extension: 'md',
-  collection: 'blog',
-  last_modified: null,
-  frontmatter: null,
-  is_entry: true,
-}
+const file = makeFileEntry('blog/post')
 
 const settings = {
   project: {},
   collections: { blog: { folder: 'src/posts' } },
 }
 
+/** The project at `/site` open, with this scan cached and the next one to come */
+function openSite(cached: ProjectScan, next: ProjectScan) {
+  const scanProject = vi.fn(() => next)
+  mockCommands({
+    saveProjectSettings: () => null,
+    scanProject,
+    startWatchingProject: () => null,
+    stopWatchingProject: () => null,
+  })
+  queryClient.setQueryData(queryKeys.collections('/site'), cached)
+  useProjectStore.setState({
+    projectPath: '/site',
+    currentProjectId: 'site-1234',
+    projectSettings: { project: {}, collections: {} },
+  })
+  return { scanProject }
+}
+
 describe('changing the open file’s collection folder', () => {
   beforeEach(() => {
-    getQueryData.mockReturnValue(makeScan([makeCollection({ name: 'blog' })]))
-    fetchQuery.mockResolvedValue(
+    openSite(
+      makeScan([makeCollection({ name: 'blog' })]),
       makeScan([makeCollection({ name: 'blog', path: '/site/src/posts' })])
     )
-    useProjectStore.setState({
-      projectPath: '/site',
-      currentProjectId: 'site-1234',
-    })
     useEditorStore.setState({
       currentFile: file,
       editorContent: 'unsaved words',
@@ -87,46 +68,73 @@ describe('changing the open file’s collection folder', () => {
   })
 })
 
-describe('a settings change while another is saving', () => {
-  beforeEach(() => {
-    fetchQuery.mockReset()
-    getQueryData.mockReturnValue(makeScan([makeCollection({ name: 'blog' })]))
-    fetchQuery.mockResolvedValue(makeScan([makeCollection({ name: 'blog' })]))
-    useProjectStore.setState({
-      projectPath: '/site',
-      currentProjectId: 'site-1234',
-      projectSettings: { project: {}, collections: {} },
+describe('moving a collection folder', () => {
+  it('restarts the watcher without waiting for a failing listing to retry', async () => {
+    openSite(
+      makeScan([makeCollection({ name: 'blog' })]),
+      makeScan([makeCollection({ name: 'blog', path: '/site/src/posts' })])
+    )
+    const startWatchingProject = vi.fn(() => null)
+    mockCommands({ startWatchingProject })
+    // A listing on screen whose refetch keeps failing, retrying for a minute
+    const listing = new QueryObserver(queryClient, {
+      queryKey: queryKeys.collectionFiles('/site', 'blog'),
+      queryFn: () => Promise.reject(new Error('unreadable')),
+      retry: 3,
+      retryDelay: 60_000,
     })
-    useEditorStore.setState({ currentFile: null, isDirty: false })
+    const unsubscribe = listing.subscribe(() => {})
+    onTestFinished(unsubscribe)
+
+    const update = useProjectStore.getState().updateProjectSettings(settings)
+
+    await vi.waitFor(() => expect(startWatchingProject).toHaveBeenCalled())
+    await queryClient.cancelQueries()
+    await update
   })
+})
+
+describe('a settings change while another is saving', () => {
+  const scan = makeScan([makeCollection({ name: 'blog' })])
 
   it('builds on it, since the store has it before it’s saved', async () => {
+    openSite(scan, scan)
+
     const saving = useProjectStore.getState().updateProjectSettings(settings)
     expect(useProjectStore.getState().projectSettings).toEqual(settings)
     await saving
   })
 
   it('keeps a newer change when an earlier save fails', async () => {
-    const { commands } = await import('@/lib/bindings')
+    openSite(scan, scan)
     let failFirst = () => {}
-    vi.mocked(commands.saveProjectSettings).mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          failFirst = () => resolve({ status: 'error', error: 'disk full' })
-        })
-    )
+    mockCommands({
+      saveProjectSettings: vi
+        .fn<() => Promise<null>>()
+        .mockReturnValueOnce(
+          new Promise(resolve => {
+            failFirst = () => resolve(commandError('disk full'))
+          })
+        )
+        .mockResolvedValue(null),
+    })
+
     const first = useProjectStore.getState().updateProjectSettings(settings)
     const newer = { project: {}, collections: { blog: { folder: 'src/b' } } }
     const second = useProjectStore.getState().updateProjectSettings(newer)
     failFirst()
     await Promise.all([first, second])
+
     expect(useProjectStore.getState().projectSettings).toEqual(newer)
   })
 
   it('stops if the project changed before the save finished', async () => {
+    const { scanProject } = openSite(scan, scan)
+
     const saving = useProjectStore.getState().updateProjectSettings(settings)
     useProjectStore.setState({ projectPath: '/other' })
     await saving
-    expect(fetchQuery).not.toHaveBeenCalled()
+
+    expect(scanProject).not.toHaveBeenCalled()
   })
 })

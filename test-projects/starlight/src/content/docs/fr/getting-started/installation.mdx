@@ -1,0 +1,59 @@
+---
+title: Installation
+description: Installer Tideline sur macOS, Linux ou Windows.
+sidebar:
+  order: 1
+status: stable
+---
+
+import { Aside, Badge, Steps, TabItem, Tabs } from '@astrojs/starlight/components'
+
+Tideline est un binaire unique. Installez-le avec le gestionnaire de paquets de votre système, puis téléchargez les données de marée dont il a besoin. <Badge text="Internet requis une fois" variant="caution" />
+
+## Installer
+
+<Tabs syncKey="os">
+  <TabItem label="macOS" icon="apple">
+    ```sh
+    brew install tideline
+    ```
+  </TabItem>
+  <TabItem label="Linux" icon="linux">
+    ```sh
+    curl -fsSL https://tideline.example.com/install.sh | sh
+    ```
+  </TabItem>
+  <TabItem label="Windows" icon="seti:windows">
+    ```powershell
+    winget install Tideline
+    ```
+  </TabItem>
+</Tabs>
+
+## Télécharger les données de marée
+
+<Steps>
+
+1. Vérifiez que Tideline est installé :
+
+   ```sh
+   tideline --version
+   ```
+
+2. Téléchargez un an de prédictions. Cela prend une minute et occupe environ 40 Mo :
+
+   ```sh
+   tideline update
+   ```
+
+3. Essayez-le avec le port le plus proche de chez vous :
+
+   ```sh
+   tideline tide falmouth
+   ```
+
+</Steps>
+
+<Aside type="tip">
+Lancez `tideline update` une fois par mois pour toujours avoir un an de prédictions d'avance.
+</Aside>

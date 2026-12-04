@@ -2,27 +2,11 @@
  * Type definitions for copyedit mode POS highlighting
  */
 
+import type nlp from 'compromise'
 import type { Highlights } from '@/lib/bindings'
 
-// Compromise.js type definitions
-export interface CompromiseOffset {
-  start: number
-  length: number
-}
-
-export interface CompromiseMatch {
-  text(): string
-  offset?: CompromiseOffset
-}
-
-export interface CompromiseMatches {
-  length: number
-  forEach(callback: (match: CompromiseMatch) => void): void
-}
-
-export interface CompromiseDocument {
-  match(pattern: string): CompromiseMatches
-}
+/** A text Compromise has tagged */
+export type CompromiseDocument = ReturnType<typeof nlp>
 
 // POS configuration for the config-driven approach
 export interface PosConfig {

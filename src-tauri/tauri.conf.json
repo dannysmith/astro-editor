@@ -48,13 +48,14 @@
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
-      "icons/icon.ico"
+      "icons/icon.ico",
+      "icons/Assets.car"
     ],
     "publisher": "Danny Smith",
     "category": "DeveloperTool",
     "shortDescription": "A beautiful markdown editor for Astro content collections",
     "longDescription": "Astro Editor is a native macOS application designed specifically for editing Astro content collections. It provides a distraction-free writing environment with seamless frontmatter editing capabilities. It also provides a component builder for MDX files, and a number of writing modes to help you write.",
-    "copyright": "Copyright © 2025 Danny Smith. All rights reserved.",
+    "copyright": "Copyright © Danny Smith",
     "fileAssociations": [
       {
         "ext": [
@@ -74,12 +75,8 @@
       }
     ],
     "macOS": {
-      "frameworks": [],
       "minimumSystemVersion": "12.0",
-      "signingIdentity": null,
-      "hardenedRuntime": true,
-      "entitlements": null,
-      "exceptionDomain": ""
+      "hardenedRuntime": true
     }
   },
   "plugins": {
@@ -94,11 +91,9 @@
       "requireLiteralLeadingDot": false
     },
     "updater": {
-      "active": true,
       "endpoints": [
         "https://github.com/dannysmith/astro-editor/releases/latest/download/latest.json"
       ],
-      "dialog": false,
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEIxRjIwNEJDQkRFRDcwRDkKUldUWmNPMjl2QVR5c2VhQjRwTXBqRi9ZMk81azVERVlXMk1tQmdpZ01QdlY0RWExdE5yZXA4SS8K"
     }
   }

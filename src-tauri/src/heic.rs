@@ -77,14 +77,14 @@ mod tests {
         assert!(convert_to_jpeg(&source, &dir.path().join("photo.jpg")).is_err());
     }
 
-    // Sandboxes (like an AI agent's) block the decoder, so this is run by
-    // hand on a Mac: `cargo test heic -- --ignored`
+    // Sandboxes (like an AI agent's) block the decoder, so CI runs this, and
+    // `docs/developer/testing.md` says how to run it locally
     #[cfg(target_os = "macos")]
     #[test]
     #[ignore = "needs macOS's HEVC decoder"]
     fn converts_a_heic_photo() {
         let dir = tempfile::TempDir::new().unwrap();
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test/images/photo.heic");
+        let source = crate::test_support::test_data().join("images/photo.heic");
         let dest = dir.path().join("photo.jpg");
         convert_to_jpeg(&source, &dest).unwrap();
         let jpeg = std::fs::read(&dest).unwrap();

@@ -1,14 +1,17 @@
 ---
 /**
- * Screenshot — a framed app screenshot for the homepage feature sections.
+ * Screenshot — an app screenshot, with an optional dark version and caption.
+ * Clicking it opens it full size; another click, or Escape, closes it.
  *
- * Feature screenshots are captured edge-to-edge, so they get a subtle border +
- * shadow frame. Pass `bare` for shots that already carry their own window
- * shadow (the hero macOS shots) — they keep the click-to-zoom lightbox but
- * drop the frame. Pass `darkSrc` to serve a dark-mode variant via a <picture>
- * source (the page follows prefers-color-scheme).
+ * The images bring their own window shadow or mat, so nothing is added round
+ * them, and they're 2x captures, so they're shown at no more than half their
+ * pixel width. The dark one follows the docs' theme picker (`data-theme`), or
+ * the system setting on pages without one.
+ *
+ * Markdown images named `*.screenshot.png` become this component (see
+ * `src/plugins/screenshot-images.ts`).
  */
-import { Image, getImage } from 'astro:assets'
+import { Image } from 'astro:assets'
 import type { ImageMetadata } from 'astro'
 
 interface Props {
@@ -16,130 +19,204 @@ interface Props {
   alt: string
   darkSrc?: ImageMetadata
   caption?: string
-  bare?: boolean
   sizes?: string
   widths?: number[]
-  loading?: 'lazy' | 'eager'
+  /**
+   * Shows it no wider than this many CSS pixels, instead of half its pixel
+   * width: to show two shots at the same scale, for one
+   */
+  width?: number
 }
+
+// The docs' content column
+const COLUMN = 720
 
 const {
   src,
   alt,
   darkSrc,
   caption,
-  bare = false,
-  sizes = '(max-width: 860px) 92vw, 640px',
-  widths = [640, 960, 1280],
-  loading = 'lazy',
+  width = Math.round(src.width / 2),
+} = Astro.props
+const shown = Math.min(width, COLUMN)
+const {
+  sizes = `(min-width: ${COLUMN + 80}px) ${shown}px, 92vw`,
+  widths = [shown, shown * 2],
 } = Astro.props
 
-const darkOptimised = darkSrc
-  ? await getImage({ src: darkSrc, format: 'webp', widths })
-  : null
-
-// Full-resolution webp for the lightbox (highest resolution we have).
-const fullLight = await getImage({ src, format: 'webp' })
-const fullDark = darkSrc
-  ? await getImage({ src: darkSrc, format: 'webp' })
-  : null
+const zoomId = `zoom-${crypto.randomUUID()}`
+const themes = [
+  { image: src, theme: 'light' },
+  ...(darkSrc ? [{ image: darkSrc, theme: 'dark' }] : []),
+]
 ---
 
-<figure class="screenshot">
+<figure
+  class:list={['screenshot', 'not-content', { 'has-dark': darkSrc }]}
+  style={`--width: ${width}px`}
+>
   <button
-    class:list={['screenshot-frame', 'screenshot-trigger', { bare }]}
     type="button"
-    data-lightbox-src={fullLight.src}
-    data-lightbox-src-dark={fullDark?.src}
-    data-lightbox-alt={alt}
-    aria-label={`Open full-size image: ${alt}`}
+    class="screenshot-open"
+    commandfor={zoomId}
+    command="show-modal"
+    aria-label={`View full size: ${alt}`}
   >
-    {darkOptimised ? (
-      <picture>
-        <source
-          srcset={darkOptimised.srcSet.attribute}
-          sizes={sizes}
-          media="(prefers-color-scheme: dark)"
-          type="image/webp"
-        />
-        <Image
-          src={src}
-          alt={alt}
-          widths={widths}
-          sizes={sizes}
-          loading={loading}
-        />
-      </picture>
-    ) : (
+    {themes.map(({ image, theme }) => (
       <Image
-        src={src}
+        class={`screenshot-${theme}`}
+        src={image}
         alt={alt}
         widths={widths}
         sizes={sizes}
-        loading={loading}
+        loading="lazy"
       />
-    )}
+    ))}
   </button>
   {caption && <figcaption>{caption}</figcaption>}
+  {/* Lazy images in a closed dialog aren't downloaded until it opens */}
+  <dialog
+    id={zoomId}
+    class="screenshot-zoom"
+    aria-label={alt}
+    data-pagefind-ignore
+  >
+    <button
+      type="button"
+      commandfor={zoomId}
+      command="close"
+      aria-label="Close"
+    >
+      {themes.map(({ image, theme }) => (
+        <Image
+          class={`screenshot-${theme}`}
+          src={image}
+          alt=""
+          loading="lazy"
+        />
+      ))}
+    </button>
+  </dialog>
 </figure>
 
-<style>
-  .screenshot-frame {
-    appearance: none;
-    display: block;
-    width: 100%;
-    color: inherit;
-    font: inherit;
-    border-radius: 0.6rem;
-    border: 1px solid var(--color-border);
-    overflow: hidden;
-    background: var(--color-bg-2);
-    box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+<style is:global>
+  .screenshot {
+    margin-block: 1.5rem;
+    margin-inline: auto;
 
-    :global(img) {
+    img {
       display: block;
-      width: 100%;
       height: auto;
+    }
+
+    .screenshot-dark {
+      display: none;
+    }
+
+    figcaption {
+      margin-top: 0.5rem;
+      text-align: center;
+      font-size: var(--sl-text-sm, 0.875rem);
+      font-style: italic;
+      color: var(--sl-color-gray-3, var(--color-text-muted));
     }
   }
 
-  /* Bare shots already carry their own window shadow — drop the frame but keep
-     the click-to-zoom affordance. */
-  .screenshot-frame.bare {
+  .screenshot-open {
+    display: block;
+    width: min(100%, var(--width));
+    margin-inline: auto;
+    padding: 0;
     border: none;
-    border-radius: 0;
-    overflow: visible;
     background: none;
-    box-shadow: none;
-  }
-
-  .screenshot-trigger {
     cursor: zoom-in;
-    transition: box-shadow 0.15s ease;
+
+    img {
+      width: 100%;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--sl-color-text-accent, var(--color-accent));
+      outline-offset: 3px;
+    }
   }
 
-  .screenshot-trigger:hover {
-    box-shadow: 0 14px 38px rgb(0 0 0 / 0.2);
+  /* The dialog fills the window, so a click anywhere lands on its button */
+  .screenshot-zoom {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    opacity: 0;
+    transition:
+      opacity 0.15s,
+      overlay 0.15s allow-discrete,
+      display 0.15s allow-discrete;
+
+    &[open] {
+      opacity: 1;
+
+      @starting-style {
+        opacity: 0;
+      }
+    }
+
+    &::backdrop {
+      background: rgb(0 0 0 / 0.85);
+      backdrop-filter: blur(2px);
+    }
+
+    button {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      border: none;
+      background: none;
+      cursor: zoom-out;
+    }
+
+    img {
+      width: auto;
+      max-width: 96vw;
+      max-height: 96dvh;
+    }
   }
 
-  .screenshot-frame.bare:hover {
-    box-shadow: none;
-  }
-
-  .screenshot-trigger:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 3px;
+  html:has(.screenshot-zoom[open]) {
+    overflow: hidden;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .screenshot-trigger {
+    .screenshot-zoom {
       transition: none;
     }
   }
 
-  figcaption {
-    margin-top: 0.75rem;
-    font-size: 0.875rem;
-    color: var(--color-text-muted);
-    text-align: center;
+  /* Swap to the dark images: by the theme picker where there is one... */
+  :root[data-theme='dark'] .has-dark {
+    .screenshot-light {
+      display: none;
+    }
+    .screenshot-dark {
+      display: block;
+    }
+  }
+
+  /* ...and by the system setting where there isn't */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .has-dark {
+      .screenshot-light {
+        display: none;
+      }
+      .screenshot-dark {
+        display: block;
+      }
+    }
   }
 </style>

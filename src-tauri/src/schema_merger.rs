@@ -402,8 +402,10 @@ fn parse_field(
                 .map(|r| r.iter().cloned().collect())
                 .unwrap_or_default();
 
+            // A writer can leave out an object that isn't required, fields and all
+            let object_required = is_required && field_schema.default.is_none();
             for (nested_name, nested_schema) in properties {
-                let is_nested_required = nested_required.contains(nested_name);
+                let is_nested_required = object_required && nested_required.contains(nested_name);
                 let parsed =
                     parse_field(nested_name, nested_schema, is_nested_required, &full_path)?;
                 nested_fields.extend(parsed);
@@ -1085,6 +1087,270 @@ fn camel_case_to_title_case(s: &str) -> String {
 mod tests {
     use super::*;
 
+    /// The `image()` and `reference()` fields of the schema both fixtures were
+    /// generated from
+    const HELPERS_SOURCE: &str = r#"({ image, reference }) => z.object({
+        cover: image(),
+        gallery: z.array(image()),
+        author: reference('authors'),
+        related: z.array(reference('posts')),
+        seo: z.object({ image: image() }),
+    })"#;
+
+    /// Each field AE reads from a JSON schema and its helpers, one line each:
+    /// `name: type`, then ` of <sub-type>`, ` → <collection>`, `[enum values]`,
+    /// `, required`, `, default <value>`, `, constraints <json>`, `, "<description>"`
+    /// and `, in <parent>` when it has them
+    fn read(json_schema: &str, schema_source: &str) -> Vec<String> {
+        let mut schema = parse_json_schema("posts", json_schema).unwrap();
+        let helpers = crate::parser::extract_helpers(schema_source).unwrap();
+        enhance_schema_from_zod(&mut schema, &helpers).unwrap();
+        schema
+            .fields
+            .iter()
+            .map(|field| {
+                let mut line = format!("{}: {}", field.name, field.field_type);
+                if let Some(sub_type) = &field.sub_type {
+                    line.push_str(&format!(" of {sub_type}"));
+                }
+                if let Some(collection) = field
+                    .reference_collection
+                    .as_ref()
+                    .or(field.array_reference_collection.as_ref())
+                {
+                    line.push_str(&format!(" → {collection}"));
+                }
+                if let Some(values) = &field.enum_values {
+                    line.push_str(&format!(" [{}]", values.join(", ")));
+                }
+                if field.required {
+                    line.push_str(", required");
+                }
+                if let Some(default) = &field.default {
+                    line.push_str(&format!(", default {default}"));
+                }
+                if let Some(constraints) = &field.constraints {
+                    let json = serde_json::to_string(constraints).unwrap();
+                    line.push_str(&format!(", constraints {json}"));
+                }
+                if let Some(description) = &field.description {
+                    line.push_str(&format!(", {description:?}"));
+                }
+                match (field.is_nested, &field.parent_path) {
+                    (None, None) => {}
+                    (Some(true), Some(parent)) => line.push_str(&format!(", in {parent}")),
+                    other => panic!("{}: nested as {other:?}", field.name),
+                }
+                line
+            })
+            .collect()
+    }
+
+    /// Astro 5's draft-07 form: the entry schema is a definition the root `$ref`s
+    const ASTRO_5_SCHEMA: &str = r##"{
+        "$ref": "#/definitions/posts",
+        "definitions": {
+            "posts": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string", "maxLength": 80 },
+                    "views": { "type": "integer" },
+                    "rating": { "type": "number" },
+                    "published": { "type": "boolean" },
+                    "draft": { "type": "boolean", "default": false },
+                    "email": { "type": "string", "format": "email" },
+                    "website": { "type": "string", "format": "uri" },
+                    "pubDate": { "anyOf": [
+                        { "type": "string", "format": "date-time" },
+                        { "type": "string", "format": "date" },
+                        { "type": "integer", "format": "unix-time" }
+                    ] },
+                    "status": { "enum": ["draft", "published", "archived"] },
+                    "category": { "type": "string", "enum": ["news", "guides"], "default": "news" },
+                    "tags": { "type": "array", "items": { "type": "string" } },
+                    "scores": { "type": "array", "items": { "type": "number" } },
+                    "cover": { "type": "string" },
+                    "gallery": { "type": "array", "items": { "type": "string" } },
+                    "author": { "anyOf": [
+                        { "type": "string" },
+                        { "type": "object", "properties": { "id": { "type": "string" }, "collection": { "type": "string" } }, "required": ["id", "collection"], "additionalProperties": false },
+                        { "type": "object", "properties": { "slug": { "type": "string" }, "collection": { "type": "string" } }, "required": ["slug", "collection"], "additionalProperties": false }
+                    ] },
+                    "related": { "type": "array", "items": { "anyOf": [
+                        { "type": "string" },
+                        { "type": "object", "properties": { "id": { "type": "string" }, "collection": { "type": "string" } }, "required": ["id", "collection"], "additionalProperties": false },
+                        { "type": "object", "properties": { "slug": { "type": "string" }, "collection": { "type": "string" } }, "required": ["slug", "collection"], "additionalProperties": false }
+                    ] } },
+                    "nullableString": { "anyOf": [{ "type": "string" }, { "type": "null" }] },
+                    "nullableNumber": { "anyOf": [{ "type": "number" }, { "type": "null" }] },
+                    "nullFirstNumber": { "anyOf": [{ "type": "null" }, { "type": "number" }] },
+                    "nullableInteger": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 5 }, { "type": "null" }] },
+                    "nullableBoolean": { "anyOf": [{ "type": "boolean" }, { "type": "null" }] },
+                    "nullableUrl": { "anyOf": [{ "type": "string", "format": "uri" }, { "type": "null" }] },
+                    "nullableTags": { "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }] },
+                    "nullableScores": { "anyOf": [{ "type": "array", "items": { "type": "number" } }, { "type": "null" }] },
+                    "nullFirstTags": { "anyOf": [{ "type": "null" }, { "type": "array", "items": { "type": "string" } }] },
+                    "nullableEnum": { "anyOf": [{ "type": "string", "enum": ["draft", "published"] }, { "type": "null" }] },
+                    "nullFirstEnum": { "anyOf": [{ "type": "null" }, { "type": "string", "enum": ["low", "medium", "high"] }] },
+                    "metadata": {
+                        "type": "object",
+                        "properties": { "category": { "type": "string" }, "priority": { "type": "number" } },
+                        "required": ["category"],
+                        "additionalProperties": false
+                    },
+                    "meta": {
+                        "type": "object",
+                        "properties": {
+                            "author": {
+                                "type": "object",
+                                "properties": {
+                                    "name": { "type": "string" },
+                                    "email": { "type": "string", "format": "email" }
+                                },
+                                "required": ["name"]
+                            }
+                        }
+                    },
+                    "seo": {
+                        "type": "object",
+                        "properties": { "image": { "type": "string" } },
+                        "additionalProperties": false
+                    },
+                    "$schema": { "type": "string" }
+                },
+                "required": ["title", "published", "pubDate", "category", "author", "metadata"],
+                "additionalProperties": false
+            }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+    }"##;
+
+    #[test]
+    fn reads_astro_5_schemas() {
+        assert_eq!(
+            read(ASTRO_5_SCHEMA, HELPERS_SOURCE),
+            [
+                r#"title: string, required, constraints {"maxLength":80}"#,
+                "views: integer",
+                "rating: number",
+                "published: boolean, required",
+                "draft: boolean, default false",
+                r#"email: email, constraints {"format":"email"}"#,
+                r#"website: url, constraints {"format":"uri"}"#,
+                "pubDate: date, required",
+                "status: enum [draft, published, archived]",
+                // A field with a default can be left out, even when listed as required
+                r#"category: enum [news, guides], default "news""#,
+                "tags: array of string",
+                "scores: array of number",
+                "cover: image",
+                "gallery: array of image",
+                "author: reference → authors, required",
+                "related: array of reference → posts",
+                // Nullable fields take their non-null branch's type, so a nullable
+                // number is saved as a number rather than a string
+                "nullableString: string",
+                "nullableNumber: number",
+                "nullFirstNumber: number",
+                r#"nullableInteger: integer, constraints {"min":1.0,"max":5.0}"#,
+                "nullableBoolean: boolean",
+                r#"nullableUrl: url, constraints {"format":"uri"}"#,
+                "nullableTags: array of string",
+                "nullableScores: array of number",
+                "nullFirstTags: array of string",
+                "nullableEnum: enum [draft, published]",
+                "nullFirstEnum: enum [low, medium, high]",
+                // Objects are flattened into their fields, including strict ones
+                // (`additionalProperties: false`), which aren't records
+                "metadata.category: string, required, in metadata",
+                "metadata.priority: number, in metadata",
+                // Required in `author`, but `meta` and `author` are optional, so a writer can
+                // leave the whole object out
+                "meta.author.name: string, in meta.author",
+                r#"meta.author.email: email, constraints {"format":"email"}, in meta.author"#,
+                "seo.image: image, in seo",
+            ]
+        );
+    }
+
+    /// Astro 6 and later's flat 2020-12 form, with Zod 4's nullable type arrays
+    const ASTRO_6_SCHEMA: &str = r##"{
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+            "title": { "type": "string" },
+            "sourceURL": { "description": "Original URL for link posts", "type": "string", "format": "uri" },
+            "pubDate": { "type": "string", "format": "date-time" },
+            "updatedDate": { "type": "string", "format": "date" },
+            "draft": { "default": false, "type": "boolean" },
+            "platform": { "type": "string", "enum": ["medium", "external"] },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "cover": { "type": "string" },
+            "gallery": { "type": "array", "items": { "type": "string" } },
+            "author": { "anyOf": [
+                { "type": "number" },
+                { "type": "string" },
+                { "type": "object", "properties": { "id": { "type": "string" }, "collection": { "type": "string" } }, "required": ["id", "collection"] },
+                { "type": "object", "properties": { "slug": { "type": "string" }, "collection": { "type": "string" } }, "required": ["slug", "collection"] }
+            ] },
+            "related": { "type": "array", "items": { "anyOf": [
+                { "type": "number" },
+                { "type": "string" },
+                { "type": "object", "properties": { "id": { "type": "string" }, "collection": { "type": "string" } }, "required": ["id", "collection"] },
+                { "type": "object", "properties": { "slug": { "type": "string" }, "collection": { "type": "string" } }, "required": ["slug", "collection"] }
+            ] } },
+            "seo": {
+                "type": "object",
+                "properties": { "image": { "type": "string" }, "noindex": { "type": "boolean" } }
+            },
+            "canonicalURL": { "anyOf": [{ "type": "string", "format": "uri" }, { "type": "null" }] },
+            "nullableNumber": { "type": ["number", "null"] },
+            "nullFirstNumber": { "type": ["null", "number"] },
+            "nullableBoolean": { "type": ["boolean", "null"] },
+            "nullableString": { "type": ["string", "null"] },
+            "severalTypes": { "type": ["string", "number", "null"] },
+            "nullableScores": { "type": ["array", "null"], "items": { "type": "number" } },
+            "nullableMeta": {
+                "type": ["null", "object"],
+                "properties": { "category": { "type": "string" } },
+                "additionalProperties": false
+            },
+            "$schema": { "type": "string" }
+        },
+        "required": ["title", "pubDate", "author"]
+    }"##;
+
+    #[test]
+    fn reads_astro_6_schemas() {
+        assert_eq!(
+            read(ASTRO_6_SCHEMA, HELPERS_SOURCE),
+            [
+                "title: string, required",
+                r#"sourceURL: url, constraints {"format":"uri"}, "Original URL for link posts""#,
+                r#"pubDate: date, required, constraints {"format":"date-time"}"#,
+                r#"updatedDate: date, constraints {"format":"date"}"#,
+                "draft: boolean, default false",
+                "platform: enum [medium, external]",
+                "tags: array of string",
+                "cover: image",
+                "gallery: array of image",
+                "author: reference → authors, required",
+                "related: array of reference → posts",
+                "seo.image: image, in seo",
+                "seo.noindex: boolean, in seo",
+                r#"canonicalURL: url, constraints {"format":"uri"}"#,
+                "nullableNumber: number",
+                "nullFirstNumber: number",
+                "nullableBoolean: boolean",
+                "nullableString: string",
+                // Unions of several types fall back to a string
+                "severalTypes: string",
+                "nullableScores: array of number",
+                "nullableMeta.category: string, in nullableMeta",
+            ]
+        );
+    }
+
     #[test]
     fn array_limits_are_item_counts() {
         let field: JsonSchemaProperty =
@@ -1109,71 +1375,10 @@ mod tests {
     }
 
     #[test]
-    fn test_camel_case_to_title_case() {
+    fn camel_case_names_become_title_case_labels() {
         assert_eq!(camel_case_to_title_case("helloWorld"), "Hello World");
         assert_eq!(camel_case_to_title_case("firstName"), "First Name");
         assert_eq!(camel_case_to_title_case("SEO"), "SEO");
-    }
-
-    #[test]
-    fn test_parse_simple_json_schema() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/blog",
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "definitions": {
-                "blog": {
-                    "type": "object",
-                    "properties": {
-                        "title": { "type": "string" },
-                        "count": { "type": "integer" }
-                    },
-                    "required": ["title"]
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("blog", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        assert_eq!(schema.collection_name, "blog");
-        assert_eq!(schema.fields.len(), 2);
-
-        let title_field = schema.fields.iter().find(|f| f.name == "title").unwrap();
-        assert_eq!(title_field.field_type, "string");
-        assert!(title_field.required);
-
-        let count_field = schema.fields.iter().find(|f| f.name == "count").unwrap();
-        assert_eq!(count_field.field_type, "integer");
-    }
-
-    #[test]
-    fn test_extract_zod_references() {
-        let zod_schema = r##"{
-            "type": "zod",
-            "fields": [
-                {
-                    "name": "author",
-                    "type": "Reference",
-                    "optional": true,
-                    "referencedCollection": "authors"
-                },
-                {
-                    "name": "tags",
-                    "type": "Array",
-                    "arrayType": "Reference",
-                    "optional": true,
-                    "arrayReferenceCollection": "tags"
-                }
-            ]
-        }"##;
-
-        let result = extract_zod_enhancements(zod_schema);
-        assert!(result.is_ok());
-
-        let (reference_map, _image_fields) = result.unwrap();
-        assert_eq!(reference_map.get("author"), Some(&"authors".to_string()));
-        assert_eq!(reference_map.get("tags"), Some(&"tags".to_string()));
     }
 
     #[test]
@@ -1197,921 +1402,6 @@ mod tests {
         let names: Vec<_> = schema.fields.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["id", "name"]);
         assert!(schema.fields[0].required);
-    }
-
-    #[test]
-    fn test_parse_nested_object_with_additional_properties_false() {
-        // Regression test for bug where additionalProperties: false was treated as a dynamic record
-        let json_schema = r##"{
-            "$ref": "#/definitions/notes",
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "definitions": {
-                "notes": {
-                    "type": "object",
-                    "properties": {
-                        "title": { "type": "string" },
-                        "metadata": {
-                            "type": "object",
-                            "properties": {
-                                "category": { "type": "string" },
-                                "priority": { "type": "number" }
-                            },
-                            "required": ["category"],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": ["title"]
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("notes", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        assert_eq!(schema.collection_name, "notes");
-
-        // Should have 3 fields: title, metadata.category, metadata.priority
-        // NOT 2 fields (title + metadata as string)
-        assert_eq!(schema.fields.len(), 3);
-
-        // Check title field
-        let title_field = schema.fields.iter().find(|f| f.name == "title").unwrap();
-        assert_eq!(title_field.field_type, "string");
-        assert!(title_field.required);
-        assert_eq!(title_field.parent_path, None);
-
-        // Check metadata.category field
-        let category_field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "metadata.category")
-            .unwrap();
-        assert_eq!(category_field.field_type, "string");
-        assert!(category_field.required);
-        assert_eq!(category_field.parent_path, Some("metadata".to_string()));
-        assert_eq!(category_field.is_nested, Some(true));
-
-        // Check metadata.priority field
-        let priority_field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "metadata.priority")
-            .unwrap();
-        assert_eq!(priority_field.field_type, "number");
-        assert!(!priority_field.required);
-        assert_eq!(priority_field.parent_path, Some("metadata".to_string()));
-        assert_eq!(priority_field.is_nested, Some(true));
-
-        // Ensure NO field named "metadata" was created
-        assert!(!schema.fields.iter().any(|f| f.name == "metadata"));
-    }
-
-    // --- INTEGRATION TESTS FOR EXISTING BEHAVIOR (BEFORE REFACTORING) ---
-
-    #[test]
-    fn test_parse_anyof_nullable_string() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "description": {
-                            "anyOf": [
-                                { "type": "string" },
-                                { "type": "null" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let desc_field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "description")
-            .unwrap();
-        assert_eq!(desc_field.field_type, "string");
-        assert!(!desc_field.required);
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_number() {
-        // Regression test: z.number().nullish() was once wrongly
-        // typed as "string" instead of "number", causing values to be stringified on save
-        let json_schema = r##"{
-            "$ref": "#/definitions/locations",
-            "definitions": {
-                "locations": {
-                    "type": "object",
-                    "properties": {
-                        "lat": {
-                            "anyOf": [
-                                { "type": "number" },
-                                { "type": "null" }
-                            ]
-                        },
-                        "lng": {
-                            "anyOf": [
-                                { "type": "null" },
-                                { "type": "number" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("locations", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-
-        let lat_field = schema.fields.iter().find(|f| f.name == "lat").unwrap();
-        assert_eq!(lat_field.field_type, "number");
-        assert!(!lat_field.required);
-
-        // Also test with null first (order shouldn't matter)
-        let lng_field = schema.fields.iter().find(|f| f.name == "lng").unwrap();
-        assert_eq!(lng_field.field_type, "number");
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_integer() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "priority": {
-                            "anyOf": [
-                                { "type": "integer" },
-                                { "type": "null" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema.fields.iter().find(|f| f.name == "priority").unwrap();
-        assert_eq!(field.field_type, "integer");
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_boolean() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "featured": {
-                            "anyOf": [
-                                { "type": "boolean" },
-                                { "type": "null" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema.fields.iter().find(|f| f.name == "featured").unwrap();
-        assert_eq!(field.field_type, "boolean");
-    }
-
-    #[test]
-    fn test_parse_type_array_nullable_primitives() {
-        // Zod 4.5+ emits bare nullable primitives as a type array instead of anyOf
-        // (e.g., z.number().nullish() → "type": ["number", "null"])
-        let json_schema = r##"{
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "lat": { "type": ["number", "null"] },
-                "lng": { "type": ["null", "number"] },
-                "featured": { "type": ["boolean", "null"] },
-                "subtitle": { "type": ["string", "null"] },
-                "mixed": { "type": ["string", "number", "null"] },
-                "scores": { "type": ["array", "null"], "items": { "type": "number" } },
-                "meta": {
-                    "type": ["null", "object"],
-                    "properties": { "category": { "type": "string" } },
-                    "additionalProperties": false
-                }
-            },
-            "required": []
-        }"##;
-
-        let schema = parse_json_schema("locations", json_schema).unwrap();
-        let field = |name: &str| {
-            let field = schema.fields.iter().find(|f| f.name == name).unwrap();
-            assert!(!field.required);
-            field
-        };
-
-        assert_eq!(field("lat").field_type, "number");
-        assert_eq!(field("lng").field_type, "number");
-        assert_eq!(field("featured").field_type, "boolean");
-        assert_eq!(field("subtitle").field_type, "string");
-        // Unions of several types still fall back to string
-        assert_eq!(field("mixed").field_type, "string");
-        // Nullable arrays keep their item type
-        assert_eq!(field("scores").field_type, "array");
-        assert_eq!(field("scores").sub_type.as_deref(), Some("number"));
-        // Nullable nested objects are still flattened
-        assert_eq!(field("meta.category").field_type, "string");
-        assert!(!schema.fields.iter().any(|f| f.name == "meta"));
-    }
-
-    #[test]
-    fn test_parse_array_of_strings() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "tags": {
-                            "type": "array",
-                            "items": { "type": "string" }
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let tags_field = schema.fields.iter().find(|f| f.name == "tags").unwrap();
-        assert_eq!(tags_field.field_type, "array");
-        assert_eq!(tags_field.sub_type, Some("string".to_string()));
-    }
-
-    #[test]
-    fn test_parse_array_of_numbers() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/data",
-            "definitions": {
-                "data": {
-                    "type": "object",
-                    "properties": {
-                        "scores": {
-                            "type": "array",
-                            "items": { "type": "number" }
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("data", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let scores_field = schema.fields.iter().find(|f| f.name == "scores").unwrap();
-        assert_eq!(scores_field.field_type, "array");
-        assert_eq!(scores_field.sub_type, Some("number".to_string()));
-    }
-
-    #[test]
-    fn test_parse_enum_field() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "status": {
-                            "enum": ["draft", "published", "archived"]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let status_field = schema.fields.iter().find(|f| f.name == "status").unwrap();
-        assert_eq!(status_field.field_type, "enum");
-        assert_eq!(
-            status_field.enum_values,
-            Some(vec![
-                "draft".to_string(),
-                "published".to_string(),
-                "archived".to_string()
-            ])
-        );
-    }
-
-    #[test]
-    fn test_parse_email_format() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/users",
-            "definitions": {
-                "users": {
-                    "type": "object",
-                    "properties": {
-                        "email": {
-                            "type": "string",
-                            "format": "email"
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("users", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let email_field = schema.fields.iter().find(|f| f.name == "email").unwrap();
-        assert_eq!(email_field.field_type, "email");
-    }
-
-    #[test]
-    fn test_parse_url_format() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/links",
-            "definitions": {
-                "links": {
-                    "type": "object",
-                    "properties": {
-                        "website": {
-                            "type": "string",
-                            "format": "uri"
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("links", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let website_field = schema.fields.iter().find(|f| f.name == "website").unwrap();
-        assert_eq!(website_field.field_type, "url");
-    }
-
-    #[test]
-    fn test_parse_boolean_field() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "published": { "type": "boolean" }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let published_field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "published")
-            .unwrap();
-        assert_eq!(published_field.field_type, "boolean");
-    }
-
-    #[test]
-    fn test_parse_integer_field() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "views": { "type": "integer" }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let views_field = schema.fields.iter().find(|f| f.name == "views").unwrap();
-        assert_eq!(views_field.field_type, "integer");
-    }
-
-    #[test]
-    fn test_parse_multiple_field_types() {
-        // Complex schema with multiple field types
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "title": { "type": "string" },
-                        "published": { "type": "boolean" },
-                        "views": { "type": "integer" },
-                        "rating": { "type": "number" },
-                        "tags": {
-                            "type": "array",
-                            "items": { "type": "string" }
-                        },
-                        "status": {
-                            "enum": ["draft", "published"]
-                        }
-                    },
-                    "required": ["title", "published"]
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        assert_eq!(schema.fields.len(), 6);
-
-        // Verify each field type
-        let title_field = schema.fields.iter().find(|f| f.name == "title").unwrap();
-        assert_eq!(title_field.field_type, "string");
-        assert!(title_field.required);
-
-        let published_field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "published")
-            .unwrap();
-        assert_eq!(published_field.field_type, "boolean");
-        assert!(published_field.required);
-
-        let views_field = schema.fields.iter().find(|f| f.name == "views").unwrap();
-        assert_eq!(views_field.field_type, "integer");
-
-        let rating_field = schema.fields.iter().find(|f| f.name == "rating").unwrap();
-        assert_eq!(rating_field.field_type, "number");
-
-        let tags_field = schema.fields.iter().find(|f| f.name == "tags").unwrap();
-        assert_eq!(tags_field.field_type, "array");
-        assert_eq!(tags_field.sub_type, Some("string".to_string()));
-
-        let status_field = schema.fields.iter().find(|f| f.name == "status").unwrap();
-        assert_eq!(status_field.field_type, "enum");
-    }
-
-    #[test]
-    fn test_parse_deeply_nested_objects() {
-        let json_schema = r##"{
-            "$ref": "#/definitions/articles",
-            "definitions": {
-                "articles": {
-                    "type": "object",
-                    "properties": {
-                        "title": { "type": "string" },
-                        "meta": {
-                            "type": "object",
-                            "properties": {
-                                "author": {
-                                    "type": "object",
-                                    "properties": {
-                                        "name": { "type": "string" },
-                                        "email": { "type": "string", "format": "email" }
-                                    },
-                                    "required": ["name"]
-                                }
-                            },
-                            "required": []
-                        }
-                    },
-                    "required": ["title"]
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("articles", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-
-        // Should have 3 fields: title, meta.author.name, meta.author.email
-        assert_eq!(schema.fields.len(), 3);
-
-        let name_field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "meta.author.name")
-            .unwrap();
-        assert_eq!(name_field.field_type, "string");
-        assert!(name_field.required);
-        assert_eq!(name_field.is_nested, Some(true));
-
-        let email_field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "meta.author.email")
-            .unwrap();
-        assert_eq!(email_field.field_type, "email");
-        assert!(!email_field.required);
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_array_of_strings() {
-        // Test z.array(z.string()).nullish()
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "tags": {
-                            "anyOf": [
-                                { "type": "array", "items": { "type": "string" } },
-                                { "type": "null" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema.fields.iter().find(|f| f.name == "tags").unwrap();
-        assert_eq!(field.field_type, "array");
-        assert_eq!(field.sub_type, Some("string".to_string()));
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_array_of_numbers() {
-        // Test z.array(z.number()).nullish() - verify sub_type is correct
-        let json_schema = r##"{
-            "$ref": "#/definitions/data",
-            "definitions": {
-                "data": {
-                    "type": "object",
-                    "properties": {
-                        "scores": {
-                            "anyOf": [
-                                { "type": "array", "items": { "type": "number" } },
-                                { "type": "null" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("data", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema.fields.iter().find(|f| f.name == "scores").unwrap();
-        assert_eq!(field.field_type, "array");
-        assert_eq!(field.sub_type, Some("number".to_string()));
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_array_null_first() {
-        // Test with null first in the anyOf array (order shouldn't matter)
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "categories": {
-                            "anyOf": [
-                                { "type": "null" },
-                                { "type": "array", "items": { "type": "string" } }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "categories")
-            .unwrap();
-        assert_eq!(field.field_type, "array");
-        assert_eq!(field.sub_type, Some("string".to_string()));
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_enum() {
-        // Test z.enum(['draft', 'published']).nullish()
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "status": {
-                            "anyOf": [
-                                { "type": "string", "enum": ["draft", "published"] },
-                                { "type": "null" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema.fields.iter().find(|f| f.name == "status").unwrap();
-        assert_eq!(field.field_type, "enum");
-        assert_eq!(
-            field.enum_values,
-            Some(vec!["draft".to_string(), "published".to_string()])
-        );
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_enum_null_first() {
-        // Test with null first in the anyOf array (order shouldn't matter)
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "priority": {
-                            "anyOf": [
-                                { "type": "null" },
-                                { "type": "string", "enum": ["low", "medium", "high"] }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema.fields.iter().find(|f| f.name == "priority").unwrap();
-        assert_eq!(field.field_type, "enum");
-        assert_eq!(
-            field.enum_values,
-            Some(vec![
-                "low".to_string(),
-                "medium".to_string(),
-                "high".to_string()
-            ])
-        );
-    }
-
-    #[test]
-    fn test_parse_anyof_nullable_enum_with_many_values() {
-        // Test enum with more values
-        let json_schema = r##"{
-            "$ref": "#/definitions/posts",
-            "definitions": {
-                "posts": {
-                    "type": "object",
-                    "properties": {
-                        "category": {
-                            "anyOf": [
-                                { "type": "string", "enum": ["news", "blog", "tutorial", "review", "opinion"] },
-                                { "type": "null" }
-                            ]
-                        }
-                    },
-                    "required": []
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("posts", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let field = schema.fields.iter().find(|f| f.name == "category").unwrap();
-        assert_eq!(field.field_type, "enum");
-        assert_eq!(
-            field.enum_values,
-            Some(vec![
-                "news".to_string(),
-                "blog".to_string(),
-                "tutorial".to_string(),
-                "review".to_string(),
-                "opinion".to_string()
-            ])
-        );
-    }
-
-    // --- END INTEGRATION TESTS ---
-
-    // --- ASTRO 6 FORMAT TESTS ---
-
-    #[test]
-    fn test_parse_astro6_flat_json_schema() {
-        // Astro 6 generates flat schemas without $ref/definitions
-        let json_schema = r##"{
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "title": { "type": "string" },
-                "draft": { "default": false, "type": "boolean" },
-                "$schema": { "type": "string" }
-            },
-            "required": ["title"]
-        }"##;
-
-        let result = parse_json_schema("notes", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        assert_eq!(schema.collection_name, "notes");
-        // $schema property should be skipped
-        assert_eq!(schema.fields.len(), 2);
-
-        let title = schema.fields.iter().find(|f| f.name == "title").unwrap();
-        assert_eq!(title.field_type, "string");
-        assert!(title.required);
-
-        let draft = schema.fields.iter().find(|f| f.name == "draft").unwrap();
-        assert_eq!(draft.field_type, "boolean");
-        assert!(!draft.required); // has default
-    }
-
-    #[test]
-    fn test_parse_astro6_date_time_format() {
-        // Astro 6 uses simple format: "date-time" instead of anyOf with three formats
-        let json_schema = r##"{
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "pubDate": { "type": "string", "format": "date-time" },
-                "updatedDate": { "type": "string", "format": "date-time" }
-            },
-            "required": ["pubDate"]
-        }"##;
-
-        let result = parse_json_schema("articles", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let pub_date = schema.fields.iter().find(|f| f.name == "pubDate").unwrap();
-        assert_eq!(pub_date.field_type, "date");
-        assert!(pub_date.required);
-
-        let updated_date = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "updatedDate")
-            .unwrap();
-        assert_eq!(updated_date.field_type, "date");
-    }
-
-    #[test]
-    fn test_parse_astro6_real_world_notes_schema() {
-        // Based on actual Astro 6 generated schema from dannyis-astro
-        let json_schema = r##"{
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "title": { "type": "string" },
-                "sourceURL": {
-                    "description": "Original URL for link posts",
-                    "type": "string",
-                    "format": "uri"
-                },
-                "slug": {
-                    "description": "Custom URL slug (defaults to filename)",
-                    "type": "string"
-                },
-                "draft": { "default": false, "type": "boolean" },
-                "description": { "type": "string" },
-                "pubDate": { "type": "string", "format": "date-time" },
-                "tags": { "type": "array", "items": { "type": "string" } },
-                "styleguide": {
-                    "description": "Styleguide page; excluded from RSS and indexes",
-                    "type": "boolean"
-                },
-                "$schema": { "type": "string" }
-            },
-            "required": ["title", "pubDate"]
-        }"##;
-
-        let result = parse_json_schema("notes", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        assert_eq!(schema.collection_name, "notes");
-        // 8 fields (excluding $schema)
-        assert_eq!(schema.fields.len(), 8);
-
-        // Verify key field types
-        let source_url = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "sourceURL")
-            .unwrap();
-        assert_eq!(source_url.field_type, "url");
-        assert_eq!(
-            source_url.description,
-            Some("Original URL for link posts".to_string())
-        );
-
-        let pub_date = schema.fields.iter().find(|f| f.name == "pubDate").unwrap();
-        assert_eq!(pub_date.field_type, "date");
-        assert!(pub_date.required);
-
-        let tags = schema.fields.iter().find(|f| f.name == "tags").unwrap();
-        assert_eq!(tags.field_type, "array");
-        assert_eq!(tags.sub_type, Some("string".to_string()));
-
-        let draft = schema.fields.iter().find(|f| f.name == "draft").unwrap();
-        assert_eq!(draft.field_type, "boolean");
-        assert!(!draft.required); // has default value
-    }
-
-    #[test]
-    fn test_parse_astro6_enum_and_uri_fields() {
-        let json_schema = r##"{
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "type": "object",
-            "properties": {
-                "platform": {
-                    "type": "string",
-                    "enum": ["medium", "external"]
-                },
-                "redirectURL": {
-                    "type": "string",
-                    "format": "uri"
-                }
-            },
-            "required": []
-        }"##;
-
-        let result = parse_json_schema("articles", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let platform = schema.fields.iter().find(|f| f.name == "platform").unwrap();
-        assert_eq!(platform.field_type, "enum");
-        assert_eq!(
-            platform.enum_values,
-            Some(vec!["medium".to_string(), "external".to_string()])
-        );
-
-        let redirect = schema
-            .fields
-            .iter()
-            .find(|f| f.name == "redirectURL")
-            .unwrap();
-        assert_eq!(redirect.field_type, "url");
     }
 
     #[test]
@@ -2248,39 +1538,4 @@ mod tests {
         }));
         assert_eq!(plain_int, FieldConstraints::default());
     }
-
-    #[test]
-    fn test_astro5_format_still_works() {
-        // Ensure existing Astro 5 format continues to work
-        let json_schema = r##"{
-            "$ref": "#/definitions/blog",
-            "$schema": "http://json-schema.org/draft-07/schema#",
-            "definitions": {
-                "blog": {
-                    "type": "object",
-                    "properties": {
-                        "title": { "type": "string" },
-                        "pubDate": {
-                            "anyOf": [
-                                { "type": "string", "format": "date-time" },
-                                { "type": "string", "format": "date" },
-                                { "type": "string", "format": "unix-time" }
-                            ]
-                        }
-                    },
-                    "required": ["title", "pubDate"]
-                }
-            }
-        }"##;
-
-        let result = parse_json_schema("blog", json_schema);
-        assert!(result.is_ok());
-
-        let schema = result.unwrap();
-        let pub_date = schema.fields.iter().find(|f| f.name == "pubDate").unwrap();
-        assert_eq!(pub_date.field_type, "date");
-        assert!(pub_date.required);
-    }
-
-    // --- END ASTRO 6 FORMAT TESTS ---
 }

@@ -20,15 +20,28 @@ use swc_ecma_parser::error::SyntaxError;
 use swc_ecma_parser::{parse_file_as_module, Syntax, TsSyntax};
 
 /// Splits the text after the frontmatter into the ESM block and the markdown
-/// body. Blank lines before either part are dropped; blank lines and comments
-/// inside the block are kept.
+/// body. Blank lines before the block are dropped, and blank lines and
+/// comments inside it are kept. The body is what follows the block and the
+/// one blank line that separates them, which is what `assemble` writes, so
+/// further blank lines belong to the body. With no block, the body is the
+/// whole text.
 pub fn split_esm_block(text: &str) -> (String, String) {
     match find_block(text) {
         Some(range) => {
-            let body_start = skip_blank_lines(text, range.end);
-            (text[range].to_string(), text[body_start..].to_string())
+            let rest = &text[range.end..];
+            let body = rest.strip_prefix('\n').map_or(rest, skip_blank_line);
+            (text[range].to_string(), body.to_string())
         }
-        None => (String::new(), text[skip_blank_lines(text, 0)..].to_string()),
+        None => (String::new(), text.to_string()),
+    }
+}
+
+/// `text` without its first line, if that's blank
+pub fn skip_blank_line(text: &str) -> &str {
+    match text.split_once('\n') {
+        Some((line, rest)) if line.trim().is_empty() => rest,
+        None if text.trim().is_empty() => "",
+        _ => text,
     }
 }
 
@@ -213,7 +226,7 @@ pub(super) fn extend_through_line_tail(text: &str, end: usize) -> usize {
 
 // The shapes real files take (multi-line imports, statements with blank lines
 // inside, JSX or a heading straight after an import, comments, prose that starts
-// with "import") are covered by the corpus in `test/mdx-imports/files/`, which
+// with "import") are covered by the corpus in `test-data/mdx-imports/files/`, which
 // `mdx_corpus_tests` in `frontmatter/corpus_tests.rs` splits. These cover the rest.
 #[cfg(test)]
 mod tests {
@@ -287,10 +300,26 @@ mod tests {
     #[test]
     fn empty_and_blank_text() {
         assert_eq!(split(""), (String::new(), String::new()));
-        assert_eq!(split("\n\n# Heading"), (String::new(), "# Heading".into()));
         assert_eq!(
             split("import a from 'a';"),
             ("import a from 'a';".into(), String::new())
+        );
+    }
+
+    #[test]
+    fn only_the_blank_line_after_the_block_is_dropped() {
+        // Without a block, it's all body
+        assert_eq!(
+            split("\n\n# Heading"),
+            (String::new(), "\n\n# Heading".into())
+        );
+        assert_eq!(
+            split("import a from 'a'\n\n\n\n# Heading\n"),
+            ("import a from 'a'".into(), "\n\n# Heading\n".into())
+        );
+        assert_eq!(
+            split("\n\nimport a from 'a'\n# Heading"),
+            ("import a from 'a'".into(), "# Heading".into())
         );
     }
 }

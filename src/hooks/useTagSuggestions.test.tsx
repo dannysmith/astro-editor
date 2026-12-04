@@ -1,36 +1,25 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
-import type { FileEntry } from '@/types'
 import { queryKeys } from '@/lib/query-keys'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
-import { makeCollection, makeScan } from '../test/fixtures'
+import { makeCollection, makeFileEntry, makeScan } from '../test/fixtures'
+import { mockCommands } from '../test/ipc'
 import { useTagSuggestions } from './useTagSuggestions'
 
-const entry = (path: string, tags: string[]): FileEntry => ({
-  id: path,
-  path,
-  name: path,
-  extension: 'md',
-  collection: 'blog',
-  last_modified: null,
-  frontmatter: { tags },
-  is_entry: true,
-})
+const entry = (name: string, tags: string[]) =>
+  makeFileEntry(`blog/${name}`, { frontmatter: { tags } })
 
-const scans = () =>
-  globalThis.mockTauri.invoke.mock.calls.filter(
-    ([command]) => command === 'scan_collection_files_recursive'
-  ).length
+const scan = vi.fn(() => [entry('b', ['astro'])])
+const scans = () => scan.mock.calls.length
 
 describe('useTagSuggestions', () => {
   let queryClient: QueryClient
 
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    globalThis.mockTauri.invoke.mockResolvedValue([entry('b', ['astro'])])
+    mockCommands({ scanCollectionFilesRecursive: scan })
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     })

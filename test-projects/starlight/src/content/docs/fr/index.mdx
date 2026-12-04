@@ -1,0 +1,42 @@
+---
+title: Tideline
+description: Les horaires des marées des ports britanniques, dans votre terminal.
+template: splash
+hero:
+  tagline: Les horaires des marées de plus de 600 ports britanniques, dans votre terminal. Libre, gratuit et utilisable hors ligne une fois ses données téléchargées.
+  image:
+    file: ../../../assets/houston.webp
+  actions:
+    - text: Installer Tideline
+      link: /fr/getting-started/installation/
+      icon: right-arrow
+    - text: Lire les guides
+      link: /fr/guides/reading-a-tide-table/
+      icon: open-book
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+
+## Ce qu'il fait
+
+<CardGrid stagger>
+  <Card title="Horaires des marées" icon="seti:clock">
+    Pleines et basses mers pour aujourd'hui ou n'importe quel jour, d'après les prédictions de marée publiques.
+  </Card>
+  <Card title="Hors ligne" icon="download">
+    Il télécharge une fois un an de prédictions, puis fonctionne en mer, même sans réseau.
+  </Card>
+  <Card title="Scriptable" icon="seti:shell">
+    Une sortie JSON pour vos scripts, vos invites de commande et vos tableaux de bord.
+  </Card>
+  <Card title="Léger" icon="star">
+    Un seul binaire, sans environnement d'exécution, de moins de 5 Mo.
+  </Card>
+</CardGrid>
+
+<LinkCard
+  title="Les tables des marées vous sont inconnues ?"
+  description="Commencez par ce que signifient la pleine mer, la basse mer et le marnage."
+  href="/fr/guides/reading-a-tide-table/"
+/>

@@ -14,7 +14,13 @@ const githubUrl = GITHUB_REPO
 <header class="site-header">
   <div class="container bar">
     <a class="brand" href="/">
-      <Image src={logo} alt="Astro Editor logo" width={32} height={32} />
+      <Image
+        src={logo}
+        alt="Astro Editor logo"
+        width={32}
+        height={32}
+        densities={[1, 2]}
+      />
       <span>Astro Editor</span>
     </a>
 

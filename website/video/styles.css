@@ -261,7 +261,7 @@ img {
   left: 840px;
   top: 250px;
   width: 240px;
-  height: 231px;
+  height: 240px;
   filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.6));
 }
 #b-title {
@@ -1148,7 +1148,7 @@ img {
   left: 870px;
   top: 180px;
   width: 180px;
-  height: 173px;
+  height: 180px;
   filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.6));
 }
 #h-title {
@@ -1874,7 +1874,7 @@ html.clip .caption .headline {
   left: 860px;
   top: 250px;
   width: 200px;
-  height: 193px;
+  height: 200px;
 }
 #clip-new {
   position: absolute;

@@ -5,6 +5,7 @@
  */
 import type { QueryClient } from '@tanstack/react-query'
 import type { Theme } from '../theme-provider'
+import { setClock } from './clock'
 import { keyEventInit } from './keys'
 import { buildUiTree, findByText, labelOf, roleOf } from './ui-tree'
 
@@ -136,6 +137,37 @@ async function waitForIdle(queryClient?: QueryClient, timeoutMs = 5000) {
 }
 
 /**
+ * Waits, before a screenshot, for what can still change after idle: images
+ * still decoding, and scroll positions still moving (CodeMirror scrolls in its
+ * own measure cycle). Gives up after `timeoutMs`, so a slow page makes a shot
+ * late rather than stuck.
+ */
+async function settle(timeoutMs = 1000) {
+  const deadline = performance.now() + timeoutMs
+  // decode() waits for an image that's still loading, too
+  const images = [...document.images]
+  await Promise.race([
+    Promise.all(images.map(image => image.decode().catch(() => {}))),
+    sleep(timeoutMs),
+  ])
+  let positions = scrollPositions()
+  while (performance.now() < deadline) {
+    await nextFrame()
+    const now = scrollPositions()
+    if (now === positions) break
+    positions = now
+  }
+}
+
+/** Every scrolled element's position, as one string to compare */
+function scrollPositions() {
+  return [...document.querySelectorAll('*')]
+    .filter(el => el.scrollTop || el.scrollLeft)
+    .map(el => `${el.scrollTop},${el.scrollLeft}`)
+    .join(' ')
+}
+
+/**
  * Turns transitions off while screenshots are taken, so colour changes from a
  * theme switch land immediately rather than mid-transition. Also shows the
  * traffic lights in colour, since the dev window is usually in the background.
@@ -182,6 +214,19 @@ export function createPageApi(deps: PageApiDeps) {
     withFrames,
     idle,
     shotMode: setShotMode,
+    /** See `settle`, then idle */
+    async settle() {
+      await settle()
+      await idle()
+    },
+    /**
+     * See `setClock`. Data fetched before the clock moved back would look
+     * fresh for days, so every query is marked stale
+     */
+    async setClock(iso: string | null) {
+      if (setClock(iso)) await deps.queryClient?.invalidateQueries()
+      await idle()
+    },
     getTheme: () => deps.getTheme(),
     setTheme: (theme: Theme) => deps.setTheme(theme),
 

@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
-import { listen } from '@tauri-apps/api/event'
 import { warn as logWarn } from '@tauri-apps/plugin-log'
-import { commands } from '@/lib/bindings'
+import { commands, events } from '@/lib/bindings'
 import { queryClient } from '@/lib/query-client'
 import { queryKeys } from '@/lib/query-keys'
 
@@ -44,10 +43,10 @@ export function useGitRefresh(projectPath: string) {
       void logWarn(`Astro Editor [GIT] ${result.error}`)
       return null
     })
-    const unlisten = listen<string>('git-changed', event => {
+    const unlisten = events.gitChanged.listen(event => {
       if (event.payload === projectPath) refresh()
     })
-    window.addEventListener('file-changed', refresh)
+    const unlistenFiles = events.fileChanged.listen(refresh)
     window.addEventListener('focus', refresh)
 
     return () => {
@@ -56,7 +55,7 @@ export function useGitRefresh(projectPath: string) {
         if (id !== null) void commands.gitWatchStop(id)
       })
       void unlisten.then(stop => stop())
-      window.removeEventListener('file-changed', refresh)
+      void unlistenFiles.then(stop => stop())
       window.removeEventListener('focus', refresh)
     }
   }, [projectPath])

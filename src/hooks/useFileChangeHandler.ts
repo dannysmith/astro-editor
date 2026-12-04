@@ -4,11 +4,7 @@ import { useProjectStore } from '../store/projectStore'
 import { queryClient } from '../lib/query-client'
 import { isFileListing, queryKeys } from '../lib/query-keys'
 import { debug, info } from '@tauri-apps/plugin-log'
-
-interface FileChangeEvent {
-  path: string
-  kind: string
-}
+import { events } from '@/lib/bindings'
 
 // Events for the open file this soon after our own save are probably that
 // save, so they don't refresh the file lists
@@ -27,10 +23,7 @@ const OWN_SAVE_WINDOW_MS = 3000
  */
 export function useFileChangeHandler() {
   useEffect(() => {
-    const handleFileChanged = (event: Event) => {
-      const customEvent = event as CustomEvent<FileChangeEvent>
-      const { path } = customEvent.detail
-
+    const handleFileChanged = (path: string) => {
       const { currentFile, isDirty, lastSaveTimestamp } =
         useEditorStore.getState()
       const { projectPath } = useProjectStore.getState()
@@ -75,7 +68,9 @@ export function useFileChangeHandler() {
       })
     }
 
-    window.addEventListener('file-changed', handleFileChanged)
-    return () => window.removeEventListener('file-changed', handleFileChanged)
+    const unlisten = events.fileChanged.listen(event => {
+      handleFileChanged(event.payload.path)
+    })
+    return () => void unlisten.then(stop => stop())
   }, [])
 }

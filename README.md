@@ -1,6 +1,9 @@
 # Astro Editor
 
-![Screenshots of Astro Editor](docs/assets/header.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/header-dark.png">
+  <img alt="Astro Editor with its file list, frontmatter form and spelling checks, above the same entry in distraction-free mode" src="docs/assets/header.png">
+</picture>
 
 A native macOS markdown editor for Astro content collections. Clean writing interface with automatic frontmatter editing based on your collection schemas.
 
@@ -28,7 +31,7 @@ https://github.com/user-attachments/assets/e7358217-d876-4b45-befb-d6cd22f52b49
 **Frontmatter & Schema Integration**
 
 - Generates editing forms from your Astro collection schemas with proper validation.
-- Supports all Zod types: strings, numbers, dates, booleans, enums, arrays, nested objects, references, and image fields.
+- Fields for strings, numbers, dates, booleans, enums, arrays, nested objects, references and images; anything else is edited as JSON.
 - Image fields provide drag-and-drop with automatic copying to your assets directory using relative paths by default (configurable per project/collection).
 - Field constraints (min/max, character limits) shown as hints under each field.
 - Editing a field changes only that field, so the rest of your frontmatter keeps its formatting and comments. Frontmatter that can't be read shows an error and is left as it was.
@@ -103,7 +106,7 @@ Work in progress. Commit your Astro project regularly when using the editor.
 
 Bug reports and feature requests are welcome. See the [issue tracker](https://github.com/dannysmith/astro-editor/issues).
 
-**Project Philosophy:**
+**Project Philosophy** ([more on the website](https://astroeditor.danny.is/getting-started/philosophy/)):
 
 - This is a tool for "writer mode", not "coder mode". Features related to deployment, managing a repository, or code editing are out of scope. A few features touch that territory because they solve problems you hit while writing: the Git tab commits and pushes the piece you're working on, and leaves everything else to your git tool.
 - The UI is intentionally opinionated for simplicity. Customization options are mostly limited to what's needed to work with different Astro project structures.
@@ -121,26 +124,10 @@ See the [GitHub Project](https://github.com/users/dannysmith/projects/5/)
 
 ## Development
 
-See [CONTRIBUTING.md](docs/CONTRIBUTING.md) and [developer docs](docs/developer/) for setup and architecture details.
-
-**Quick start:**
-
 ```bash
-bun run setup       # Installs dependencies and creates a test Astro project
-bun run tauri:dev   # Starts dev server
+bun run setup       # Installs dependencies and copies the test projects to temp-test-projects/
+bun run tauri:dev   # Runs the app
+bun run check:all   # Every check: TypeScript, Rust, lint, format and tests
 ```
 
-**A new worktree** (each runs its own dev app; see [CONTRIBUTING.md](docs/CONTRIBUTING.md#working-on-several-things-at-once)):
-
-```bash
-wt switch -c my-branch -x claude   # Creates ../astro-editor.my-branch, sets it up and starts Claude
-bun run tauri:dev                  # In another terminal in that worktree
-wt remove my-branch                # Once its PR has merged
-```
-
-**Development commands:**
-
-```bash
-bun run check:all       # Run all checks (TypeScript, Rust, tests)
-bun run fix:all         # Auto-fix linting/formatting issues
-```
+[CONTRIBUTING.md](docs/CONTRIBUTING.md) covers setup, running several worktrees at once and making changes, and the [developer docs](docs/developer/) how the app is built.

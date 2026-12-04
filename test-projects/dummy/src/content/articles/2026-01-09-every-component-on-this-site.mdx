@@ -1,0 +1,125 @@
+---
+title: Every component on this site
+description: One of each of the components I can drop into a post, so I can check they all still render after I change something.
+pubDate: 2026-01-09
+tags: [meta, components]
+---
+
+import AuthorCard from '../../components/mdx/AuthorCard.astro'
+import BookmarkCard from '../../components/mdx/BookmarkCard.astro'
+import Callout from '../../components/mdx/Callout.astro'
+import Center from '../../components/mdx/Center.astro'
+import ColorPalette from '../../components/mdx/ColorPalette.astro'
+import Figure from '../../components/mdx/Figure.astro'
+import ProgressBar from '../../components/mdx/ProgressBar.astro'
+import PullQuote from '../../components/mdx/PullQuote.astro'
+import RelatedPost from '../../components/mdx/RelatedPost.astro'
+import YouTube from '../../components/mdx/YouTube.astro'
+import UpdateNote from '../../components/mdx/UpdateNote.tsx'
+import Poll from '../../components/mdx/Poll.svelte'
+import Spoiler from '../../components/mdx/Spoiler.vue'
+import { getEntry } from 'astro:content'
+import baselineGrid from '../../assets/articles/2024-06-04-baseline-grid.png'
+
+export const plainText = await getEntry('articles', '2024-08-22-in-praise-of-plain-text')
+export const danny = await getEntry('authors', 'danny-smith')
+
+Most posts here are just Markdown, but now and then I want something Markdown can't do. This page has one of every component I've built for that, in alphabetical order, so that after a dependency update I can look at one page and see whether anything broke. [How this blog is made](/articles/2025-04-30-how-this-blog-is-made/) covers the plain Markdown side.
+
+## AuthorCard
+
+An author from `authors.json`. Guest posts end with one:
+
+<AuthorCard author={danny} />
+
+## BookmarkCard
+
+A link to another site, with a bit more room than an inline link gets:
+
+<BookmarkCard url="https://docs.astro.build/en/guides/content-collections/" title="Content collections" description="Astro's guide to typed collections of Markdown and data files." />
+
+Without a title, it falls back to the site's name:
+
+<BookmarkCard url="https://www.example.com/" />
+
+## Callout
+
+<Callout>
+A plain note, with no type or title set.
+</Callout>
+
+<Callout type="tip" title="Keyboard first">
+Almost everything in my editor is two keystrokes from the command palette.
+</Callout>
+
+<Callout type="warning">
+A warning, with the default title. It can hold **formatting**, [links](https://en.wikipedia.org/wiki/Warning_label) and `code`.
+</Callout>
+
+## Center
+
+<Center>
+*Centred, and nothing else.*
+</Center>
+
+## ColorPalette
+
+<ColorPalette colors={['#c2410c', '#fb923c', '#fdfcfa', '#1f2328']} />
+
+<ColorPalette colors={['#2f8f5b', '#c47a1f']} size="large" />
+
+## Figure
+
+<Figure image={baselineGrid} alt="A page of text laid out on a baseline grid" caption="A baseline grid, from the CSS grid article." />
+
+<Figure image={baselineGrid} alt="The same baseline grid, wider" wide />
+
+## Poll
+
+This one is Svelte, and only works once its JavaScript loads:
+
+<Poll client:visible question="Which component should I build next?" options={['A table of contents', 'A gallery', 'Footnote previews']} />
+
+## ProgressBar
+
+<ProgressBar value={42} />
+
+<ProgressBar value={9} max={12} label="Months of weeknotes" />
+
+## PullQuote
+
+<PullQuote author="Brian Kernighan" source="The Elements of Programming Style">
+Everyone knows that debugging is twice as hard as writing a program in the first place.
+</PullQuote>
+
+<PullQuote>
+A pull quote with no one to credit.
+</PullQuote>
+
+## RelatedPost
+
+<RelatedPost post={plainText} />
+
+## Spoiler
+
+A Vue component, which needs no JavaScript because it's a `<details>` underneath:
+
+<Spoiler>
+The answer, with the default label.
+</Spoiler>
+
+<Spoiler label="Why are there three frameworks on a blog?">
+Each component was written in whatever I was playing with at the time. Astro renders them all to HTML anyway.
+</Spoiler>
+
+## UpdateNote
+
+A React component, rendered on the server:
+
+<UpdateNote date={new Date('2026-02-01')}>
+I added the Spoiler examples a few weeks after posting this.
+</UpdateNote>
+
+## YouTube
+
+<YouTube id="PUv66718DII" start={60} title="Inventing on Principle" />

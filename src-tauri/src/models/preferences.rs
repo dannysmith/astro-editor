@@ -3,7 +3,7 @@
 //! value means unset, so its resolved value comes from the project, the config,
 //! the schema or a convention (`crate::collections`).
 //!
-//! See `docs/developer/app-data.md`.
+//! See `docs/developer/app-data.md`, and `project-scan.md` for how settings resolve.
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};

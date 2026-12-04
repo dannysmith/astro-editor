@@ -3,7 +3,7 @@ mountScenes(`
 <!-- A: the problem -->
 <section class="scene" id="sA">
   <div id="a-vscode">
-    <img src="../src/assets/main-demo-image-vscode.png" alt="" />
+    <img src="../src/assets/main-demo-image-vscode.screenshot.png" alt="" />
     <div id="a-tint"></div>
   </div>
   <div id="a-tags"></div>
@@ -32,14 +32,13 @@ mountScenes(`
 const aTyper = typer('You just want to write.', 0.7, 0.085, 7)
 const TAGS = [
   // [label, x, y (stage coords), rotation]
-  ['YAML frontmatter', 661, 274, -3],
-  ['Line numbers', 566, 420, 2],
-  ['Minimap', 1504, 300, 3],
-  ['File tree', 430, 490, -2],
-  ['import statements', 760, 512, -2],
-  ['Breadcrumbs', 790, 166, 2],
-  ['Status bar', 1402, 789, -3],
-  ['Tabs', 600, 132, -4],
+  ['YAML frontmatter', 890, 267, -3],
+  ['Line numbers', 600, 718, 2],
+  ['File tree', 399, 408, -2],
+  ['import statements', 750, 478, -2],
+  ['Breadcrumbs', 799, 156, 2],
+  ['Status bar', 1170, 816, -3],
+  ['Tabs', 644, 132, -4],
 ]
 $('a-tags').innerHTML = TAGS.map(([l]) => `<div class="tag">${l}</div>`).join(
   ''
@@ -102,12 +101,14 @@ function sceneB(t) {
   const barIn = E.outExpo(seg(t, 7.9, 8.5))
   const toIcon = E.inOutCubic(seg(t, 8.7, 9.5))
   const blink = t < 8.7 ? (t % 0.8 < 0.45 ? 1 : 0.15) : 1
-  // Icon bar sits at ~ (x 186/255, y 42..193/246) of the icon image.
+  // The icon (240px at 840, 250) has its cursor at x 702, y 190, 120 × 644 on
+  // its 1024 tile (#cursor in icons/icon.svg).
   const iconScale = lerp(0.5, 1, E.outBack(seg(t, 8.9, 9.7)))
-  const bx = lerp(954, 840 + 240 * (174 / 255), toIcon),
-    by = lerp(360, 250 + 231 * (46 / 246), toIcon)
-  const bh = lerp(120, 231 * (148 / 246), toIcon),
-    bw = lerp(12, 240 * (33 / 255), toIcon)
+  const tile = 240 / 1024
+  const bx = lerp(954, 840 + 702 * tile, toIcon),
+    by = lerp(360, 250 + 190 * tile, toIcon)
+  const bh = lerp(120, 644 * tile, toIcon),
+    bw = lerp(12, 120 * tile, toIcon)
   S($('b-bar'), {
     left: bx + 'px',
     top: by + 'px',
@@ -115,7 +116,7 @@ function sceneB(t) {
     height: bh + 'px',
     opacity: barIn * blink * (1 - E.outCubic(seg(t, 9.4, 9.8))),
     transform: `scaleY(${barIn})`,
-    borderRadius: lerp(4, 7, toIcon) + 'px',
+    borderRadius: lerp(4, 60 * tile, toIcon) + 'px',
   })
   S($('b-icon'), {
     opacity: E.outCubic(seg(t, 8.95, 9.4)),

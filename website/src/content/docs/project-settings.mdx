@@ -41,7 +41,7 @@ Only set a value when the one Astro Editor found is wrong. A detected value foll
 
 ## The project
 
-![The Project page of Project Settings, with the project's icon and name, a line saying how many collections were read from the content config, then the MDX components folders, the image settings and the content folder](../../assets/project-settings-project.png)
+![The Project page of Project Settings, with the project's icon and name, a line saying how many collections were read from the content config, then the MDX components folders, the image settings and the content folder](../../assets/project-settings-project.screenshot.png)
 
 The project page says which content config was read and how many collections it has. It can show two warnings:
 
@@ -72,7 +72,7 @@ These are the defaults for every collection, and each collection can change them
 
 ### Git
 
-![The Git section of Project Settings, with the Git panel switched on, then the git program and version, the repository, branch, a Check remote button, who commits are made as, and the hooks](../../assets/project-settings-git.png)
+![The Git section of Project Settings, with the Git panel switched on, then the git program and version, the repository, branch, a Check remote button, who commits are made as, and the hooks](../../assets/project-settings-git.screenshot.png)
 
 **Git panel** (experimental): off by default. When it's on, the right sidebar gets a [Git tab](/git/) for committing the open file with its images, and pushing. While it's off, Astro Editor runs no git at all for the project.
 
@@ -105,7 +105,7 @@ If you have settings saved for collections your content config no longer has, th
 
 ## Collections
 
-![The page for the articles collection: where it comes from, its folder, the toggle to show files Astro skips, its sort order, and the new file type and name pattern, marked Set by you](../../assets/project-settings-collection.png)
+![The page for the articles collection: where it comes from, its folder, the toggle to show files Astro skips, its sort order, and the new file type and name pattern, marked Set by you](../../assets/project-settings-collection.screenshot.png)
 
 The top of a collection's page says where it comes from, such as `glob()` in `src/content.config.ts`. Anything wrong is shown under it. An error means the collection can't be used properly. A warning means it works, but Astro Editor has less to go on.
 
@@ -132,7 +132,7 @@ Collections spread into the content config from another file, as in `{ blog, ...
 
 **Show files Astro skips**: off by default, so Markdown files in the folder that the loader's pattern leaves out aren't shown. Turn it on to see them dimmed, which suits drafts kept out of the site as `_draft.md`. Dimmed files open and edit like any other, but they aren't entries, so the [Content Finder](/editor/links/#internal-links) and reference pickers don't offer them.
 
-**Sort**: how the file list is sorted until you [change it there](/file-management/drafts-filtering-and-sorting/#sorting). By default, files are sorted by published date, newest first.
+**Sort**: how the file list is sorted until you [change it there](/file-management/drafts-filtering-and-sorting/#sorting). By default, files are sorted by published date, newest first, except in a Starlight site's docs, which are sorted by `sidebar.order`, then file name.
 
 ### New files
 
@@ -169,7 +169,7 @@ To rename any file by the pattern, use the **Rename File from Pattern** command.
 
 ### Frontmatter
 
-![The articles collection's frontmatter fields, each detected in its schema, its image and link settings, and the start of its schema, listing each field with its type and how the frontmatter panel shows it](../../assets/project-settings-frontmatter.png)
+![Part of the page for the books collection: its published date and draft fields, set to dateRead and draftBookReview and marked Set by you, then its image and link settings and the start of its schema, listing each field with its type and how the frontmatter panel shows it](../../assets/project-settings-frontmatter.screenshot.png)
 
 Which frontmatter field to treat as each [special field](/frontmatter/special-fields/), when the one Astro Editor detects isn't right. Each one lists the schema's fields of the right type, or without a generated schema, the fields the collection's files have.
 

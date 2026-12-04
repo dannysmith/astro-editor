@@ -7,17 +7,10 @@ import { useFileContentQuery } from '../queries/useFileContentQuery'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
 import type { FileEntry } from '@/types'
+import { makeFileEntry } from '@/test/fixtures'
+import { commandError, mockCommands, type CommandHandlers } from '@/test/ipc'
 
-const fileEntry = (id: string): FileEntry => ({
-  id,
-  name: `${id}.md`,
-  path: `/test/content/blog/${id}.md`,
-  extension: 'md',
-  collection: 'blog',
-  last_modified: null,
-  frontmatter: null,
-  is_entry: true,
-})
+const fileEntry = (name: string) => makeFileEntry(`blog/${name}`)
 
 function renderActions(queryClient = new QueryClient()) {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
@@ -26,16 +19,29 @@ function renderActions(queryClient = new QueryClient()) {
   return renderHook(() => useEditorActions(), { wrapper }).result.current
 }
 
-/** Makes save_markdown_content wait until the returned function is called. */
+type Save = NonNullable<CommandHandlers['saveMarkdownContent']>
+
+/** Answers saves with `save`, and lets a failed save write its recovery data */
+function stubSave(save: Save) {
+  mockCommands({
+    saveMarkdownContent: save,
+    saveRecoveryData: () => null,
+    saveCrashReport: () => null,
+  })
+}
+
+/** Makes the save wait until the returned function is called */
 function holdSave(outcome: 'resolve' | 'reject') {
   let release = () => {}
-  globalThis.mockTauri.invoke.mockImplementation((cmd: string) => {
-    if (cmd !== 'save_markdown_content') return Promise.resolve(null)
-    return new Promise((resolve, reject) => {
-      release = () =>
-        outcome === 'resolve' ? resolve(null) : reject(new Error('disk full'))
-    })
-  })
+  stubSave(
+    () =>
+      new Promise<string>((resolve, reject) => {
+        release = () =>
+          outcome === 'resolve'
+            ? resolve('')
+            : void commandError('disk full').catch(reject)
+      })
+  )
   return () => release()
 }
 
@@ -53,8 +59,7 @@ function switchToSecondFile() {
 
 describe('useEditorActions.saveFile when the file changes mid-save', () => {
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    useProjectStore.setState({ projectPath: '/test' })
+    useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       isLoaded: true,
       currentFile: fileEntry('first'),
@@ -77,7 +82,7 @@ describe('useEditorActions.saveFile when the file changes mid-save', () => {
     release()
     await saving
 
-    expect(useEditorStore.getState().currentFile?.id).toBe('second')
+    expect(useEditorStore.getState().currentFile?.id).toBe('blog/second')
     expect(useEditorStore.getState().isDirty).toBe(false)
   })
 
@@ -102,6 +107,8 @@ describe('useEditorActions.saveFile when the file changes mid-save', () => {
 
   it('keeps recovery data for the file that failed, not the open one', async () => {
     const release = holdSave('reject')
+    const saveRecoveryData = vi.fn(() => null)
+    mockCommands({ saveRecoveryData })
     const { saveFile } = renderActions()
 
     const saving = saveFile(false)
@@ -109,31 +116,28 @@ describe('useEditorActions.saveFile when the file changes mid-save', () => {
     release()
     await saving
 
-    const recoveryCall = globalThis.mockTauri.invoke.mock.calls.find(
-      ([cmd]) => cmd === 'save_recovery_data'
+    expect(saveRecoveryData).toHaveBeenCalledWith(
+      expect.objectContaining({
+        originalFilePath: fileEntry('first').path,
+        editorContent: 'First file edit',
+      })
     )
-    expect(recoveryCall).toBeDefined()
-    const { data: recovery } = recoveryCall![1] as {
-      data: { originalFilePath: string; editorContent: string }
-    }
-    expect(recovery.originalFilePath).toBe('/test/content/blog/first.md')
-    expect(recovery.editorContent).toBe('First file edit')
     expect(useEditorStore.getState().isDirty).toBe(false)
   })
 
   it('leaves a file opened while recovery data is being written', async () => {
-    globalThis.mockTauri.invoke.mockImplementation((cmd: string) => {
-      if (cmd === 'save_markdown_content') {
-        return Promise.reject(new Error('disk full'))
-      }
-      if (cmd === 'save_recovery_data') switchToSecondFile()
-      return Promise.resolve(null)
+    stubSave(() => commandError('disk full'))
+    mockCommands({
+      saveRecoveryData: () => {
+        switchToSecondFile()
+        return null
+      },
     })
     const { saveFile } = renderActions()
 
     await saveFile(false)
 
-    expect(useEditorStore.getState().currentFile?.id).toBe('second')
+    expect(useEditorStore.getState().currentFile?.id).toBe('blog/second')
     expect(useEditorStore.getState().isDirty).toBe(false)
   })
 
@@ -155,8 +159,7 @@ describe('useEditorActions.saveFile when the file changes mid-save', () => {
 
 describe('useEditorActions.saveFile when the same file changes mid-save', () => {
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    useProjectStore.setState({ projectPath: '/test' })
+    useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       isLoaded: true,
       currentFile: fileEntry('first'),
@@ -207,8 +210,7 @@ describe('useEditorActions.saveFile with edited frontmatter', () => {
   const loaded = { title: 'Hello', pubDate: '2024-06-15T14:30:00Z' }
 
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    useProjectStore.setState({ projectPath: '/test' })
+    useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       isLoaded: true,
       currentFile: fileEntry('first'),
@@ -223,15 +225,11 @@ describe('useEditorActions.saveFile with edited frontmatter', () => {
   })
 
   async function save() {
-    const { saveFile } = renderActions()
-    await saveFile(false)
-    const call = globalThis.mockTauri.invoke.mock.calls.find(
-      ([cmd]) => cmd === 'save_markdown_content'
-    )
-    return call![1] as {
-      frontmatter: Record<string, unknown> | null
-      rawFrontmatter: string | null
-    }
+    const saveMarkdownContent = vi.fn<Save>(() => '')
+    stubSave(saveMarkdownContent)
+    await renderActions().saveFile(false)
+    const [, frontmatter, rawFrontmatter] = saveMarkdownContent.mock.calls[0]!
+    return { frontmatter, rawFrontmatter }
   }
 
   it('writes the original text when the values are back to what was loaded', async () => {
@@ -256,13 +254,13 @@ describe('useEditorActions.saveFile with edited frontmatter', () => {
 })
 
 describe('useEditorActions.saveFile and the sidebar listing', () => {
-  const listingKey = ['project', '/test', 'blog', 'directory', 'root']
+  const listingKey = ['project', '/site', 'blog', 'directory', 'root']
   const listed = { ...fileEntry('first'), last_modified: 1 }
   const other = { ...fileEntry('other'), last_modified: 1 }
 
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    useProjectStore.setState({ projectPath: '/test' })
+    stubSave(() => '')
+    useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       isLoaded: true,
       currentFile: fileEntry('first'),
@@ -310,7 +308,7 @@ describe('useEditorActions.saveFile and the sidebar listing', () => {
 
   it('leaves listings without the saved file alone', async () => {
     const { queryClient, saving } = saveWithListing(false)
-    const otherFolder = ['project', '/test', 'blog', 'directory', '2024']
+    const otherFolder = ['project', '/site', 'blog', 'directory', '2024']
     const otherListing = { subdirectories: [], files: [other] }
     queryClient.setQueryData(otherFolder, otherListing)
     const updatedAt = queryClient.getQueryState(otherFolder)!.dataUpdatedAt
@@ -333,8 +331,7 @@ describe('useEditorActions.saveFile and the sidebar listing', () => {
 
 describe('useEditorActions.saveFile when saves overlap', () => {
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    useProjectStore.setState({ projectPath: '/test' })
+    useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       isLoaded: true,
       currentFile: fileEntry('first'),
@@ -351,14 +348,11 @@ describe('useEditorActions.saveFile when saves overlap', () => {
   it('writes them in the order they were asked for', async () => {
     const written: string[] = []
     let finishFirst = () => {}
-    globalThis.mockTauri.invoke.mockImplementation(
-      (cmd: string, args?: unknown) => {
-        if (cmd !== 'save_markdown_content') return Promise.resolve(null)
-        written.push((args as { content: string }).content)
-        if (written.length > 1) return Promise.resolve(null)
-        return new Promise(resolve => (finishFirst = () => resolve(null)))
-      }
-    )
+    stubSave((_path, _frontmatter, _raw, content) => {
+      written.push(content)
+      if (written.length > 1) return ''
+      return new Promise(resolve => (finishFirst = () => resolve('')))
+    })
     const { saveFile } = renderActions()
 
     const first = saveFile(false)
@@ -377,15 +371,20 @@ describe('useEditorActions.saveFile when saves overlap', () => {
 
   it('reads the file only after a save under way has landed', async () => {
     const release = holdSave('resolve')
+    const parseMarkdownContent = vi.fn(() => ({
+      frontmatter: {},
+      content: 'Body',
+      raw_frontmatter: '',
+      imports: '',
+      frontmatter_error: null,
+    }))
+    mockCommands({ parseMarkdownContent })
     const queryClient = new QueryClient()
     const { saveFile } = renderActions(queryClient)
-    const reads = () =>
-      globalThis.mockTauri.invoke.mock.calls.filter(
-        ([cmd]) => cmd === 'parse_markdown_content'
-      )
+    const reads = () => parseMarkdownContent.mock.calls
 
     const saving = saveFile(false)
-    renderHook(() => useFileContentQuery('/test', fileEntry('first').path), {
+    renderHook(() => useFileContentQuery('/site', fileEntry('first').path), {
       wrapper: ({ children }: { children: React.ReactNode }) => (
         <QueryClientProvider client={queryClient}>
           {children}
@@ -402,9 +401,11 @@ describe('useEditorActions.saveFile when saves overlap', () => {
 })
 
 describe('useEditorActions.saveFile and what it may write', () => {
+  const saveMarkdownContent = vi.fn<Save>(() => '')
+
   beforeEach(() => {
-    globalThis.mockTauri.reset()
-    useProjectStore.setState({ projectPath: '/test' })
+    stubSave(saveMarkdownContent)
+    useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       currentFile: fileEntry('first'),
       editorContent: 'Body',
@@ -420,24 +421,27 @@ describe('useEditorActions.saveFile and what it may write', () => {
     })
   })
 
-  const saveCall = () =>
-    globalThis.mockTauri.invoke.mock.calls.find(
-      ([cmd]) => cmd === 'save_markdown_content'
-    )
-
   it('writes nothing before the file has loaded', async () => {
     useEditorStore.setState({ isLoaded: false })
 
     await renderActions().saveFile(false)
 
-    expect(saveCall()).toBeUndefined()
+    expect(saveMarkdownContent).not.toHaveBeenCalled()
+  })
+
+  it("writes the file's MDX imports with its body", async () => {
+    const imports =
+      "import { Aside } from 'astro:components'\nimport {\n  Foo,\n  Bar\n} from './utils'"
+    useEditorStore.setState({ imports })
+
+    await renderActions().saveFile(false)
+
+    expect(saveMarkdownContent.mock.calls[0]![4]).toBe(imports)
   })
 
   it('keeps the frontmatter the save wrote as what is on disk', async () => {
     const written = '---\ntitle: B\n---'
-    globalThis.mockTauri.invoke.mockImplementation((cmd: string) =>
-      Promise.resolve(cmd === 'save_markdown_content' ? written : null)
-    )
+    saveMarkdownContent.mockReturnValue(written)
     useEditorStore.setState({
       rawFrontmatter: '---\ntitle: A\n---',
       frontmatterBaseline: {

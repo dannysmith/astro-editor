@@ -1,16 +1,13 @@
-//! Tests over the content files in `test/`: the MDX corpus in
-//! `test/mdx-imports/` and the frontmatter corpus in `test/frontmatter/`
+//! Tests over the content files in `test-data/`: the MDX corpus in
+//! `test-data/mdx-imports/` and the frontmatter corpus in `test-data/frontmatter/`
 
 use super::*;
+use crate::test_support::{check_snapshot, test_data};
 use std::path::{Path, PathBuf};
 
 /// What `save_markdown_content` writes when the frontmatter hasn't been edited
 fn save_unchanged(parsed: &MarkdownContent) -> String {
     assemble(&parsed.raw_frontmatter, &parsed.imports, &parsed.content)
-}
-
-fn test_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../test")
 }
 
 /// The files under `dir` with one of `extensions`, sorted
@@ -28,36 +25,15 @@ fn files(dir: &Path, extensions: &[&str]) -> Vec<PathBuf> {
     paths
 }
 
-/// A file's path from `test/`
+/// A file's path from `test-data/`
 fn name(path: &Path) -> String {
-    path.strip_prefix(test_dir())
+    path.strip_prefix(test_data())
         .unwrap()
         .to_string_lossy()
         .into_owned()
 }
 
-/// Checks `actual` against the snapshot in `path`, or with `UPDATE_SNAPSHOTS`
-/// set, writes it there. Sections start with `=== `, and the first that
-/// differs is shown
-fn check_snapshot(path: &Path, actual: String) {
-    if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
-        std::fs::write(path, actual).unwrap();
-        return;
-    }
-    let expected = std::fs::read_to_string(path).unwrap_or_default();
-    let sections = |text: &str| text.split("\n=== ").map(String::from).collect::<Vec<_>>();
-    let first_difference = sections(&actual)
-        .into_iter()
-        .zip(sections(&expected))
-        .find(|(a, e)| a != e);
-    assert!(
-        actual == expected,
-        "{} differs, first at:\n{first_difference:#?}\nIf that's intended, rerun with UPDATE_SNAPSHOTS=1 and review the diff.",
-        name(path)
-    );
-}
-
-/// Runs the MDX files in `test/mdx-imports` through reading and saving
+/// Runs the MDX files in `test-data/mdx-imports` through reading and saving
 mod mdx_corpus_tests {
     use super::*;
 
@@ -69,10 +45,10 @@ mod mdx_corpus_tests {
 
     #[test]
     fn saving_an_unchanged_file_reads_back_the_same() {
-        for path in files(&test_dir().join("mdx-imports"), &["mdx"]) {
+        for path in files(&test_data().join("mdx-imports"), &["mdx"]) {
             let name = name(&path);
             let original = std::fs::read_to_string(&path).unwrap();
-            let parsed = parse_frontmatter(&original);
+            let parsed = parse_frontmatter(&original, is_mdx(&path));
             let saved = save_unchanged(&parsed);
 
             // Only the blank lines between frontmatter, block and body may change
@@ -81,7 +57,7 @@ mod mdx_corpus_tests {
                 non_blank_lines(&original),
                 "{name}: saving changed more than blank lines"
             );
-            let reread = parse_frontmatter(&saved);
+            let reread = parse_frontmatter(&saved, is_mdx(&path));
             assert_eq!(reread.imports, parsed.imports, "{name}: block changed");
             assert_eq!(reread.content, parsed.content, "{name}: body changed");
         }
@@ -97,8 +73,8 @@ mod mdx_corpus_tests {
              # that counts as already imported. Checked by `mdx_corpus_tests` in\n\
              # `src-tauri/src/frontmatter/corpus_tests.rs`.\n",
         );
-        for path in files(&test_dir().join("mdx-imports/files"), &["mdx"]) {
-            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap());
+        for path in files(&test_data().join("mdx-imports/files"), &["mdx"]) {
+            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap(), is_mdx(&path));
             let block = if parsed.imports.is_empty() {
                 "(none)"
             } else {
@@ -112,11 +88,11 @@ mod mdx_corpus_tests {
                 actual.push_str(&format!("--- further down\n{}\n", esm.text));
             }
         }
-        check_snapshot(&test_dir().join("mdx-imports/files/blocks.txt"), actual);
+        check_snapshot(&test_data().join("mdx-imports/files/blocks.txt"), actual);
     }
 }
 
-/// Tests over the frontmatter corpus in `test/frontmatter/` (see its README)
+/// Tests over the frontmatter corpus in `test-data/frontmatter/` (see its README)
 mod frontmatter_corpus_tests {
     use super::*;
 
@@ -130,15 +106,15 @@ mod frontmatter_corpus_tests {
     /// around the block may change
     #[test]
     fn saving_unchanged_writes_the_file_back_as_it_was() {
-        let mut files = content_files(&test_dir().join("frontmatter/files"));
-        files.extend(content_files(&test_dir().join("mdx-imports/files")));
+        let mut files = content_files(&test_data().join("frontmatter/files"));
+        files.extend(content_files(&test_data().join("mdx-imports/files")));
         let mut failures = vec![];
         for path in files {
             // Files are read with LF line endings, and saved with them
             let original = std::fs::read_to_string(&path)
                 .unwrap()
                 .replace("\r\n", "\n");
-            let parsed = parse_frontmatter(&original);
+            let parsed = parse_frontmatter(&original, is_mdx(&path));
             if parsed.imports.is_empty() && save_unchanged(&parsed) != original {
                 failures.push(name(&path));
             }
@@ -159,8 +135,8 @@ mod frontmatter_corpus_tests {
             "# What the frontmatter of each file in files/ reads as. Checked by\n\
              # `frontmatter_corpus_tests` in `src-tauri/src/frontmatter/corpus_tests.rs`.\n",
         );
-        for path in content_files(&test_dir().join("frontmatter/files")) {
-            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap());
+        for path in content_files(&test_data().join("frontmatter/files")) {
+            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap(), is_mdx(&path));
             let values = match parsed.frontmatter_error {
                 _ if parsed.raw_frontmatter.is_empty() => "(no frontmatter)".to_string(),
                 Some(e) => format!("(unreadable) {e}"),
@@ -170,7 +146,7 @@ mod frontmatter_corpus_tests {
             let name = name.strip_prefix("frontmatter/files/").unwrap();
             actual.push_str(&format!("\n=== {name}\n{values}\n"));
         }
-        check_snapshot(&test_dir().join("frontmatter/values.txt"), actual);
+        check_snapshot(&test_data().join("frontmatter/values.txt"), actual);
     }
 
     /// A changed value, as an edit in the frontmatter panel might make it
@@ -207,13 +183,13 @@ mod frontmatter_corpus_tests {
     /// every line of the other keys, in order
     #[test]
     fn edits_change_only_the_keys_edited() {
-        let mut files = content_files(&test_dir().join("frontmatter/files"));
-        files.extend(content_files(&test_dir().join("mdx-imports/files")));
+        let mut files = content_files(&test_data().join("frontmatter/files"));
+        files.extend(content_files(&test_data().join("mdx-imports/files")));
         let schema = FrontmatterSchema::default();
         let mut edits = 0;
         for path in files {
             let name = name(&path);
-            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap());
+            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap(), is_mdx(&path));
             if parsed.raw_frontmatter.is_empty() || parsed.frontmatter_error.is_some() {
                 continue;
             }
@@ -221,8 +197,13 @@ mod frontmatter_corpus_tests {
             let old = &parsed.frontmatter;
             let block = find_block(raw.lines()).unwrap();
             let lines: Vec<&str> = raw.lines().collect();
-            // Files whose keys can't be split apart are written whole
+            // Files whose keys can't be split apart are written whole, which
+            // should only be those with an alias to an anchor in another key
             let entries = write::split(&lines[block.yaml_line..lines.len() - 1]).map(|s| s.entries);
+            assert!(
+                entries.is_some() || name.contains("anchors"),
+                "{name}: its keys can't be split apart"
+            );
 
             let check = |new: &IndexMap<String, Value>, key: &str, deleted: bool| {
                 let written = write_block(raw, new, &schema, false)
@@ -233,18 +214,24 @@ mod frontmatter_corpus_tests {
                     "{name} [{key}] reads back differently:\n{written}"
                 );
                 let Some(entries) = &entries else { return };
-                // Blank lines are left out: one that separated a deleted key
-                // from the next goes with it
+                // The lines that may change: an edited key's own lines, but not
+                // the blank lines after it, or a deleted key's with its comments
+                let changes = |e: &write::Entry, line: &str| {
+                    let blank = e.lines.iter().rev().take_while(|l| l.trim().is_empty());
+                    let own = if deleted {
+                        &e.lines[..]
+                    } else {
+                        &e.lines[..e.lines.len() - blank.count()]
+                    };
+                    let has = |lines: &[&str]| lines.iter().any(|l| std::ptr::eq(*l, line));
+                    e.key == key && (has(own) || deleted && has(&e.lead))
+                };
                 let kept: Vec<&str> = lines
                     .iter()
-                    .filter(|line| !line.trim().is_empty())
-                    .filter(|line| {
-                        !entries.iter().any(|e| {
-                            e.key == key
-                                && (e.lines.iter().any(|l| std::ptr::eq(*l, **line))
-                                    || deleted && e.lead.iter().any(|l| std::ptr::eq(*l, **line)))
-                        })
-                    })
+                    // Blank lines can move when a key is deleted: one that
+                    // separated the last key from the one before goes with it
+                    .filter(|line| !(deleted && line.trim().is_empty()))
+                    .filter(|line| !entries.iter().any(|e| changes(e, line)))
                     .copied()
                     .collect();
                 let written_lines: Vec<&str> = written.lines().collect();
@@ -277,11 +264,11 @@ mod frontmatter_corpus_tests {
     /// schema here is each file's keys backwards, leaving out its last two
     #[test]
     fn reordering_moves_keys_with_their_text() {
-        let files = content_files(&test_dir().join("frontmatter/files"));
+        let files = content_files(&test_data().join("frontmatter/files"));
         let mut reordered = 0;
         for path in files {
             let name = name(&path);
-            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap());
+            let parsed = parse_frontmatter(&std::fs::read_to_string(&path).unwrap(), is_mdx(&path));
             let old = &parsed.frontmatter;
             if old.len() < 3 || parsed.frontmatter_error.is_some() {
                 continue;

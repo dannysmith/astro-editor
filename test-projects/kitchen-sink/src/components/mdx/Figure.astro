@@ -1,0 +1,19 @@
+---
+// An image with an optional caption. Wide figures break out of the text column
+import { Image } from 'astro:assets'
+import type { ImageMetadata } from 'astro'
+
+interface Props {
+  image: ImageMetadata
+  alt: string
+  caption?: string
+  wide?: boolean
+}
+
+const { image, alt, caption, wide = false } = Astro.props
+---
+
+<figure class:list={{ wide }}>
+  <Image src={image} alt={alt} />
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>

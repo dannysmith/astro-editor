@@ -1,24 +1,11 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { EditorState } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { describe, it, expect } from 'vitest'
 import { undo, undoDepth } from '@codemirror/commands'
 import { loadDocument, undoHistory } from './load-document'
+import { makeEditor } from '@/test/editor'
 
-// Destroyed after each test: jsdom can't run the layout a live view measures
-const views: EditorView[] = []
-const editor = (doc: string) => {
-  const view = new EditorView({
-    state: EditorState.create({ doc, extensions: [undoHistory()] }),
-  })
-  views.push(view)
-  return view
-}
+const editor = (doc: string) => makeEditor(doc, { extensions: undoHistory() })
 
 describe('loadDocument', () => {
-  afterEach(() => {
-    views.splice(0).forEach(view => view.destroy())
-  })
-
   it("keeps undo from reaching the previous file's text", () => {
     const view = editor('File A')
     view.dispatch({ changes: { from: 6, insert: ' typed' } })

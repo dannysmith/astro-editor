@@ -18,16 +18,17 @@ export default [
       'video/chapters/',
     ],
   },
-  // The video pipeline scripts run in Node, and pass callbacks that run in the
-  // browser page to Playwright's page.evaluate().
+  // The video pipeline and image composing scripts run in Node, and pass
+  // callbacks that run in the browser page to Playwright's page.evaluate().
   {
-    files: ['video/**/*.mjs'],
+    files: ['video/**/*.mjs', 'scripts/**/*.mjs'],
     languageOptions: {
       globals: {
         process: 'readonly',
         console: 'readonly',
         Buffer: 'readonly',
         window: 'readonly',
+        document: 'readonly',
       },
     },
   },

@@ -1,0 +1,68 @@
+---
+title: Every component on the site
+description: One of each MDX component, imported in each of the ways a site might.
+pubDate: 2026-01-09
+tags: [components, mdx]
+author: priya-shah
+---
+
+import Callout from '../../components/mdx/Callout.astro'
+import Figure from '@/components/mdx/Figure.astro'
+import { GearRatio, PartsList, Poll, Spoiler, TorqueSpec, UpdateNote } from '@/components/mdx'
+import { AuthorCard, Center, ColorPalette, ProgressBar, RelatedPost, WorkshopSession, YouTube } from '@/components/mdx'
+import square from '../../assets/articles/2026-01-09-square.png'
+import portrait from '../../assets/articles/2026-01-09-portrait.jpg'
+import { getEntry } from 'astro:content'
+
+export const puncture = await getEntry('articles', '2026-11-20-fixing-a-puncture')
+export const priya = await getEntry('authors', 'priya-shah')
+
+> Good for testing: the MDX component builder (⌘/), the imports it adds, highlighting of JSX, and `astro build` catching a wrong import. Every component in `src/components/mdx/` is used here once or more.
+
+The imports above use a relative path, the `@/` alias for one file, the barrel in `src/components/mdx/index.ts`, image imports and `getEntry` exports, so there's an example of each to compare against what the builder writes.
+
+## Astro components
+
+<Callout>A note, with the default type and title.</Callout>
+
+<Callout type="tip" title="Check the tyre first">
+Most "punctures" are a thorn still in the tyre. Run your fingers round the inside before fitting a new tube.
+</Callout>
+
+<Callout type="warning">Never ride with a brake you haven't tested.</Callout>
+
+<Center>Centred text, from a component with a slot and no props.</Center>
+
+<Figure image={square} alt="The square test image" caption="An imported image with a caption" />
+
+<Figure image={portrait} alt="The portrait test image" wide />
+
+<RelatedPost post={puncture} />
+
+<AuthorCard author={priya} />
+
+<ProgressBar value={340} max={500} label="Bikes back on the road this year" />
+
+<ColorPalette colors={['#c2532b', '#2f7d6d', '#3d4a8a']} size="large" />
+
+<YouTube id="dQw4w9WgXcQ" start={30} title="A video, by its id" />
+
+<WorkshopSession date={new Date('2026-02-07')} spaces={10} bookingRequired level="improver" />
+
+## React
+
+<UpdateNote date={new Date('2026-01-20')}>The Saturday session now starts at ten.</UpdateNote>
+
+<PartsList items={['Inner tube', 'Tyre levers', 'Patch kit']} currency="GBP" total={14.5} />
+
+## Svelte
+
+<Poll question="Which session do you come to?" options={['Wednesday evening', 'Saturday', 'Both']} client:visible />
+
+<TorqueSpec bolt="Stem cap" torque={5} critical />
+
+## Vue
+
+<Spoiler label="What's the most common repair?">Brake pads, by a long way.</Spoiler>
+
+<GearRatio chainring={42} sprocket={16} wheel="650b" />

@@ -1,157 +1,85 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { EditorView } from '@codemirror/view'
-import { EditorState } from '@codemirror/state'
+import { describe, it, expect } from 'vitest'
+import { makeEditor } from '@/test/editor'
+import { useUIStore } from '@/store/uiStore'
 import { CommandRegistry } from './CommandRegistry'
-import { EditorCommandRegistry } from './types'
-
-// Mock CodeMirror
-const mockDispatch = vi.fn()
-const mockView = {
-  dispatch: mockDispatch,
-  state: EditorState.create({ doc: 'test content' }),
-} as unknown as EditorView
+import { createEditorCommandRegistry } from './editorCommands'
+import type { EditorCommandRegistry } from './types'
 
 describe('CommandRegistry', () => {
-  let registry: CommandRegistry
-  let mockCommands: EditorCommandRegistry
+  /** A registry of the editor's commands on a view of 'Hello world' */
+  const registered = (selection: { anchor: number; head?: number }) => {
+    const view = makeEditor('Hello world', { selection })
+    const registry = new CommandRegistry()
+    registry.register(createEditorCommandRegistry(), view)
+    return { registry, view }
+  }
 
-  beforeEach(() => {
-    registry = new CommandRegistry()
-    mockDispatch.mockClear()
+  it.each([
+    ['toggleBold', [], '**Hello** world'],
+    ['toggleItalic', [], '*Hello* world'],
+    ['createLink', [], '[Hello]() world'],
+    ['formatHeading', [2], '## Hello world'],
+  ] as const)('runs %s %j on the registered view', (command, args, after) => {
+    const { registry, view } = registered({ anchor: 0, head: 5 })
 
-    mockCommands = {
-      toggleBold: vi.fn(() => true),
-      toggleItalic: vi.fn(() => true),
-      createLink: vi.fn(() => true),
-      formatHeading: vi.fn((_level: number) => vi.fn(() => true)),
-      toggleFocusMode: vi.fn(() => true),
-      toggleTypewriterMode: vi.fn(() => true),
-    }
+    expect(registry.execute(command, ...args)).toBe(true)
+    expect(view.state.doc.toString()).toBe(after)
   })
 
-  describe('register', () => {
-    it('should register commands and editor view', () => {
-      registry.register(mockCommands, mockView)
+  it('toggles focus and typewriter mode', () => {
+    const { registry } = registered({ anchor: 0 })
 
-      expect(registry.isReady()).toBe(true)
-      expect(registry.getEditorView()).toBe(mockView)
-    })
+    registry.execute('toggleFocusMode')
+    registry.execute('toggleTypewriterMode')
+
+    expect(useUIStore.getState().focusModeEnabled).toBe(true)
+    expect(useUIStore.getState().typewriterModeEnabled).toBe(true)
   })
 
-  describe('unregister', () => {
-    it('should clear commands and editor view', () => {
-      registry.register(mockCommands, mockView)
-      registry.unregister()
-
-      expect(registry.isReady()).toBe(false)
-      expect(registry.getEditorView()).toBeNull()
+  it('runs nothing until registered or after unregistering', () => {
+    const view = makeEditor('Hello world', {
+      selection: { anchor: 0, head: 5 },
     })
+    const registry = new CommandRegistry()
+    expect(registry.isReady()).toBe(false)
+    expect(registry.execute('toggleBold')).toBe(false)
+
+    registry.register(createEditorCommandRegistry(), view)
+    expect(registry.isReady()).toBe(true)
+    expect(registry.getEditorView()).toBe(view)
+
+    registry.unregister()
+    expect(registry.isReady()).toBe(false)
+    expect(registry.getEditorView()).toBeNull()
+    expect(registry.execute('toggleBold')).toBe(false)
+    expect(view.state.doc.toString()).toBe('Hello world')
   })
 
-  describe('execute', () => {
-    beforeEach(() => {
-      registry.register(mockCommands, mockView)
-    })
+  it('returns false for a command the registry lacks', () => {
+    const commands: Partial<EditorCommandRegistry> =
+      createEditorCommandRegistry()
+    delete commands.toggleBold
+    const registry = new CommandRegistry()
+    registry.register(
+      commands as EditorCommandRegistry,
+      makeEditor('Hello world')
+    )
 
-    it('should execute toggleBold command', () => {
-      const result = registry.execute('toggleBold')
-
-      expect(result).toBe(true)
-      expect(mockCommands.toggleBold).toHaveBeenCalledWith(mockView)
-    })
-
-    it('should execute toggleItalic command', () => {
-      const result = registry.execute('toggleItalic')
-
-      expect(result).toBe(true)
-      expect(mockCommands.toggleItalic).toHaveBeenCalledWith(mockView)
-    })
-
-    it('should execute createLink command', () => {
-      const result = registry.execute('createLink')
-
-      expect(result).toBe(true)
-      expect(mockCommands.createLink).toHaveBeenCalledWith(mockView)
-    })
-
-    it('should handle formatHeading command with level argument', () => {
-      const mockHeadingCommand = vi.fn(() => true)
-      mockCommands.formatHeading = vi.fn(() => mockHeadingCommand)
-
-      const result = registry.execute('formatHeading', 1)
-
-      expect(result).toBe(true)
-      expect(mockCommands.formatHeading).toHaveBeenCalledWith(1)
-      expect(mockHeadingCommand).toHaveBeenCalledWith(mockView)
-    })
-
-    it('should return false when no commands are registered', () => {
-      registry.unregister()
-
-      const result = registry.execute('toggleBold')
-
-      expect(result).toBe(false)
-    })
-
-    it('should return false when command does not exist', () => {
-      // Remove a command to test non-existent command
-      // oxlint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-explicit-any
-      delete (mockCommands as any).toggleBold
-
-      const result = registry.execute('toggleBold')
-
-      expect(result).toBe(false)
-    })
-
-    it('should execute toggleTypewriterMode command', () => {
-      const result = registry.execute('toggleTypewriterMode')
-
-      expect(result).toBe(true)
-      expect(mockCommands.toggleTypewriterMode).toHaveBeenCalledWith(mockView)
-    })
-
-    it('should handle command execution errors gracefully', () => {
-      mockCommands.toggleBold = vi.fn(() => {
-        throw new Error('Test error')
-      })
-
-      const result = registry.execute('toggleBold')
-
-      expect(result).toBe(false)
-    })
+    expect(registry.execute('toggleBold')).toBe(false)
   })
 
-  describe('isReady', () => {
-    it('should return false when not registered', () => {
-      expect(registry.isReady()).toBe(false)
-    })
+  it('returns false instead of throwing when a command fails', () => {
+    const registry = new CommandRegistry()
+    registry.register(
+      {
+        ...createEditorCommandRegistry(),
+        toggleBold: () => {
+          throw new Error('Broken command')
+        },
+      },
+      makeEditor('Hello world')
+    )
 
-    it('should return true when registered', () => {
-      registry.register(mockCommands, mockView)
-      expect(registry.isReady()).toBe(true)
-    })
-
-    it('should return false after unregistering', () => {
-      registry.register(mockCommands, mockView)
-      registry.unregister()
-      expect(registry.isReady()).toBe(false)
-    })
-  })
-
-  describe('getEditorView', () => {
-    it('should return null when not registered', () => {
-      expect(registry.getEditorView()).toBeNull()
-    })
-
-    it('should return editor view when registered', () => {
-      registry.register(mockCommands, mockView)
-      expect(registry.getEditorView()).toBe(mockView)
-    })
-
-    it('should return null after unregistering', () => {
-      registry.register(mockCommands, mockView)
-      registry.unregister()
-      expect(registry.getEditorView()).toBeNull()
-    })
+    expect(registry.execute('toggleBold')).toBe(false)
   })
 })

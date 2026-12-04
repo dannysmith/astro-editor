@@ -1,0 +1,14 @@
+---
+// A highlighted note in a post
+interface Props {
+  kind?: 'note' | 'tip'
+  title?: string
+}
+
+const { kind = 'note', title } = Astro.props
+---
+
+<aside class={kind}>
+  {title && <strong>{title}</strong>}
+  <slot />
+</aside>

@@ -8,9 +8,10 @@ import word from './fixtures/word.html?raw'
 const fixtures = { safari, chrome, textedit, word }
 
 describe('htmlToMarkdown', () => {
-  // The sample article (docs/tasks-todo paste testing) copied from each
-  // source, as WebKit gave it to the paste event. Its .md beside it is what
-  // it pastes as
+  // One sample article, written to exercise each formatting rule (headings,
+  // bold and italic, links, lists, code, Markdown characters to escape),
+  // copied from each source as WebKit gave it to the paste event. Its .md
+  // beside it is what it pastes as
   it.each(Object.entries(fixtures))(
     'converts the sample article copied from %s',
     async (source, html) => {

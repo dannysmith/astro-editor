@@ -6,7 +6,7 @@ import { Toaster as Sonner, ToasterProps } from 'sonner'
 // Show toasts with `toast` from @/lib/toast, not from sonner directly.
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme()
+  const { theme } = useTheme()
 
   return (
     <Sonner

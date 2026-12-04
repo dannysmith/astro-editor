@@ -9,7 +9,7 @@
 //! collection's `schema` source goes to `parser.rs`, which finds its `image()`
 //! and `reference()` helpers.
 //!
-//! See `docs/developer/app-data.md`.
+//! See `docs/developer/project-scan.md`.
 
 pub mod pattern;
 

@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!--
+    Astro Editor's app icon. Every other copy of it is generated from this file
+    (and icon-display.png): see icons/README.md.
+
+    Inside #art everything is drawn on the tile itself, 1024 units square, y down.
+    #art then places the tile on the macOS icon grid: 824px, centred, with a drop shadow.
+
+    Other tools read this file, so keep the ids, and keep the paths written with
+    absolute M, L, C and Z commands:
+      #tile    the tile's outline (Apple's shape)
+      #star    one four-point star, 1 unit from its centre to each point
+      #stars   the stars: #star moved and sized with translate(x y) scale(width/2 height/2)
+      #cursor  the cursor, a capsule
+  -->
+  <defs>
+    <path id="tile" d="M349.1,0 L674.9,0 C847.3,0 900,35.1 944.4,79.6 C988.9,124 1024,176.7 1024,349.1 L1024,674.9 C1024,847.3 988.9,900 944.4,944.4 C900,988.9 847.3,1024 674.9,1024 L349.1,1024 C176.7,1024 124,988.9 79.6,944.4 C35.1,900 0,847.3 0,674.9 L0,349.1 C0,176.7 35.1,124 79.6,79.6 C124,35.1 176.7,0 349.1,0 Z"/>
+    <path id="star" d="M0.0158,-0.9184 C0.1294,-0.3825 0.3825,-0.1294 0.9184,-0.0158 C0.9723,-0.0054 0.9723,0.0054 0.9184,0.0158 C0.3825,0.1294 0.1294,0.3825 0.0158,0.9184 C0.0054,0.9723 -0.0054,0.9723 -0.0158,0.9184 C-0.1294,0.3825 -0.3825,0.1294 -0.9184,0.0158 C-0.9723,0.0054 -0.9723,-0.0054 -0.9184,-0.0158 C-0.3825,-0.1294 -0.1294,-0.3825 -0.0158,-0.9184 C-0.0054,-0.9723 0.0054,-0.9723 0.0158,-0.9184 Z"/>
+    <clipPath id="tile-clip">
+      <use href="#tile"/>
+    </clipPath>
+
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#253a70"/>
+      <stop offset="0.55" stop-color="#122249"/>
+      <stop offset="1" stop-color="#040f30"/>
+    </linearGradient>
+    <!-- Light from above the tile -->
+    <radialGradient id="sheen" cx="0.5" cy="-0.1" r="0.9">
+      <stop offset="0" stop-color="#6c8fe0" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#6c8fe0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="star-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dbe7ff"/>
+    </linearGradient>
+    <linearGradient id="cursor-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2ad2ff"/>
+      <stop offset="1" stop-color="#008cff"/>
+    </linearGradient>
+
+    <!-- The soft shadow under the stars and cursor, on the tile -->
+    <filter id="lift" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#000a24" flood-opacity="0.38"/>
+    </filter>
+    <!-- The tile's drop shadow, on the icon grid -->
+    <filter id="tile-shadow" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#tile-shadow)">
+    <g id="art" transform="translate(100 100) scale(0.8046875)">
+      <g clip-path="url(#tile-clip)">
+        <use href="#tile" fill="url(#background)"/>
+        <use href="#tile" fill="url(#sheen)"/>
+        <g filter="url(#lift)">
+          <g id="stars" fill="url(#star-fill)">
+            <use href="#star" transform="translate(352 512) scale(178 192)"/>
+            <use href="#star" transform="translate(510 270) scale(92 100)"/>
+            <use href="#star" transform="translate(496 766) scale(68 74)"/>
+          </g>
+          <rect id="cursor" x="702" y="190" width="120" height="644" rx="60" fill="url(#cursor-fill)"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

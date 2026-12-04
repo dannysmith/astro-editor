@@ -62,183 +62,93 @@ pub fn validate_project_path(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::{Path, PathBuf};
+    use std::fs;
 
     #[test]
-    fn test_normalize_unix_path() {
-        let path = Path::new("/Users/danny/projects/test");
-        assert_eq!(
-            normalize_path_for_serialization(path),
-            "/Users/danny/projects/test"
-        );
+    fn writes_paths_with_forward_slashes() {
+        let cases = [
+            ("/Users/danny/projects/test", "/Users/danny/projects/test"),
+            ("posts/2024/my-post.md", "posts/2024/my-post.md"),
+            (
+                r"C:\Users\danny\projects\test",
+                "C:/Users/danny/projects/test",
+            ),
+            (
+                r"C:\Users/danny\projects/test",
+                "C:/Users/danny/projects/test",
+            ),
+            (
+                r"posts\2024\01\15\my-first-post.md",
+                "posts/2024/01/15/my-first-post.md",
+            ),
+            (
+                r"C:\Users\Some User\My Documents\project",
+                "C:/Users/Some User/My Documents/project",
+            ),
+            ("/", "/"),
+            ("", ""),
+        ];
+        for (path, expected) in cases {
+            assert_eq!(
+                normalize_path_for_serialization(Path::new(path)),
+                expected,
+                "{path:?}"
+            );
+        }
     }
 
     #[test]
-    fn test_normalize_windows_path() {
-        // Test with a string that contains backslashes (simulating Windows path)
-        let path_str = r"C:\Users\danny\projects\test";
-        let path = Path::new(path_str);
-        let normalized = normalize_path_for_serialization(path);
-
-        // On Unix, PathBuf treats backslashes as part of the filename,
-        // but our normalize function still replaces them
-        assert!(!normalized.contains('\\'), "Should not contain backslashes");
-        assert!(normalized.contains('/'), "Should contain forward slashes");
-    }
-
-    #[test]
-    fn test_normalize_mixed_path() {
-        // Path with mixed separators
-        let path_str = r"C:\Users/danny\projects/test";
-        let path = Path::new(path_str);
-        let normalized = normalize_path_for_serialization(path);
-
-        assert!(!normalized.contains('\\'), "Should not contain backslashes");
-    }
-
-    #[test]
-    fn test_normalize_relative_path() {
-        let path = Path::new("posts/2024/my-post.md");
-        assert_eq!(
-            normalize_path_for_serialization(path),
-            "posts/2024/my-post.md"
-        );
-    }
-
-    #[test]
-    fn test_normalize_windows_relative_path() {
-        let path_str = r"posts\2024\my-post.md";
-        let path = Path::new(path_str);
-        let normalized = normalize_path_for_serialization(path);
-
-        assert!(!normalized.contains('\\'), "Should not contain backslashes");
-    }
-
-    #[test]
-    fn test_normalize_empty_path() {
-        let path = Path::new("");
-        assert_eq!(normalize_path_for_serialization(path), "");
-    }
-
-    #[test]
-    fn test_normalize_root_only() {
-        let path = Path::new("/");
-        assert_eq!(normalize_path_for_serialization(path), "/");
-    }
-
-    #[test]
-    fn test_serialize_path() {
-        use serde_json;
-
+    fn serializes_a_path_with_forward_slashes() {
         #[derive(Serialize)]
-        struct TestStruct {
+        struct Entry {
             #[serde(serialize_with = "serialize_path")]
             path: PathBuf,
         }
 
-        let test = TestStruct {
-            path: PathBuf::from("/test/path"),
-        };
-
-        let json = serde_json::to_string(&test).unwrap();
-        assert_eq!(json, r#"{"path":"/test/path"}"#);
-    }
-
-    #[test]
-    fn test_serialize_windows_path() {
-        use serde_json;
-
-        #[derive(Serialize)]
-        struct TestStruct {
-            #[serde(serialize_with = "serialize_path")]
-            path: PathBuf,
-        }
-
-        // Simulate a Windows-style path string
-        let test = TestStruct {
+        let entry = Entry {
             path: PathBuf::from(r"C:\Users\test\file.md"),
         };
-
-        let json = serde_json::to_string(&test).unwrap();
-        // The path should be normalized to forward slashes
-        assert!(
-            !json.contains("\\\\"),
-            "JSON should not contain escaped backslashes"
-        );
-    }
-
-    #[test]
-    fn test_normalize_windows_drive_letter() {
-        // Test Windows drive letter paths (simulated)
-        let path_str = r"C:\Users\danny\projects\astro-site";
-        let path = Path::new(path_str);
-        let normalized = normalize_path_for_serialization(path);
-
-        // Should convert backslashes to forward slashes
-        assert!(
-            normalized.contains("C:") || normalized.contains("/"),
-            "Path should preserve drive letter or have slashes"
-        );
-        assert!(!normalized.contains('\\'), "Should not contain backslashes");
-    }
-
-    #[test]
-    fn test_normalize_deeply_nested_path() {
-        let path_str = r"posts\2024\01\15\my-first-post.md";
-        let path = Path::new(path_str);
-        let normalized = normalize_path_for_serialization(path);
-
-        // Count the number of forward slashes - should have 4
-        let slash_count = normalized.chars().filter(|&c| c == '/').count();
         assert_eq!(
-            slash_count, 4,
-            "Should have 4 forward slashes in deeply nested path"
+            serde_json::to_string(&entry).unwrap(),
+            r#"{"path":"C:/Users/test/file.md"}"#
         );
-        assert!(!normalized.contains('\\'), "Should not contain backslashes");
     }
 
     #[test]
-    fn test_normalize_path_with_spaces() {
-        let path_str = r"C:\Users\Some User\My Documents\project";
-        let path = Path::new(path_str);
-        let normalized = normalize_path_for_serialization(path);
+    fn allows_only_paths_inside_the_project() {
+        let dir = tempfile::tempdir().unwrap();
+        // The project as the caller passes it, and as it resolves (macOS's
+        // temp folder is behind a symlink)
+        let project = dir.path().join("project");
+        let real = dunce::canonicalize(dir.path()).unwrap();
+        fs::create_dir_all(project.join("content")).unwrap();
+        fs::write(project.join("content/post.md"), "").unwrap();
+        fs::create_dir_all(dir.path().join("outside")).unwrap();
+        fs::write(dir.path().join("outside/secret.md"), "").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.path().join("outside"), project.join("linked")).unwrap();
 
-        assert!(normalized.contains("Some User"), "Should preserve spaces");
-        assert!(
-            normalized.contains("My Documents"),
-            "Should preserve spaces in path"
-        );
-        assert!(!normalized.contains('\\'), "Should not contain backslashes");
-    }
-
-    #[test]
-    fn test_normalize_preserves_special_characters() {
-        let path = Path::new("posts/hello-world_2024.md");
-        let normalized = normalize_path_for_serialization(path);
-
-        assert!(normalized.contains('-'), "Should preserve hyphens");
-        assert!(normalized.contains('_'), "Should preserve underscores");
-        assert!(normalized.contains('.'), "Should preserve dots");
-    }
-
-    #[test]
-    fn test_serialize_collection_style_path() {
-        use serde_json;
-
-        #[derive(Serialize)]
-        struct Collection {
-            name: String,
-            #[serde(serialize_with = "serialize_path")]
-            path: PathBuf,
+        let inside = |path: &str| Ok(real.join("project").join(path));
+        let outside = || Err("File outside project directory".to_string());
+        let cases = [
+            ("content/post.md", inside("content/post.md")),
+            ("content/../content/post.md", inside("content/post.md")),
+            ("content/new.md", inside("content/new.md")),
+            ("../outside/secret.md", outside()),
+            ("../outside/new.md", outside()),
+            #[cfg(unix)]
+            ("linked/secret.md", outside()),
+            #[cfg(unix)]
+            ("linked/new.md", outside()),
+            // The folder a new file goes in has to exist
+            ("missing/new.md", Err("Invalid file path".to_string())),
+        ];
+        for (path, expected) in cases {
+            assert_eq!(
+                validate_project_path(project.join(path), &project),
+                expected,
+                "{path}"
+            );
         }
-
-        let collection = Collection {
-            name: "posts".to_string(),
-            path: PathBuf::from("/Users/danny/project/src/content/posts"),
-        };
-
-        let json = serde_json::to_string(&collection).unwrap();
-        assert!(json.contains("/Users/danny/project/src/content/posts"));
-        assert!(!json.contains("\\\\"));
     }
 }

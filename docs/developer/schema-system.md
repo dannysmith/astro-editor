@@ -6,8 +6,8 @@ The frontmatter form is built from each collection's schema. Rust reads two sour
 
 - **The JSON schema is the source of truth.** `astro sync` (and `astro dev`) writes `.astro/collections/<name>.schema.json` for each collection. Types, constraints, descriptions, defaults, enum values and required fields all come from there.
 - **The Zod config only adds `image()` and `reference()`.** Astro generates the JSON by calling the schema function with `image: () => z.string()`, so image fields come out as plain strings. `reference('authors')` comes out as a union of IDs and `{id, collection}` objects with the collection name gone. The Zod parser (`src-tauri/src/parser.rs`) finds those two helpers in the collection's `schema` source, which `content_config` reads from the config, and nothing else, and `enhance_schema_from_zod` applies them: image fields become `image`, references get their target collection. A schema imported from another file can't be read, so it still counts as a schema (its status is `notGenerated` until `astro sync` runs), but its image and reference fields are plain strings.
-- **Config lookup and loaders** are in `app-data.md`. Data collections (`file()` and the like) are in the scan, so Project Settings can show their schemas, but not the sidebar.
-- **Changes reload the form.** A change to the content config or a schema rescans the project (what the watcher watches is in `app-data.md`). If the schema folder doesn't exist yet when watching starts (before a project's first `astro sync`), the watcher's event loop checks for it each time it wakes, then watches it and reloads the schemas (`watch_new_schemas_dir` in `watcher.rs`).
+- **Config lookup and loaders** are in `project-scan.md`. Data collections (`file()` and the like) are in the scan, so Project Settings can show their schemas, but not the sidebar.
+- **Changes reload the form.** A change to the content config or a schema rescans the project (what the watcher watches is in `project-scan.md`). If the schema folder doesn't exist yet when watching starts (before a project's first `astro sync`), the watcher's event loop checks for it each time it wakes, then watches it and reloads the schemas (`watch_new_schemas_dir` in `watcher.rs`).
 
 To support a new Astro helper, the touch points are `find_helper_calls` in `parser.rs`, `enhance_schema_from_zod` in `schema_merger.rs`, and the routing in `fieldControl` (`src/lib/field-control.ts`), which picks each field's control for the form and the project settings' schema view.
 
@@ -48,7 +48,7 @@ Both are supported, and `parse_json_schema` tries them in this order:
 - **Astro 6 and 7 (Zod 4):** draft 2020-12 with a flat root: `type`, `properties` and `required` at the top level. Dates are `{ "type": "string", "format": "date-time" }`.
 - **A `file()` collection** (a data collection, read from one JSON or YAML file): its file can hold the entries as an array or as an object keyed by id, so the root is `{ "anyOf": [{ "type": "array", "items": <entry> }, { "type": "object", "additionalProperties": <entry> }] }`. The entry schema is taken from `items`. Data collections' schemas are only shown in Project Settings; nothing edits them.
 
-Don't drop the Astro 5 path while the website lists Astro 5 as supported. `test_astro5_format_still_works` covers it.
+Don't drop the Astro 5 path while the website lists Astro 5 as supported. `reads_astro_5_schemas` covers it.
 
 ## What Astro generates
 
@@ -64,12 +64,12 @@ z.toJSONSchema(schema, {
 
 What follows from that:
 
-- **`io: 'input'` describes what the file may contain, not what Astro outputs.** Fields with `.default()` aren't in `required` (Rust also marks any field with a default as not required), and transforms and refinements leave no trace, so the form's validation is looser than Astro's.
+- **`io: 'input'` describes what the file may contain, not what Astro outputs.** Fields with `.default()` aren't in `required` (Rust also marks any field with a default as not required, and a nested field required only when every object above it is), and transforms and refinements leave no trace, so the form's validation is looser than Astro's.
 - **Images** are `{ "type": "string" }` because of the `image: () => z.string()` stub.
-- **References** are an `anyOf` of `{ "type": "number" }` (Astro 7), `{ "type": "string" }`, `{ id, collection }` and `{ slug, collection }`. `is_reference_field` detects them by the object branch.
-- **`$schema`:** Astro 7 adds an optional `$schema` property to object schemas so editors can validate data files. `parse_entry_schema` skips it.
+- **References** are an `anyOf` of `{ "type": "number" }` (Astro 6.4.8 and 7 have it; Astro 5 doesn't), `{ "type": "string" }`, `{ id, collection }` and `{ slug, collection }`. `is_reference_field` detects them by the object branch.
+- **`$schema`:** Astro adds an optional `$schema` property (6.4.8 and 7 both do) to object schemas so editors can validate data files. `parse_entry_schema` skips it.
 
-To see current output, read `.astro/collections/` in any of the `test/` projects (regenerating them is in `testing.md`). The Rust tests in `schema_merger.rs` hold samples of each shape the parser handles, and the `notes` collection in `test/dummy-astro-project` has one field of each (see `zod4-shapes-test.md`).
+To see current output, read `.astro/collections/` in any of the `test-projects/` sites (regenerating them is in `testing.md`). The `version-astro-*` projects have the same schemas (the legacy one in the older config format), so diffing theirs shows what changed between Astro majors. The Rust tests in `schema_merger.rs` hold samples of each shape the parser handles, and the `allFieldTypes` collection in `test-projects/kitchen-sink` has one field of each.
 
 ## How other shapes become fields
 

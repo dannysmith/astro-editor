@@ -11,7 +11,7 @@ export interface UrlMatch {
 }
 
 // URL detection regex
-export const urlRegex = /^https?:\/\/[^\s]+$/
+const urlRegex = /^https?:\/\/[^\s]+$/
 
 /**
  * Enhanced URL detection for both plain URLs and markdown links
@@ -26,8 +26,10 @@ export const findUrlsInText = (
   const urls: UrlMatch[] = []
   const markdownRanges: Array<{ from: number; to: number }> = []
 
-  // First, find all markdown link ranges to avoid duplicates
-  const markdownLinkRegex = /!?\[([^\]]*)\]\(([^)]+)\)/g
+  // First, find all markdown link ranges to avoid duplicates. The destination
+  // can hold balanced parentheses, and be followed by a title
+  const markdownLinkRegex =
+    /!?\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+"[^"]*")?\)/g
   let match
   while ((match = markdownLinkRegex.exec(text)) !== null) {
     const linkUrl = match[2]
@@ -55,26 +57,43 @@ export const findUrlsInText = (
   }
 
   // Find plain URLs, but skip those inside markdown links
-  const plainUrlRegex = /https?:\/\/[^\s)]+/g
+  const plainUrlRegex = /https?:\/\/[^\s<>]+/g
   while ((match = plainUrlRegex.exec(text)) !== null) {
+    const url = trimUrl(match[0])
     const urlStart = match.index
-    const urlEnd = match.index + match[0].length
 
-    // Check if this URL is inside a markdown link
     const isInsideMarkdown = markdownRanges.some(
-      range => urlStart >= range.from && urlEnd <= range.to
+      range => urlStart >= range.from && urlStart < range.to
     )
 
     if (!isInsideMarkdown) {
       urls.push({
-        url: match[0],
+        url,
         from: offset + urlStart,
-        to: offset + urlEnd,
+        to: offset + urlStart + url.length,
       })
     }
   }
 
   return urls
+}
+
+/**
+ * A plain URL without the punctuation of the sentence around it, as GitHub's
+ * autolinks do: trailing punctuation and quotes go, and so does a closing
+ * parenthesis without an opening one in the URL, so `(see https://a.com/x)`
+ * links `https://a.com/x` and `https://a.com/f(1)` keeps its own
+ */
+const trimUrl = (url: string): string => {
+  let end = url.length
+  for (;;) {
+    const last = url[end - 1] ?? ''
+    const head = url.slice(0, end)
+    const unmatched =
+      last === ')' && head.split(')').length > head.split('(').length
+    if (!/[?!.,:;*_~'"]/.test(last) && !unmatched) return head
+    end--
+  }
 }
 
 /**

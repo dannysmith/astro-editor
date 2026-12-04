@@ -50,6 +50,9 @@ export const FIELD_CONTROL_LABELS: Record<FieldControl, string> = {
  *   has no `subReference`, so it's JSON.
  * - Arrays of images get an image picker each; arrays of anything else but
  *   strings and numbers (dates, objects, tuples) are JSON.
+ * - A list whose value doesn't fit it (`['react', 123]` for strings, or a
+ *   single string) is JSON. The tag input would show only what fits, and the
+ *   first edit would write only that.
  * - Every typed control comes before the title and description mappings, so
  *   those only replace plain string fields.
  * - A field with no schema is text, except a string array, which is inferred
@@ -81,14 +84,8 @@ export function fieldControl(
   if (isArrayReference) return 'references'
   if (isComplexArray && field?.subType === FieldType.Image) return 'images'
   if (isComplexArray || type === FieldType.Object) return 'json'
-  if (
-    isArray ||
-    (!field &&
-      Array.isArray(value) &&
-      value.every((item: unknown) => typeof item === 'string'))
-  ) {
-    return 'list'
-  }
+  if (isArray) return value == null || fitsList(value, field) ? 'list' : 'json'
+  if (!field && fitsList(value, field)) return 'list'
   if (
     (!field || type === FieldType.Unknown) &&
     typeof value === 'object' &&
@@ -103,4 +100,17 @@ export function fieldControl(
   if (name === mappings.title) return 'title'
   if (name === mappings.description) return 'description'
   return 'text'
+}
+
+/** Whether `value` is a list the tag input shows whole: numbers for a list of
+ * numbers, otherwise strings */
+function fitsList(value: unknown, field: SchemaField | undefined): boolean {
+  const itemType =
+    field?.subType === FieldType.Number || field?.subType === FieldType.Integer
+      ? 'number'
+      : 'string'
+  return (
+    Array.isArray(value) &&
+    value.every((item: unknown) => typeof item === itemType)
+  )
 }

@@ -1,12 +1,13 @@
 import { create } from 'zustand'
 import {
   commands,
+  events,
   type GlobalSettings,
   type ProjectRegistry,
   type ProjectScan,
   type ProjectSettingsData,
 } from '@/lib/bindings'
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import type { UnlistenFn } from '@tauri-apps/api/event'
 import {
   error as logError,
   info,
@@ -46,7 +47,6 @@ interface ProjectState {
   _watchedFolders: string[]
 
   // Event listener cleanup functions
-  _unlistenFileChanged: UnlistenFn | null
   _unlistenSchemaChanged: UnlistenFn | null
   _unlistenWatcherRescan: UnlistenFn | null
   _unlistenWatcherRebuilt: UnlistenFn | null
@@ -146,10 +146,14 @@ async function showRescan(
     }
   }
 
-  await queryClient.invalidateQueries({
-    predicate: ({ queryKey }) => isFileListing(queryKey, projectPath),
-  })
-  await watchFolders(after)
+  // Side by side: a listing that fails retries for seconds, which the watcher
+  // shouldn't wait for
+  await Promise.all([
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => isFileListing(queryKey, projectPath),
+    }),
+    watchFolders(after),
+  ])
 }
 
 /** Merges `patch` into `settings`, object by object */
@@ -302,7 +306,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   registry: null,
   projectSettings: null,
   _watchedFolders: [],
-  _unlistenFileChanged: null,
   _unlistenSchemaChanged: null,
   _unlistenWatcherRescan: null,
   _unlistenWatcherRebuilt: null,
@@ -358,23 +361,13 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       }
       set({ _watchedFolders: folders })
 
-      // Listen for file change events
-      const unlistenFileChanged = await listen(
-        'file-changed',
-        (event: { payload: unknown }) => {
-          // Handled by useFileChangeHandler (refreshes the sidebar and the open file)
-          window.dispatchEvent(
-            new CustomEvent('file-changed', {
-              detail: event.payload,
-            })
-          )
-        }
-      )
+      // A file changing is handled by useFileChangeHandler, which refreshes
+      // the sidebar and the open file
 
       // The content config, a generated schema or the project's
       // .astro-editor.json changed, which can change the collections, where
       // they are and their settings
-      const unlistenSchemaChanged = await listen('schema-changed', () => {
+      const unlistenSchemaChanged = await events.schemaChanged.listen(() => {
         void get().refreshProjectScan()
       })
 
@@ -386,21 +379,21 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         await watchFolders(getProjectScan())
       }
 
-      const unlistenWatcherRescan = await listen('watcher-rescan', () => {
+      const unlistenWatcherRescan = await events.watcherRescan.listen(() => {
         void debug(
           'Astro Editor [WATCHER] Periodic rescan — refreshing queries'
         )
         void refreshAll()
       })
 
-      const unlistenWatcherRebuilt = await listen('watcher-rebuilt', () => {
+      const unlistenWatcherRebuilt = await events.watcherRebuilt.listen(() => {
         void info(
           'Astro Editor [WATCHER] File watcher rebuilt after disconnection'
         )
         void refreshAll()
       })
 
-      const unlistenWatcherError = await listen('watcher-error', () => {
+      const unlistenWatcherError = await events.watcherError.listen(() => {
         toast.warning('File watcher stopped unexpectedly', {
           description:
             'Changes to files may not be automatically detected. Try reopening the project.',
@@ -409,7 +402,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
       // Store the unlisten functions for cleanup
       set({
-        _unlistenFileChanged: unlistenFileChanged,
         _unlistenSchemaChanged: unlistenSchemaChanged,
         _unlistenWatcherRescan: unlistenWatcherRescan,
         _unlistenWatcherRebuilt: unlistenWatcherRebuilt,
@@ -432,7 +424,6 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   stopFileWatcher: async () => {
     const {
       projectPath,
-      _unlistenFileChanged,
       _unlistenSchemaChanged,
       _unlistenWatcherRescan,
       _unlistenWatcherRebuilt,
@@ -442,13 +433,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
     try {
       // Clean up event listeners first
-      _unlistenFileChanged?.()
       _unlistenSchemaChanged?.()
       _unlistenWatcherRescan?.()
       _unlistenWatcherRebuilt?.()
       _unlistenWatcherError?.()
       set({
-        _unlistenFileChanged: null,
         _unlistenSchemaChanged: null,
         _unlistenWatcherRescan: null,
         _unlistenWatcherRebuilt: null,

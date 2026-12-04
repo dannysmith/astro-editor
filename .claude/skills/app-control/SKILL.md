@@ -1,6 +1,6 @@
 ---
 name: app-control
-description: See and drive the running Astro Editor dev app with `bun run app`, using screenshots in light and dark mode, a UI outline, clicking, typing, commands, the test vault, the component styleguide and searchable logs. Use whenever a change affects the UI, when checking how something looks or behaves in the real app, when reproducing a bug, or when reading the app's logs.
+description: See and drive the running Astro Editor dev app with `bun run app`, using screenshots in light and dark mode, a UI outline, clicking, typing, commands, the test projects, the component styleguide and searchable logs. Use whenever a change affects the UI, when checking how something looks or behaves in the real app, when reproducing a bug, or when reading the app's logs.
 ---
 
 # App control
@@ -9,11 +9,11 @@ description: See and drive the running Astro Editor dev app with `bun run app`, 
 
 **Never start the dev server.** If `app status` says the app isn't running, ask Danny to start `bun run tauri:dev` in your checkout (the error names it). After Rust changes, `tauri dev` rebuilds and restarts the app by itself; poll `app status` until it answers.
 
-**Worktrees:** every checkout has its own dev app (a dev slot), and `bun run app` always drives the one for the checkout it runs in, so you never drive another session's app. `app status` shows the slot, port and branch. The screenshots, the test vault and the logs are this checkout's too.
+**Worktrees:** every checkout has its own dev app (a dev slot), and `bun run app` always drives the one for the checkout it runs in, so you never drive another session's app. `app status` shows the slot, port and branch. The screenshots, the copies in `temp-test-projects/` and the logs are this checkout's too. The external copies in `temp-external-test-projects-for-astro-editor/`, next to the main checkout, are shared by every worktree.
 
 ## The loop for UI work
 
-1. Get the app into the right state: `app open-project`, `app open articles/first-article`, `app run toggle-left-sidebar`
+1. Get the app into the right state: `app open-project`, `app open articles/2025-06-01-markdown-syntax`, `app run toggle-left-sidebar`
 2. Make the change. Vite hot-reloads the frontend
 3. `app shot <name>` saves a PNG for each theme to `docs/tasks-todo/temporary/`. Read both images. Danny sees the same files
 4. Check behaviour with `app state` and `app tree` rather than more screenshots where you can. Both are much cheaper to read
@@ -28,12 +28,13 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 | `state` | Project, file, dirty flag, panels, modes, theme, editor selection, open dialogs and toasts |
 | `tree` | Outline of the visible UI. Controls get `[n]` refs for `click @n` and `fill @n` |
 | `shot [name]` | Light and dark PNGs. `--theme=light\|dark`, `--size=WxH` |
-| `shots [name...]` | Retake the website's screenshots from `scripts/app-shots.ts`. `--list`, `--out=<dir>`, `--setup <name>` then `--restore` for native UI |
-| `open-project [path]` | Defaults to the test vault |
-| `reset` | Recreates the test vault and reloads the project |
+| `shots [name...]` | Retake the website's screenshots in light and dark from `scripts/app/shot-list.ts`, with a contact sheet in `docs/tasks-todo/temporary/`. Needs `bun run test-projects external demo`. `--list`, `--out=<dir>`, `--setup <name>` (add `--theme=dark` for its dark version) then `--restore` for native UI |
+| `open-project [path]` | Defaults to `temp-test-projects/kitchen-sink` |
+| `reset` | Recreates kitchen-sink's copy and reloads the project |
 | `open <file>` | Relative to the project or its `src/content`. The extension is optional |
 | `run <id>` / `run --list` | Command palette commands. The most robust way to do things |
 | `type <text>` / `key <combo>` | Type at the editor cursor; send `mod+b`, `escape`, `mod+shift+p` to the focused element |
+| `cursor solid` / `cursor blink` | Show the editor's cursor in screenshots. It's otherwise hidden while the window is in the background |
 | `click @n \| <selector> \| --text=…` / `fill <target> <value>` | When no command does the job |
 | `resize WxH` | Logical pixels. The window's minimum is 1000x700 |
 | `goto <path>` / `reload` | Load another dev-server page (`goto /` returns to the app); reload the page |
@@ -42,9 +43,9 @@ Always check light **and** dark (`shot` does both by default). Give shots descri
 | `logs` / `logs --crashes` | See below |
 | `eval <js>` | Escape hatch: run JS in the page. `window.__agentBridge` holds the API the commands use |
 
-## Test vault
+## Test projects
 
-`temp-dummy-astro-project` (gitignored, copied from `test/dummy-astro-project`) is yours to edit freely; `app reset` puts it back. Don't open or edit Danny's real projects unless he asks. The dev app has its own settings and data (`~/Library/Application Support/is.danny.astroeditor.dev`), separate from the installed app.
+`app open-project` opens `temp-test-projects/kitchen-sink`, a gitignored copy of `test-projects/kitchen-sink` that's yours to edit freely; `app reset` puts it back. It has every field type and control, odd YAML, all the Markdown and MDX syntax, sorting cases and a big collection, and its `AGENTS.md` says what's where. `test-projects/README.md` lists the others (a realistic site, a Starlight site, unusual layouts, older Astro versions), how to reset their copies, the external copies for the Git tab, and how to set a project's settings in one command, since a new worktree's dev app starts with none. Don't open or edit Danny's real projects unless he asks.
 
 ## Styleguide
 
@@ -75,4 +76,4 @@ The internals, and how to add a command, are in `docs/developer/agent-tooling.md
 
 - `src-tauri/src/agent_bridge/`: debug-only HTTP server on `127.0.0.1` with a per-run token in `agent-bridge.json` in the dev app data folder. Endpoints are eval, native WKWebView snapshot, and window size, appearance and navigation
 - `src/lib/agent-bridge/`: the `window.__agentBridge` API. `page.ts` works on any page; `api.ts` adds the app actions
-- `scripts/app.ts`, `scripts/app-logs.ts` and `scripts/app-diff.ts`: the CLI
+- `scripts/app/`: the CLI

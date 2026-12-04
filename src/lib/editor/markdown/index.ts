@@ -17,5 +17,5 @@ export {
   createMarkdownLink,
   parseMarkdownLinks,
 } from './formatting'
-export { transformLineToHeading, getHeadingLevel, isHeading } from './headings'
+export { transformLineToHeading } from './headings'
 export type { HeadingLevel, MarkdownLinkMatch } from './types'

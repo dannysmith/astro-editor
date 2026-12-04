@@ -5,6 +5,7 @@ import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { queryClient } from '../lib/query-client'
 import { queryKeys } from '../lib/query-keys'
+import { events } from '@/lib/bindings'
 import type { FileEntry } from '@/types'
 
 const openFile: FileEntry = {
@@ -22,11 +23,8 @@ const directoryKey = queryKeys.directoryContents('/project', 'posts', 'root')
 const pickerKey = queryKeys.collectionFiles('/project', 'posts')
 const fileContentKey = queryKeys.fileContent('/project', openFile.path)
 
-function fileChanged(path: string) {
-  window.dispatchEvent(
-    new CustomEvent('file-changed', { detail: { path, kind: 'Create(File)' } })
-  )
-}
+const fileChanged = (path: string) =>
+  events.fileChanged.emit({ path, kind: 'Create(File)' })
 
 /** The query keys invalidated so far, out of the open file's and its collection's */
 function invalidated(): ReadonlyArray<readonly unknown[]> {
@@ -42,7 +40,6 @@ const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries')
 
 describe('useFileChangeHandler', () => {
   beforeEach(() => {
-    invalidateSpy.mockClear()
     useProjectStore.setState({ projectPath: '/project' })
     useEditorStore.setState({
       currentFile: openFile,
@@ -52,35 +49,35 @@ describe('useFileChangeHandler', () => {
     renderHook(() => useFileChangeHandler())
   })
 
-  it('refreshes the file list and entry pickers when another file changes', () => {
-    fileChanged('/project/src/content/posts/new.md')
+  it('refreshes the file list and entry pickers when another file changes', async () => {
+    await fileChanged('/project/src/content/posts/new.md')
 
     expect(invalidated()).toEqual([directoryKey, pickerKey])
   })
 
-  it('re-reads a clean open file just after a save, without refreshing the lists', () => {
+  it('re-reads a clean open file just after a save, without refreshing the lists', async () => {
     useEditorStore.setState({ lastSaveTimestamp: Date.now() })
 
-    fileChanged(openFile.path)
+    await fileChanged(openFile.path)
 
     expect(invalidated()).toEqual([fileContentKey])
   })
 
-  it('leaves a dirty open file alone', () => {
+  it('leaves a dirty open file alone', async () => {
     useEditorStore.setState({
       isDirty: true,
       lastSaveTimestamp: Date.now(),
     })
 
-    fileChanged(openFile.path)
+    await fileChanged(openFile.path)
 
     expect(invalidated()).toEqual([])
   })
 
-  it('refreshes the list and reloads the open file when it changes outside the app', () => {
+  it('refreshes the list and reloads the open file when it changes outside the app', async () => {
     useEditorStore.setState({ lastSaveTimestamp: Date.now() - 10_000 })
 
-    fileChanged(openFile.path)
+    await fileChanged(openFile.path)
 
     expect(invalidated()).toEqual([directoryKey, pickerKey, fileContentKey])
   })

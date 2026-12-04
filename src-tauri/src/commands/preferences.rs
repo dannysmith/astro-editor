@@ -1,4 +1,5 @@
 use super::project::send_toast_notification;
+use crate::events::ToastKind;
 use crate::models::preferences::{
     GlobalSettings, ListedProject, ProjectMetadata, ProjectRegistry, ProjectSettingsData,
     Relocation,
@@ -277,7 +278,12 @@ pub async fn set_last_entry(
 }
 
 fn show_problem(app: &tauri::AppHandle, problem: &str) {
-    let _ = send_toast_notification(app, "warning", "Settings were reset", Some(problem));
+    let _ = send_toast_notification(
+        app,
+        ToastKind::Warning,
+        "Settings were reset",
+        Some(problem),
+    );
 }
 
 #[cfg(test)]

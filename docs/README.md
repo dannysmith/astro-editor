@@ -23,7 +23,3 @@ A developer doc holds what someone new to the project needs to know and can't ge
 
 - **[tasks-todo/](tasks-todo/):** the backlog. Naming and the done-renaming rule are in `AGENTS.md`.
 - **[tasks-done/](tasks-done/):** completed tasks. A record of what was done and why at the time, so often out of date.
-
-## Archive
-
-**[archive/](archive/)** holds the original requirements notes, kept for historical interest only.

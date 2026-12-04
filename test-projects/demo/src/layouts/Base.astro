@@ -1,0 +1,32 @@
+---
+import '../styles/global.css'
+import SiteHeader from '../components/ui/SiteHeader.astro'
+import SiteFooter from '../components/ui/SiteFooter.astro'
+
+interface Props {
+  title?: string
+  description?: string
+}
+
+const { title, description = 'Alex Morgan writes about reading, travel and living a little more slowly.' } =
+  Astro.props
+---
+
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title ? `${title} · Alex Morgan` : 'Alex Morgan'}</title>
+  </head>
+  <body>
+    <div class="site">
+      <SiteHeader />
+      <main>
+        <slot />
+      </main>
+      <SiteFooter />
+    </div>
+  </body>
+</html>

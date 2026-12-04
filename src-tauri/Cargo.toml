@@ -33,7 +33,7 @@ base64 = "0.23"
 # Reads all YAML (src/yaml.rs). Pinned with its parser, granit-parser, because
 # their defaults change between minor versions, which would change how users'
 # frontmatter reads. Upgrade only after the frontmatter corpus tests and the
-# comparison with Astro pass (test/frontmatter/README.md)
+# comparison with Astro pass (test-data/frontmatter/README.md)
 serde-saphyr = { version = "=2.1.1", default-features = false, features = [
   "deserialize",
 ] }

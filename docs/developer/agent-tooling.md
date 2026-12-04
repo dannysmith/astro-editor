@@ -18,7 +18,7 @@ Dev builds don't register the `astro-editor://` URL scheme: macOS hands links to
 
 ### Worktrees and dev slots
 
-Each git worktree of the repo can run its own dev app alongside the others. `scripts/dev-slot.ts` works out which one a checkout owns, so `tauri:dev` and `bun run app` need no flags or setup beyond `bun run setup`, and it doesn't matter what created the worktree.
+Each git worktree of the repo can run its own dev app alongside the others. `scripts/lib/dev-slot.ts` works out which one a checkout owns, so `tauri:dev` and `bun run app` need no flags or setup beyond `bun run setup`, and it doesn't matter what created the worktree.
 
 | Slot | Checkout       | Identifier                    | Product name       | Vite port  |
 | ---- | -------------- | ----------------------------- | ------------------ | ---------- |
@@ -31,7 +31,7 @@ Each git worktree of the repo can run its own dev app alongside the others. `scr
 - **Setup** also empties the slot's app data when it claims it (before writing the slot file, so an interrupted run does it again), so a reused slot doesn't start with the last branch's preferences or recovery files, and clones the main checkout's `src-tauri/target/` and `.serena/` with `cp -cR` (APFS copy-on-write). Cargo doesn't hash absolute paths, so the first build in a new worktree recompiles only the app crate. Don't share one `CARGO_TARGET_DIR` instead: builds would queue on Cargo's lock and replace each other's running binary.
 - **`tauri:dev`** passes the slot's identifier, product name and `build.devUrl` as a second `--config`, and the port to Vite in `ASTRO_EDITOR_DEV_PORT` (the HMR port in `vite.config.ts` is only used with `TAURI_DEV_HOST`). The window title arrives in `ASTRO_EDITOR_DEV_TITLE`.
 
-Worktrees go next to the main checkout, not inside it, or the main checkout's Vite watcher and Vitest would pick up their files. `.config/wt.toml` makes [worktrunk](https://worktrunk.dev) run setup when it creates one: `wt switch -c <branch> -x claude` makes `../astro-editor.<branch>`, sets it up and starts Claude there. Claude's own `claude -w` puts worktrees in `.claude/worktrees/`, so keep it for throwaway subagent work. Each worktree's dev app is started by hand with `bun run tauri:dev` in a terminal of its own.
+Worktrees go next to the main checkout, not inside it, or the main checkout's Vite watcher and Vitest would pick up their files. `.config/wt.toml` makes [worktrunk](https://worktrunk.dev) run setup when it creates one: `wt switch -c <branch> --base origin/main` (after `git fetch origin main`) makes `../astro-editor.<branch>` from the latest `main`, sets it up and moves there. `CONTRIBUTING.md` has the commands for listing and removing worktrees. Claude's own `claude -w` puts worktrees in `.claude/worktrees/`, so keep it for throwaway subagent work. Each worktree's dev app is started by hand with `bun run tauri:dev` in a terminal of its own.
 
 The sandbox in `.claude/settings.json` lists each slot's app data folder (`is.danny.astroeditor.dev` to `.dev4`) so agents in any slot can reach their app's bridge file. They're listed one by one because a `*` pattern there matches the folder but not the files inside it. Keep the list in step with `MAX_SLOT`.
 
@@ -46,9 +46,9 @@ Three parts, all debug-only:
   - `page.ts` works on any page: theme, `idle`, shot mode (transitions and caret off while screenshotting), `tree`, `click`, `fill` and `key`;
   - `api.ts` adds the app's actions: open project or file, run commands, type, state;
   - `AgentBridge` (in `components/agent-bridge/`) installs it, and `Layout` renders that only when `import.meta.env.DEV`.
-- **`scripts/app.ts`**: the `bun run app` CLI. `scripts/app-logs.ts` reads the logs, and `scripts/app-diff.ts` compares screenshots (pixelmatch).
+- **`scripts/app/`**: the `bun run app` CLI (`cli.ts`). `bridge.ts` calls the bridge and the page API, `shots.ts` takes screenshots, `logs.ts` reads the logs, and `diff.ts` compares screenshots (pixelmatch).
 
-To add an app action, add a method to `createAgentApi` (or `createPageApi` if it's useful on any page) and a CLI command that calls it with the `ae()` helper in `scripts/app.ts`. Prefer reusing app code (command palette commands, store actions, `openFileByPath`) over simulating clicks.
+To add an app action, add a method to `createAgentApi` (or `createPageApi` if it's useful on any page) and a CLI command in `scripts/app/cli.ts` that calls it with `callApi`. Prefer reusing app code (command palette commands, store actions, `openFileByPath`) over simulating clicks.
 
 **Hidden windows:** when the dev window is behind other windows, WebKit stops `requestAnimationFrame`, throttles timers, and doesn't fire media-query changes or start transitions until it next renders. The bridge works around it:
 
@@ -58,21 +58,20 @@ To add an app action, add a method to `createAgentApi` (or `createPageApi` if it
 
 ## Website screenshots
 
-`bun run app shots` retakes the website's screenshots from the list in `scripts/app-shots.ts`, under their existing file names in `website/src/assets`, so pages don't change. Each entry gives the window size, theme, open file, panels and the steps that set it up. Name shots to take only those, and use `--out=<dir>` to look at them before replacing anything. Afterwards the app goes back to the project, file, window, panels and settings it had.
+`bun run app shots` retakes the website's screenshots from the list in `scripts/app/shot-list.ts`, each in light and dark (`<name>.screenshot.png` and `<name>.screenshot.dark.png`, which the website pairs up), into `website/src/assets`. Each entry gives the window size, open file, panels and the steps that set it up. Name shots to take only those, and use `--out=<dir>` to look at them before replacing anything. Every run also writes contact sheets of what it took to `docs/tasks-todo/temporary/` (`contact-sheet.png`, or several if one would be too tall), for checking a run at a glance. Afterwards the app goes back to the project, file, window, panels and settings it had.
 
-- **Content comes from a throwaway repo,** `demo-project`, built with `bash scripts/make-git-test-repos.sh demo`. It has its own git identity with no signing or hooks, because Project Settings shows them and these images are public. Rebuild it if a shot fails part way through staging.
-- **The window frame is added afterwards.** Snapshots have square corners and no shadow, so `frameWindow` adds both, using values measured from native macOS captures.
-- **Native UI can't be captured.** For menus, native dialogs and vibrancy, `bun run app shots --setup <name>` gets the app into a shot's state and stops so you can take it on the Mac. `bun run app shots --restore` then puts the app back.
-- **Steps can't use a native file picker.** A `js` step sets what picking the file would instead, as `PICK_BOOK` does for the component builder, with the file already in the demo project where the picker would have copied it.
-- **The OG image is built on top of a shot:** `bun run app shots og-window`, then `bun scripts/compose-og-image.ts` in `website/`.
+- **Most shots use `demo`'s external copy,** made with `bun run test-projects external demo`. Every worktree shares it (see `git.md`), so don't remake it while another session is taking shots. Its git history gives the Git tab something to show, and it has its own identity with no signing or hooks, because Project Settings shows them and these images are public. The script sets the project settings demo is meant to have. Remake the copy if a shot fails part way through staging. A shot can name another project instead: the Starlight ones use `temp-test-projects/starlight`, since only a Starlight site lists Starlight's components.
+- **Unchanged shots come out byte for byte the same,** so retaking them all only changes the files whose pictures changed, and git history only grows by those. For that, the shots set the app's clock to `HISTORY_DATE` (in `scripts/lib/test-projects.ts`), the day demo's git history counts back from, so relative times and today's date read the same whenever they're taken, and each waits for images to decode and scrolling to stop. A few shots that scroll the editor to the cursor still land a few pixels apart now and then.
+- **Window sizes:** most shots use the home page's main image's window (`DEFAULT_SIZE`) and panel widths. Shots of an overlay use a smaller window so the overlay fills most of the frame, rather than being cropped. Crops are for zooming in on one part, cut from a full-size shot. Snapshots have no window shadow, so one is added afterwards (`images.ts`).
+- **Native UI can't be captured.** For menus, native dialogs and vibrancy, `bun run app shots --setup <name>` gets the app into a shot's state and stops so you can take it on the Mac; add `--theme=dark` for its dark version. `bun run app shots --restore` then puts the app back. Steps can't use a native file picker either, so they set what picking would have.
+- **Changing the app's state needs a bridge method, not a `js` step.** After Vite hot-reloads a module, an `import()` from a `js` step gets a second copy of it, so a store changed that way never reaches the UI.
+- **The README header and OG image are composed from shots:** after `bun run app shots main-demo-image-alternate main-demo-image-distractionless og-window`, `node scripts/compose-images.mjs` in `website/` renders them as web pages in Playwright's Chromium. Its header says how to point it at shots taken elsewhere.
 
 ## Styleguide
 
 `styleguide.html` and `src/styleguide/` make up a second Vite entry. Vite only builds `index.html`, so it never ships. It shows every UI component the app uses, in each state. One section per page (`?section=<id>`) fits the dev window, so each can be screenshotted whole; overlays are rendered open on their own pages. `bun run app styleguide` shoots every section in both themes. The styleguide runs inside the dev app's webview, so Tauri calls work; it also opens in a browser at `localhost:1420/styleguide.html` (or the slot's port in a worktree).
 
-When you add or change a shared component, add it to a section in `src/styleguide/sections.tsx`.
-
-To check a change, shoot the sections before and after and compare them with `bun run app diff <before-dir> <after-dir>`. It matches shots by name (ignoring the timestamp), reports which are identical, and writes a diff image boxing what changed for the rest. Repeat snapshots of an unchanged page are pixel-identical, so it counts any changed pixel.
+When you add or change a shared component, add it to a section in `src/styleguide/sections.tsx`. Repeat snapshots of an unchanged page are pixel-identical, so `bun run app diff` can compare shots from before and after a change exactly; the `app-control` skill has the workflow.
 
 ## Logs
 
@@ -88,9 +87,9 @@ The installed app writes `Astro Editor.log` to:
 
 When the file reaches 5 MB it's renamed with its date and a new one starts; the two most recent old files are kept. The plugin's default (40 KB, then delete the file) would leave a support log nearly empty.
 
-The tags in use are `[PROJECT_SETUP]`, `[PROJECT_SCAN]`, `[PREFERENCES]`, `[LAST_ENTRY]`, `[FILE_COLLECTION]`, `[WATCHER]`, `[MDX]`, `[HARPER]` and `[WINDOW_STATE]`, plus `[JS_ERROR]` and `[PROMISE_REJECTION]` for uncaught frontend errors. Schema parsing logs with a bare `[Schema]` prefix. Reuse an existing tag before adding one.
+Each area tags its lines (`Astro Editor [PROJECT_SCAN] …`, and `[JS_ERROR]` for uncaught frontend errors). Grep the code for `Astro Editor [` to see the tags in use, and reuse one before adding one.
 
-What to ask users for when they report a problem is on the website's troubleshooting page (`website/src/content/docs/reference/troubleshooting.mdx`); keep its paths and tags in step with this section.
+What to ask users for when they report a problem is on the website's troubleshooting page (`website/src/content/docs/reference/troubleshooting.mdx`), with the tags a user is likely to search for; keep its paths and tags in step with this section.
 
 ### Dev logs
 

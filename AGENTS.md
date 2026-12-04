@@ -6,7 +6,7 @@
 
 ## The project
 
-Astro Editor is a native macOS markdown editor for Astro content collections, built with Tauri v2 (Rust) and React. It reads a project's collections and schemas and gives writers a calm, iA Writer-style place to write, with frontmatter edited in a form generated from the schema. Windows and Linux builds exist but aren't officially supported.
+Astro Editor (AE) is a native macOS markdown editor for Astro content collections, built with Tauri v2 (Rust) and React. It reads a project's collections and schemas and gives writers a calm, iA Writer-style place to write, with frontmatter edited in a form generated from the schema. Windows and Linux builds exist but aren't officially supported.
 
 Product principles (from `website/src/content/docs/getting-started/philosophy.mdx`), which decide what gets built:
 
@@ -44,7 +44,7 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - **Keep stateful panels mounted** and hide them instead, with `<Activity>` when they should stop working while hidden. Unmounting loses panel sizes, scroll position and editor state.
 - **Don't add `useMemo`, `useCallback` or `React.memo` by default.** The React Compiler handles memoisation; it doesn't change the Zustand rules.
 - **Every component and hook must compile with the React Compiler.** It silently skips ones that break the Rules of React or use `try`/`finally`, `throw` inside `try`, or `?:`/`&&`/`||`/`??`/`?.` inside `try`; move that logic into a plain function. See the architecture guide. *(compiler:check)*
-- **One copy of each `@lezer/*` and `@codemirror/*` package.** Duplicates break highlighting at runtime and typecheck. After `bun update`, `grep -E '"[^"]+/@(codemirror|lezer)/' bun.lock` must print nothing; if it doesn't, run `rm -rf node_modules bun.lock && bun install`.
+- **One copy of each `@lezer/*` and `@codemirror/*` package.** Duplicates break highlighting at runtime and typecheck. After `bun update`, `grep -E '"[^"]+/@(codemirror|lezer)/' bun.lock` must print nothing (`bun run deps` checks this too); if it doesn't, run `rm -rf node_modules bun.lock && bun install`.
 - **Keep `@babel/core` on 7.** `babel-plugin-react-compiler` is built against Babel 7, and nothing else pins it, so dependency updates will offer 8.
 - **Test in the app, not Chrome.** macOS runs WebKit, so CSS and behaviour that work in Chrome DevTools can fail. For example, `field-sizing: content` isn't supported (use `AutoExpandingTextarea`).
 - **Read YAML only through `src-tauri/src/yaml.rs`,** which reads it as Astro does, and upgrade serde-saphyr only after the frontmatter corpus tests and the comparison with Astro pass. Its defaults change between versions, which would change how writers' frontmatter reads. See the architecture guide. *(Clippy)*
@@ -60,8 +60,10 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - `src/App.css`: colour tokens and global styles
 - `src/styleguide/`: the component styleguide (`localhost:1420/styleguide.html`, or the dev slot's port in a worktree), dev only
 - `src-tauri/src/`: Rust: `commands/` (one file per area), `content_config/` (reading collections and loaders from the content config), `collections.rs` (resolving collections with their settings), `preferences.rs` (the settings files), `frontmatter/` (splitting a content file into frontmatter, imports and body, and putting it back), `yaml.rs` (every YAML read, matching Astro), `parser.rs` and `schema_merger.rs` (schemas), `mdx_components/` (reading component props for the MDX builder), `mdx_esm/` (finding an MDX file's import block, and planning imports to add), `git/` (running the user's `git` for the Git tab), `shell_env.rs` (the user's login-shell environment, for the programs AE runs), `process.rs` (running a child process with a timeout), `heic.rs` (converting HEIC photos to JPEG as they're added), `agent_bridge/` (dev only)
-- `test/`: Astro projects for manual and agent testing. Work in the gitignored copies: `temp-dummy-astro-project`, which `bun run reset:testdata` recreates from `test/dummy-astro-project`, and `temp-test-projects/`, which `bun run reset:testprojects` recreates from `personal-site`, `unusual-structure`, `starlight-minimal` and `loaders`. `test/images/` holds image fixtures for tests
-- `scripts/`: the `app` CLI, release script, dev launcher, dev slots, setup, and the Git panel's test repositories
+- `test-projects/`: Astro sites for using the app by hand and driving it: `kitchen-sink` for agents, plus `dummy`, `demo`, `starlight`, `unusual-structure` and one per Astro version. See its README. Work in their gitignored copies in `temp-test-projects/`, which `bun run test-projects reset [name]` recreates
+- `test-data/`: everything the automated tests read: frontmatter, MDX import and MDX component corpora, images, and the `project-scan` site. See its README
+- `scripts/`: the repo's scripts. `app/` is the `app` CLI, `release/` the release scripts, and `lib/` what more than one script uses: the CLI conventions every script follows (`cli.ts`: `help`, strict flags, `<cli>: <message>` errors), dev slots, and the test projects' copies. Beside them are `setup.ts`, `test-projects.ts`, `deps.ts`, `generate-icons.ts`, the dev launcher `tauri-dev.sh`, the React Compiler check and the Starlight component list's generator. `scripts/` is typechecked and linted like `src/`
+- `icons/`: the app icon. `icon.svg` and the 3D `icon-display.png` are the originals; every other copy (in `src-tauri/icons/` and `website/`) is generated from them by `bun run generate-icons`, so edit these, not the copies. See its README
 
 Naming: `kebab-case` directories, `PascalCase` components, `index.ts` barrel exports.
 
@@ -72,7 +74,7 @@ Commands are typed end to end with tauri-specta. To add one:
 1. Define it in Rust with `#[tauri::command]` and `#[specta::specta]`.
 2. Add it to `collect_commands![]` in `src-tauri/src/bindings.rs`.
 3. Regenerate the bindings: `cd src-tauri && cargo test export_bindings -- --ignored` (no app launch needed; `tauri:dev` also regenerates them).
-4. Commit the updated `src/lib/bindings.ts`.
+4. Commit the updated `src/lib/bindings.ts`. `cargo test` fails while it's out of date.
 5. If it exposes a new type, add JSDoc for it in `src/types/domain.ts`.
 
 Call commands through `commands` from `@/lib/bindings`. They return a `Result` instead of throwing:
@@ -90,8 +92,9 @@ bun run fix:all         # auto-fix lint and formatting
 bun run test            # Vitest in watch mode (test:run once; rust:test for cargo). `bun test` is bun's own runner and won't work
 bun run app help        # drive, inspect and screenshot the running dev app
 bun run app logs        # recent warnings and errors from Rust, the webview and tauri:dev
-bun run reset:testdata  # reset temp-dummy-astro-project from test/
-bun run reset:testprojects # reset temp-test-projects/ from test/
+bun run test-projects reset # reset temp-test-projects/ from test-projects/ (or name projects)
+bun run deps            # what's outdated in the app, its crates, the website and the Astro sites (read-only)
+bun run generate-icons  # write every copy of the app icon from icons/ (needs Xcode; not in a sandbox)
 bun run setup           # get a checkout ready; in a worktree, claim a dev slot and clone the Rust build
 bun run tauri:dev       # this checkout's dev app (agents: Danny keeps it running; never start it)
 ```
@@ -102,7 +105,7 @@ Dev builds run as a separate app (`is.danny.astroeditor.dev`, "Astro Editor Dev"
 
 Project skills in `.claude/skills/`:
 
-- **app-control:** see and drive the running dev app: screenshots in light and dark, the UI outline, clicks and typing, the test project, the styleguide, logs. Use it whenever a change affects the UI.
+- **app-control:** see and drive the running dev app: screenshots in light and dark, the UI outline, clicks and typing, the test projects, the styleguide, logs. Use it whenever a change affects the UI.
 - **deps-update:** an interactive dependency update session across the repo, tracked in a task doc.
 - **codebase-hygiene:** find unused code and dependencies (knip) and duplication (jscpd), then clean up what Danny approves.
 
@@ -118,14 +121,15 @@ In `docs/developer/`. Read the ones for the area you're working in.
 - `ui-patterns.md`: design principles, Base UI and shadcn, forms, notifications
 - `color-system.md`: colour tokens and dark mode
 - `editor-styles.md`: the editor's colour and typography spec
-- `app-data.md`: preferences, the project registry and recovery files
+- `project-scan.md`: how AE reads a project: the content config, loaders and the data store, which files are entries, and the settings that override them
+- `app-data.md`: what AE stores and where: the settings files, the project registry and recovery files
 - `cross-platform.md`: webview versions, platform config, window behaviour
-- `testing.md`: where tests go and the test setup's mocks
+- `testing.md`: what to test at which level, the conventions, the fakes and fixtures, snapshots, and tests worth copying
 - `ast-grep-linting.md`: the architecture lint rules
 - `optimization.md`: build and bundle settings
-- `releases.md`: cutting a release, hotfixes, test builds, CI, updates and signing
+- `releases.md`: cutting a release, hotfixes, prereleases, CI, updates and signing
 - `agent-tooling.md`: the dev identity, agent bridge, styleguide and logs
-- `git.md`: the experimental Git panel: what it's for and what it isn't, running the user's git and its environment, which files go with an entry, staging and committing, pushing and pulling safely, and the test repositories
+- `git.md`: the experimental Git panel: what it's for and what it isn't, running the user's git and its environment, which files go with an entry, staging and committing, pushing and pulling safely, and the external test copies
 
 ## Tasks
 

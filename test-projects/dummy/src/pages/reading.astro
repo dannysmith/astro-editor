@@ -1,0 +1,39 @@
+---
+import { getCollection } from 'astro:content'
+import Base from '../layouts/Base.astro'
+import { formatDate } from '../lib/content'
+
+const books = await getCollection('reading')
+const shelves = [
+  { status: 'reading', name: 'Reading now' },
+  { status: 'finished', name: 'Finished' },
+  { status: 'want-to-read', name: 'Next up' },
+] as const
+---
+
+<Base title="Reading">
+  <h1>Reading</h1>
+  <p>What I'm reading, pulled in from my reading tracker.</p>
+  {
+    shelves.map(({ status, name }) => (
+      <>
+        <h2>{name}</h2>
+        <ul class="post-list">
+          {books
+            .filter(book => book.data.status === status)
+            .map(({ data }) => (
+              <li>
+                <strong>{data.title}</strong> by {data.author}
+                {(data.rating || data.finishedAt) && (
+                  <p class="meta">
+                    {data.rating && '★'.repeat(data.rating)}
+                    {data.finishedAt && ` · finished ${formatDate(data.finishedAt)}`}
+                  </p>
+                )}
+              </li>
+            ))}
+        </ul>
+      </>
+    ))
+  }
+</Base>

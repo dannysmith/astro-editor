@@ -1,35 +1,34 @@
 import '@testing-library/jest-dom/vitest'
-import { vi } from 'vitest'
+import { clearMocks } from '@tauri-apps/api/mocks'
+import { afterEach, beforeEach, vi } from 'vitest'
+import type { StateCreator } from 'zustand'
+import { queryClient } from '@/lib/query-client'
+import { checkIpc, installIpc } from './ipc'
 
-// Mock Tauri API calls for testing
-const mockInvoke = vi.fn()
-const mockListen = vi.fn()
+const storeResets = vi.hoisted(() => new Set<() => void>())
 
-vi.mock('@tauri-apps/api/core', () => ({
-  invoke: mockInvoke,
-}))
+// Every Zustand store goes back to its initial state after each test
+vi.mock('zustand', async importOriginal => {
+  const zustand = await importOriginal<typeof import('zustand')>()
+  const resettable = (initializer: StateCreator<object>) => {
+    const store = zustand.create(initializer)
+    const initial = store.getInitialState()
+    storeResets.add(() => store.setState(initial, true))
+    return store
+  }
+  // `create<T>()(initializer)` calls it once without an initializer
+  const create = (initializer?: StateCreator<object>) =>
+    initializer ? resettable(initializer) : resettable
+  return { ...zustand, create }
+})
 
-vi.mock('@tauri-apps/api/event', () => ({
-  listen: mockListen,
-}))
+beforeEach(() => {
+  installIpc()
+})
 
-// plugin-log is loaded outside Vitest's module graph, so the invoke mock above
-// doesn't reach it and its real invoke throws. Mocking it here lets app code
-// import it directly
-vi.mock('@tauri-apps/plugin-log', () => ({
-  trace: vi.fn(),
-  debug: vi.fn(),
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-}))
-
-// Make mocks available globally for tests
-globalThis.mockTauri = {
-  invoke: mockInvoke,
-  listen: mockListen,
-  reset: () => {
-    mockInvoke.mockReset()
-    mockListen.mockReset()
-  },
-}
+afterEach(() => {
+  for (const reset of storeResets) reset()
+  queryClient.clear()
+  clearMocks()
+  checkIpc()
+})

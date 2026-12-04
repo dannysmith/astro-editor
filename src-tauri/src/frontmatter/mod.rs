@@ -10,8 +10,9 @@
 
 use indexmap::IndexMap;
 use serde_json::Value;
+use std::path::Path;
 
-use crate::mdx_esm::split_esm_block;
+use crate::mdx_esm::{skip_blank_line, split_esm_block};
 use crate::yaml::{self, YamlError};
 
 mod write;
@@ -49,8 +50,6 @@ struct Block {
     yaml: String,
     /// How many lines come before the YAML
     yaml_line: usize,
-    /// How many lines the block takes up
-    lines: usize,
 }
 
 /// A `---` line. Astro accepts anything after it, but only spaces are
@@ -63,8 +62,9 @@ fn is_fence(line: &str) -> bool {
 /// it: after an optional byte order mark and any blank lines, a `---` line,
 /// up to the next one. `None` when there isn't one, including when the
 /// opening `---` is never closed, which Astro reads as a file without
-/// frontmatter (it's more likely a thematic break). Reads no further than the
-/// closing line, so the listings never go through the body.
+/// frontmatter (it's more likely a thematic break). TOML between `+++` fences
+/// isn't read. Reads no further than the closing line, so the listings never
+/// go through the body.
 fn find_block<'a>(mut lines: impl Iterator<Item = &'a str>) -> Option<Block> {
     let mut text: Vec<&str> = vec![];
     // Blank lines, and a byte order mark, before the opening fence
@@ -92,47 +92,53 @@ fn find_block<'a>(mut lines: impl Iterator<Item = &'a str>) -> Option<Block> {
                 text: text.join("\n"),
                 yaml,
                 yaml_line,
-                lines: text.len(),
             });
         }
     }
     None
 }
 
+/// Whether a content file is MDX, the only kind with an import block
+pub(crate) fn is_mdx(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mdx"))
+}
+
 /// Splits a content file into its frontmatter (values and text), MDX import
-/// block and body. Frontmatter that can't be read comes back empty, with its
-/// text and the error
-pub(crate) fn parse_frontmatter(content: &str) -> MarkdownContent {
-    // Track if original content ends with newline - lines() drops this info
-    let original_ends_with_newline = content.ends_with('\n');
-    let lines: Vec<&str> = content.lines().collect();
+/// block (only if `mdx`) and body. Frontmatter that can't be read comes back
+/// empty, with its text and the error.
+///
+/// The one blank line `assemble` writes after the frontmatter is dropped, and
+/// any more belong to the body, so a saved body always reads back exactly as
+/// it was saved
+pub(crate) fn parse_frontmatter(content: &str, mdx: bool) -> MarkdownContent {
+    let text = content.replace("\r\n", "\n");
 
-    let (frontmatter, raw_frontmatter, frontmatter_error, body_start) =
-        match find_block(lines.iter().copied()) {
-            None => (IndexMap::new(), String::new(), None, 0),
-            Some(block) => {
-                let (values, error) = match yaml::mapping(&block.yaml) {
-                    Ok(values) => (values, None),
-                    Err(error) => {
-                        let error = error.shifted(block.yaml_line as u64).to_string();
-                        (IndexMap::new(), Some(error))
-                    }
-                };
-                (values, block.text, error, block.lines)
-            }
-        };
+    let (frontmatter, raw_frontmatter, frontmatter_error, rest) = match find_block(text.lines()) {
+        None => (IndexMap::new(), String::new(), None, text.as_str()),
+        Some(block) => {
+            let (values, error) = match yaml::mapping(&block.yaml) {
+                Ok(values) => (values, None),
+                Err(error) => {
+                    let error = error.shifted(block.yaml_line as u64).to_string();
+                    (IndexMap::new(), Some(error))
+                }
+            };
+            // The block, through the closing fence's line ending
+            let end = (block.text.len() + 1).min(text.len());
+            (values, block.text, error, skip_blank_line(&text[end..]))
+        }
+    };
 
-    let (imports, mut body_content) = split_esm_block(&lines[body_start..].join("\n"));
-
-    // Preserve trailing newline that lines() dropped.
-    // lines() always drops exactly one trailing \n, so always add one back.
-    if original_ends_with_newline && !body_content.is_empty() {
-        body_content.push('\n');
-    }
+    let (imports, content) = if mdx {
+        split_esm_block(rest)
+    } else {
+        (String::new(), rest.to_string())
+    };
 
     MarkdownContent {
         frontmatter,
-        content: body_content,
+        content,
         raw_frontmatter,
         imports,
         frontmatter_error,

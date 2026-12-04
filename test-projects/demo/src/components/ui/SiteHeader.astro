@@ -1,0 +1,22 @@
+---
+// The site name and navigation at the top of every page
+const sections = [
+  { href: '/articles/', label: 'Articles' },
+  { href: '/notes/', label: 'Notes' },
+  { href: '/books/', label: 'Books' },
+]
+const path = Astro.url.pathname
+---
+
+<header class="site-header">
+  <a class="site-name" href="/"><img src="/favicon.svg" alt="" />Alex Morgan</a>
+  <nav>
+    {
+      sections.map(({ href, label }) => (
+        <a href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>
+          {label}
+        </a>
+      ))
+    }
+  </nav>
+</header>

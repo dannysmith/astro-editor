@@ -1,0 +1,130 @@
+---
+/**
+ * Something I'd recommend, like a book, a place, a recipe or a film, with a photo and a few words on why.
+ */
+import { Image } from 'astro:assets'
+import type { ImageMetadata } from 'astro'
+import type { CollectionEntry } from 'astro:content'
+
+interface Props {
+  /** What it's called */
+  title: string
+  /** A line under the title, like the author or the city */
+  subtitle?: string
+  kind: 'book' | 'place' | 'recipe' | 'film' | 'podcast'
+  photo: ImageMetadata
+  /** Out of five */
+  rating?: number
+  /** How long it takes, in minutes: the walk, the recipe, the film */
+  minutes?: number
+  /** When I tried it */
+  date?: Date
+  favourite: boolean
+  /** Warn readers that the text below gives things away */
+  spoilers?: boolean
+  tags?: string[]
+  /** Where to find it */
+  link?: string
+  size?: 'compact' | 'full'
+  /** Who told me about it */
+  recommendedBy?: CollectionEntry<'authors'>
+  /** My full review, for books */
+  review?: CollectionEntry<'books'>
+  /** An article where I wrote about it */
+  article?: CollectionEntry<'articles'>
+}
+
+const {
+  title,
+  subtitle,
+  kind,
+  photo,
+  rating,
+  minutes,
+  date,
+  favourite,
+  spoilers = false,
+  tags = [],
+  link,
+  size = 'full',
+  recommendedBy,
+  review,
+  article,
+} = Astro.props
+---
+
+<aside class:list={['recommendation', size, { favourite }]}>
+  <Image src={photo} alt="" width={size === 'compact' ? 160 : 320} />
+  <div>
+    <p class="kind">{kind}{favourite && ' · a favorite'}</p>
+    <h3>{title}</h3>
+    {subtitle && <p class="subtitle">{subtitle}</p>}
+    <p class="meta">
+      {rating && <span>{'★'.repeat(rating)}{'☆'.repeat(5 - rating)}</span>}
+      {minutes && <span>{minutes} minutes</span>}
+      {date && <span>{date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>}
+      {recommendedBy && <span>Recommended by {recommendedBy.data.name}</span>}
+    </p>
+    {spoilers && <p class="spoilers">Spoilers ahead.</p>}
+    <slot />
+    {tags.length > 0 && <p>{tags.map(tag => <span class="tag">{tag}</span>)}</p>}
+    <p class="links">
+      {link && <a href={link}>Find it</a>}
+      {review && <a href={`/books/${review.id}/`}>Read my review</a>}
+      {article && <a href={`/articles/${article.id}/`}>{article.data.title}</a>}
+    </p>
+  </div>
+</aside>
+
+<style>
+  .recommendation {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: 1.25rem;
+    margin: 2rem 0;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .compact {
+    grid-template-columns: 5rem 1fr;
+  }
+  .favourite {
+    border-color: var(--accent);
+  }
+  img {
+    width: 100%;
+    height: auto;
+  }
+  h3 {
+    margin: 0;
+  }
+  .kind,
+  .meta,
+  .links {
+    font: 0.8125rem var(--sans);
+    color: var(--muted);
+  }
+  .kind {
+    margin: 0 0 0.25rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .meta span + span::before,
+  .links a + a::before {
+    content: ' · ';
+    color: var(--muted);
+  }
+  .subtitle {
+    margin: 0.25rem 0;
+  }
+  .spoilers {
+    font-style: italic;
+  }
+  @media (max-width: 34rem) {
+    .recommendation {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

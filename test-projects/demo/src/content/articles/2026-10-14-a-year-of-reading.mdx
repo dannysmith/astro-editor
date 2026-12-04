@@ -1,0 +1,153 @@
+---
+title: A Year of Rereading
+draft: false
+description: Twelve months of going back to old favorites, finally reading the book Jordan wouldn't stop talking about, and deciding what's next.
+pubDate: 2026-10-14
+tags: [books, reading, year-in-review]
+featured: true
+author: alex-morgan
+relatedArticles: [lifestyle/reading-list-organization]
+---
+
+import { getEntry } from 'astro:content'
+import BookCard from '../../components/mdx/BookCard.astro'
+import Recommendation from '../../components/mdx/Recommendation.astro'
+import UpdateNote from '../../components/mdx/UpdateNote.tsx'
+import Spoiler from '../../components/mdx/Spoiler.vue'
+import Poll from '../../components/mdx/Poll.svelte'
+import hailMaryCover from '../../assets/books/project-hail-mary.jpg'
+import sweetgrassCover from '../../assets/books/braiding-sweetgrass.jpg'
+import murderClubCover from '../../assets/books/thursday-murder-club.jpg'
+import habitsCover from '../../assets/books/atomic-habits.jpg'
+import tomorrowCover from '../../assets/books/tomorrow-and-tomorrow-and-tomorrow.jpg'
+
+export const jordan = await getEntry('authors', 'jordan-lee')
+export const tomorrow = await getEntry('books', 'tomorrow-and-tomorrow-and-tomorrow')
+export const hailMary = await getEntry('books', 'project-hail-mary')
+export const sweetgrass = await getEntry('books', 'braiding-sweetgrass')
+export const murderClub = await getEntry('books', 'thursday-murder-club')
+export const habits = await getEntry('books', 'atomic-habits')
+export const readingList = await getEntry('articles', 'lifestyle/reading-list-organization')
+
+# A Year of Rereading
+
+Every October I look back at what I read over the past twelve months, mostly so I can stop guessing when someone asks for a recommendation. This year's list looks different. Somewhere around January I realized I'd stopped rereading anything, and that some of my favorite books were starting to blur together in my memory. So I went back to them.
+
+About half of what I read this year was a second visit. The other half was a handful of new books, including one I'd been told to read so many times that ignoring it had become a sort of hobby.
+
+## The One I Finally Read
+
+Jordan listened to *Project Hail Mary* on audiobook two years ago, wrote a [whole review of it](/books/project-hail-mary/) for this site, and has brought it up at roughly every dinner since. In February I gave in and read the paperback over a long weekend, mostly on the sofa, partly in the bath and once, briefly, standing in line at the post office.
+
+<BookCard
+  title="Project Hail Mary"
+  author="Andy Weir"
+  cover={hailMaryCover}
+  format="paperback"
+  rating={5}
+  finished={new Date('2026-02-16')}
+  favourite={true}
+  spoilers={false}
+  tags={['science-fiction', 'space']}
+  review={hailMary}
+>
+A schoolteacher wakes up alone on a spaceship with no idea how he got there, and has to science his way out of trouble one problem at a time. It's funny, warm and very hard to put down.
+</BookCard>
+
+Jordan was right, which I will only say once, and only here. The book's big early reveal is the moment I knew I was in for a late night.
+
+<Spoiler label="The reveal (spoilers for the first act)">
+Ryland Grace didn't volunteer for the mission. He refused, and was sedated and put aboard anyway. Once you know that, all the cheerful competence in the first chapters reads very differently.
+</Spoiler>
+
+## The Best Reread
+
+The book I was most nervous about going back to was *Tomorrow, and Tomorrow, and Tomorrow*. It's about two friends who make video games together over thirty years, and I loved it the first time with a few reservations. I'd given it four stars. I was worried it wouldn't hold up.
+
+<Recommendation
+  title="Tomorrow, and Tomorrow, and Tomorrow"
+  subtitle="Gabrielle Zevin, 2022"
+  kind="book"
+  photo={tomorrowCover}
+  rating={5}
+  minutes={720}
+  date={new Date('2026-04-05')}
+  favourite={true}
+  spoilers={false}
+  tags={['fiction', 'friendship', 'rereads']}
+  link="https://en.wikipedia.org/wiki/Tomorrow,_and_Tomorrow,_and_Tomorrow"
+  size="full"
+  recommendedBy={jordan}
+  review={tomorrow}
+  article={readingList}
+>
+On a second read, the bits that annoyed me the first time, the jumps in time and the chapter told from inside a game, turned out to be the best parts. I noticed how much of the book is about the people who love you even when you make that hard for them. Up a star, and onto the shelf of books I'd save in a fire.
+</Recommendation>
+
+Jordan pushed this one on me too, years ago. I'm beginning to see a pattern.
+
+## The Rest of the Shelf
+
+A few more from the year, both new and returning.
+
+<BookCard
+  title="Braiding Sweetgrass"
+  author="Robin Wall Kimmerer"
+  cover={sweetgrassCover}
+  format="paperback"
+  rating={5}
+  finished={new Date('2026-06-21')}
+  favourite={true}
+  tags={['nature', 'essays']}
+  review={sweetgrass}
+>
+My second time through, one essay a morning with coffee, the same way I read it first. The chapter on the Honorable Harvest changed how I shop for food the first time around, and it nudged me again.
+</BookCard>
+
+<BookCard
+  title="The Thursday Murder Club"
+  author="Richard Osman"
+  cover={murderClubCover}
+  format="paperback"
+  rating={4}
+  finished={new Date('2026-08-09')}
+  favourite={false}
+  tags={['mystery', 'cozy']}
+  review={murderClub}
+>
+I reread the first one before finally catching up on the rest of the series this summer. Still a joy. Elizabeth remains the person I would most like to be at eighty.
+</BookCard>
+
+<BookCard
+  title="Atomic Habits"
+  author="James Clear"
+  cover={habitsCover}
+  format="hardback"
+  rating={3}
+  finished={new Date('2026-09-28')}
+  favourite={false}
+  tags={['habits', 'non-fiction']}
+  review={habits}
+>
+The one that didn't survive a reread as well. The core idea, that small changes add up, is still good, and I still use the habit-stacking trick every morning. But a lot of it felt like one strong blog post stretched over three hundred pages.
+</BookCard>
+
+## What Rereading Taught Me
+
+A book doesn't change between readings, but I do. The parts that hit hardest this time were nearly always ones I'd skimmed before, because two years ago I wasn't the person they were written for. If you have a favorite you haven't opened in a while, go back to it. You might find a different book waiting.
+
+<UpdateNote date={new Date('2026-10-20')}>
+A few people pointed out that I'd forgotten to mention the audiobook of Project Hail Mary, which Jordan insists is the definitive version because of how it handles one particular character. I haven't listened to it yet. It's next on the list after whatever you pick below.
+</UpdateNote>
+
+## What Should I Read Next?
+
+My [want-to-read notebook](/articles/lifestyle/reading-list-organization/) has grown again, and I can't decide. Help me out:
+
+<Poll
+  client:visible
+  question="Which book should I read next?"
+  options={['The Overstory', 'Station Eleven', 'Four Thousand Weeks', 'The Salt Path']}
+/>
+
+Whatever wins, I'll report back. Jordan has already voted twice.
