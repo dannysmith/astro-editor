@@ -29,8 +29,8 @@ import {
 import { useEditorStore } from '@/store/editorStore'
 import { useOutsideChangesStore } from '@/store/outsideChangesStore'
 import { useProjectStore } from '@/store/projectStore'
-import { fileLoad } from '../../load-document'
-import { moveRecord, storedRecord, storeRecord } from './records'
+import { clearUndoHistory, fileLoad } from '../../load-document'
+import { storedRecord, storeRecord } from './records'
 import { outsideChangesOn, readOutsideChanges } from './settings'
 import {
   type Accepted,
@@ -40,12 +40,14 @@ import {
   isCaret,
   markedSpans,
   setAccepted,
+  textOf,
 } from './state'
 import { changeTooltip, tooltipTheme } from './tooltip'
 import './outside-changes.css'
 
 export { acceptAll, nextParagraph } from './state'
 export { readOutsideChanges, setOutsideChanges } from './settings'
+export { forgetRecord, moveRecord } from './records'
 
 /** Where text was removed: a proofreader's caret */
 class CaretWidget extends WidgetType {
@@ -59,7 +61,7 @@ class CaretWidget extends WidgetType {
   }
 }
 
-const addedMark = Decoration.mark({ class: 'cm-outside-added' })
+const changedMark = Decoration.mark({ class: 'cm-outside-changed' })
 const caret = Decoration.widget({ widget: new CaretWidget(), side: 1 })
 const paragraphLine = Decoration.line({ class: 'cm-outside-line' })
 
@@ -72,17 +74,21 @@ function decorations(state: EditorState): DecorationSet {
       ranges.push(caret.range(change.from))
     }
     for (const s of markedSpans(state.doc, change, mine)) {
-      ranges.push(addedMark.range(s.from, s.to))
+      ranges.push(changedMark.range(s.from, s.to))
     }
   }
   for (const p of paragraphs) ranges.push(paragraphLine.range(p.from))
   return Decoration.set(ranges, true)
 }
 
-/** Keeps an entry's text and accepted text, as the editor holds them */
+/** Keeps an entry's record, from what the editor holds */
 function keepRecord(path: string, state: EditorState) {
   const { accepted, mine } = state.field(changesField)
-  storeRecord(path, state.doc.toString(), { accepted, mine })
+  storeRecord(path, {
+    doc: state.doc.toString(),
+    accepted: accepted?.toString() ?? null,
+    mine,
+  })
 }
 
 /**
@@ -90,20 +96,22 @@ function keepRecord(path: string, state: EditorState) {
  * `content`. If the text changed since AE last had it, the change shows
  */
 function restoredAccepted(path: string, content: string): Accepted {
-  const stored = storedRecord(path)
-  if (!stored) return { accepted: null, mine: [] }
+  const record = storedRecord(path)
+  if (!record) return { accepted: null, mine: [] }
   return {
-    accepted: stored.accepted.accepted ?? stored.doc,
-    mine: carryMine(stored.accepted.mine, stored.doc, content),
+    accepted: textOf(record.accepted ?? record.doc),
+    mine: carryMine(record.mine, record.doc, content),
   }
 }
 
 /**
  * Keeps each entry's record whenever the editor holds what's on disk: when
- * an entry loads, when it's saved, when accepting leaves the text as it was,
- * and as another entry opens (the one left is saved with what the editor
- * holds). Moves the record when AE renames the entry. Also publishes the
- * changes for the Copyedit panel.
+ * an entry loads, when it's saved, when the accepted text changes but the
+ * document doesn't (accepting, or undoing it), and as another entry opens
+ * (the entry left is kept with the editor's text, which AE saves as it
+ * switches). Closing an entry keeps nothing: unsaved edits are saved first,
+ * so they're kept then, or thrown away, as when the entry is deleted. Also
+ * publishes the changes for the Copyedit panel.
  */
 const changesPlugin = ViewPlugin.fromClass(
   class {
@@ -116,19 +124,16 @@ const changesPlugin = ViewPlugin.fromClass(
       if (currentFile && isLoaded) this.path = currentFile.path
       this.publish(view.state)
       this.unsubscribe = useEditorStore.subscribe((state, previous) => {
-        const path = state.currentFile?.path
-        const previousPath = previous.currentFile?.path
-        if (!this.path || !path) return
-        if (previous.isLoaded && state.isLoaded && path !== previousPath) {
-          moveRecord(this.path, path)
-          this.path = path
-        } else if (
+        const path = state.isLoaded ? state.currentFile?.path : undefined
+        if (!path) return
+        const saved =
           previous.isDirty &&
           !state.isDirty &&
-          path === previousPath
-        ) {
-          keepRecord(this.path, this.view.state)
-        }
+          path === previous.currentFile?.path
+        if (saved) keepRecord(path, this.view.state)
+        // Follows a rename (`lib/files/rename.ts` moves the record), and an
+        // entry whose text was already in the editor, so nothing loaded
+        this.path = path
       })
     }
 
@@ -136,7 +141,12 @@ const changesPlugin = ViewPlugin.fromClass(
       const { currentFile, isLoaded, isDirty } = useEditorStore.getState()
       const path = currentFile && isLoaded ? currentFile.path : null
       const loaded = update.transactions.some(tr => tr.annotation(fileLoad))
-      if (loaded && this.path && this.path !== path) {
+      if (
+        loaded &&
+        currentFile &&
+        this.path &&
+        this.path !== currentFile.path
+      ) {
         keepRecord(this.path, update.startState)
       }
       this.path = path
@@ -174,8 +184,9 @@ const changesExtensions: Extension = [
 const outsideChanges = new Compartment()
 
 /**
- * Follows the switch. Switched on with an entry open, the entry gets back
- * what was kept for it (when settings load after the entry has opened)
+ * Follows the switch. The undo history starts afresh, since it may hold
+ * accepted text from before. Switched on with an entry open, the entry gets
+ * back what was kept for it (when settings load after the entry has opened)
  */
 const switchPlugin = ViewPlugin.define(view => ({
   destroy: useProjectStore.subscribe((state, previous) => {
@@ -184,6 +195,7 @@ const switchPlugin = ViewPlugin.define(view => ({
     view.dispatch({
       effects: outsideChanges.reconfigure(on ? changesExtensions : []),
     })
+    clearUndoHistory(view)
     const { currentFile, isLoaded, isDirty } = useEditorStore.getState()
     if (!on || !currentFile || !isLoaded || isDirty) return
     const path = currentFile.path
@@ -200,8 +212,8 @@ const switchPlugin = ViewPlugin.define(view => ({
  * The accepted text to load with text from disk: `opened` when an entry has
  * just opened, which gets back what was kept for it; `changed` when the open
  * entry changed on disk, which keeps the text from before the change as the
- * accepted text; `other` for anything else. Nothing while outside changes
- * are off.
+ * accepted text, or the accepted text it already has; `other` for anything
+ * else. Nothing while outside changes are off.
  */
 export function changesOnLoad(
   state: EditorState,
@@ -214,11 +226,10 @@ export function changesOnLoad(
   if (load === 'opened') {
     return [setAccepted.of(restoredAccepted(path, content))]
   }
-  const before = state.doc.toString()
   return [
     setAccepted.of({
-      accepted: value.accepted ?? before,
-      mine: carryMine(value.mine, before, content),
+      accepted: value.accepted ?? state.doc,
+      mine: carryMine(value.mine, state.doc.toString(), content),
     }),
   ]
 }

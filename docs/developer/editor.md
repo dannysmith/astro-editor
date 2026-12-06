@@ -54,7 +54,15 @@ The Copyedit panel's checks run [Harper](https://writewithharper.com) through `@
 - **Harper checks a masked copy of the document.** `prose.ts` replaces everything that isn't prose (code, URLs, tags, MDX) with a private-use character, keeping the document's length, so Harper's offsets are document positions. New Markdown or MDX syntax that isn't prose needs masking there, or Harper will check it.
 - **Harper runs in its own worker** (`harper.worker.ts`), which answers with plain data. The main thread never loads harper.js or its WebAssembly, so don't import harper.js values outside the worker (types are fine).
 - **A fix only applies while the issue covers the text it was raised on** (`issues.ts`). Checks are a second or more behind typing, so anything that edits the document from an issue has to go through `applyFix`.
-- **Harper's tooltip is the editor's only hover tooltip,** so `tooltip.ts` styles `.cm-tooltip-hover` itself. The lint package's own tooltip is emptied with `tooltipFilter` but still adds an empty section, which is hidden. A new hover tooltip needs those styles scoped to Harper's section first.
+- **Hover tooltips share a box.** CodeMirror shows every hover tooltip at a position as sections of one box, so Harper's and an outside change's can show together. `extensions/tooltips.ts` styles the box and the parts both use (the kind of thing at the top, quiet actions at the foot). The lint package's own tooltip is emptied with `tooltipFilter` but still adds an empty section, which is hidden.
+
+## Outside changes (experimental)
+
+Behind the Outside changes switch, `extensions/outside-changes/` marks the text of the open entry that changed on disk since the writer last accepted it. Each file's header says what it does. Where it meets loading and saving:
+
+- **It rides on loads.** `Editor.tsx` tells an entry opening from its file changing on disk, and `changesOnLoad` gives the effects that set the accepted text, which `loadDocument` dispatches in the same transaction as the new text.
+- **It keeps a record per entry** whenever the editor holds what's on disk: on load, on save, on accepting, and as another entry opens. Deleting or creating a file forgets its record (`lib/files/delete.ts`, `useCreateFileMutation`), and renaming moves it (`lib/files/rename.ts`).
+- **A change on disk while the file has unsaved edits** is ignored and then saved over, as for any file, so it's never marked.
 
 ## Pasting and dropping
 

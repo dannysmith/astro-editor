@@ -9,7 +9,7 @@ import { WordCount } from './WordCount'
 /**
  * The right sidebar's Copyedit tab: the part-of-speech highlights, the
  * outside changes switch, Harper's checks, and the issues Harper found, with
- * the word count and the outside changes kept below them.
+ * the outside changes and the word count kept below them.
  */
 export const CopyeditPanel: React.FC = () => {
   const hasFile = useEditorStore(state => state.currentFile !== null)

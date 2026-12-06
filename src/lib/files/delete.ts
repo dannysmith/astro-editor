@@ -2,6 +2,7 @@ import { ask } from '@tauri-apps/plugin-dialog'
 import { commands } from '../bindings'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
+import { forgetRecord } from '../editor/extensions/outside-changes/records'
 
 /**
  * Deletes the file at `path` through Rust, which refuses paths outside the
@@ -31,5 +32,7 @@ export async function deleteFile(
   if (result.status === 'error') throw new Error(result.error)
   const { currentFile, closeCurrentFile } = useEditorStore.getState()
   if (currentFile?.path === path) closeCurrentFile()
+  // A new file at this path later shouldn't be compared with this one
+  forgetRecord(path)
   return true
 }

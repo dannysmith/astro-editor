@@ -1,8 +1,8 @@
 /**
  * The tooltip for an outside change, shown when the pointer rests on it: what
- * the text was, and buttons to accept the change or take it back. Editing
- * the text is the other way to deal with it, so the tooltip waits a little
- * longer than Harper's before it shows.
+ * the text was, and buttons to accept or revert the change. Editing the text
+ * is the other way to deal with it, so the tooltip waits a little longer
+ * than Harper's before it shows.
  */
 
 import { EditorView, hoverTooltip } from '@codemirror/view'
@@ -19,8 +19,9 @@ import {
 const HOVER_TIME = 400
 
 function renderChange(view: EditorView, change: Change) {
-  const accepted = view.state.field(changesField).accepted ?? ''
-  const was = accepted.slice(change.acceptedFrom, change.acceptedTo).trim()
+  const { accepted } = view.state.field(changesField)
+  const was =
+    accepted?.sliceString(change.acceptedFrom, change.acceptedTo).trim() ?? ''
   const added = view.state.sliceDoc(change.from, change.to).trim() !== ''
   const kind = !added ? 'Removed' : was ? 'Was' : 'Added'
   return element(
@@ -43,13 +44,15 @@ function renderChange(view: EditorView, change: Change) {
 
 export const changeTooltip = hoverTooltip(
   (view, pos, side) => {
-    const change = changeAt(view.state, pos, side)
-    if (!change) return null
+    const found = changeAt(view.state, pos, side)
+    if (!found) return null
+    // Over the marked text the pointer is on, which in a change of several
+    // paragraphs may be far from where the change starts
     return {
-      pos: change.from,
-      end: change.to,
+      pos: found.span.from,
+      end: found.span.to,
       above: true,
-      create: () => ({ dom: renderChange(view, change) }),
+      create: () => ({ dom: renderChange(view, found.change) }),
     }
   },
   // A tooltip left open would act on a change that has since moved
@@ -71,7 +74,7 @@ export const tooltipTheme = [
       WebkitBoxOrient: 'vertical',
       overflow: 'hidden',
     },
-    // Accept, in the text colour; taking the change back is quieter
+    // Accept, in the text colour; reverting is quieter
     '.cm-outside-change .cm-tooltip-action:first-child': {
       color: 'var(--popover-foreground)',
     },

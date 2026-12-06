@@ -25,7 +25,7 @@ export const undoHistory = () => historyCompartment.of(history())
  * Undo can't reach past a load: undoing into the previous file would put its
  * text in this one, and an earlier edit undone across a whole-document
  * replacement can insert stale text. `effects` go in the same transaction,
- * such as the review of what changed outside the editor.
+ * such as the accepted text for outside changes.
  */
 export function loadDocument(
   view: EditorView,
@@ -41,5 +41,11 @@ export function loadDocument(
     effects: [historyCompartment.reconfigure([]), ...effects],
     annotations: fileLoad.of(true),
   })
+  view.dispatch({ effects: historyCompartment.reconfigure(history()) })
+}
+
+/** Starts the undo history afresh, for when undo would act on stale state */
+export function clearUndoHistory(view: EditorView): void {
+  view.dispatch({ effects: historyCompartment.reconfigure([]) })
   view.dispatch({ effects: historyCompartment.reconfigure(history()) })
 }

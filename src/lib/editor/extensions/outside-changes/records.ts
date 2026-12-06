@@ -6,16 +6,22 @@
  * spans.
  *
  * They're in localStorage, which WebKit caps at about 5 MB for everything the
- * app keeps there, so the oldest records go when it's full.
+ * app keeps there, so records keep to a budget, dropping the oldest first.
  */
 
 import { warn } from '@tauri-apps/plugin-log'
-import type { Accepted, Span } from './state'
+import type { Span } from './state'
 
-interface StoredRecord {
+export interface EntryRecord {
   /** The text on disk, as the editor last had it */
   doc: string
-  /** The accepted text, while there are changes not yet accepted */
+  /** The accepted text, or null when there are no changes to accept */
+  accepted: string | null
+  mine: Span[]
+}
+
+interface StoredRecord {
+  doc: string
   accepted?: string
   mine?: Span[]
   /** When it was written, to drop the oldest first */
@@ -24,50 +30,57 @@ interface StoredRecord {
 
 const PREFIX = 'outside-changes:'
 
+/** The most characters all records may take, leaving room for the rest */
+const BUDGET = 1_000_000
+
 const storedKeys = () =>
   Object.keys(localStorage).filter(key => key.startsWith(PREFIX))
 
-/** The record under `key`. One that can’t be read is dropped */
-function read(key: string): StoredRecord | null {
-  const item = localStorage.getItem(key)
-  if (item === null) return null
+function parse(item: string): StoredRecord | null {
   try {
     const stored = JSON.parse(item) as Partial<StoredRecord>
-    if (typeof stored.doc === 'string' && typeof stored.at === 'number') {
-      return stored as StoredRecord
-    }
+    const valid =
+      typeof stored.doc === 'string' &&
+      typeof stored.at === 'number' &&
+      (stored.accepted === undefined || typeof stored.accepted === 'string') &&
+      (stored.mine === undefined || Array.isArray(stored.mine))
+    return valid ? (stored as StoredRecord) : null
   } catch {
-    // Dropped below, like a record of the wrong shape
+    return null
   }
-  localStorage.removeItem(key)
-  return null
+}
+
+/** Drops the oldest records until `size` more characters fit the budget */
+function makeRoom(key: string, size: number) {
+  const others = storedKeys()
+    .filter(other => other !== key)
+    .map(other => ({ key: other, item: localStorage.getItem(other) ?? '' }))
+  let total = others.reduce((sum, { item }) => sum + item.length, size)
+  if (total <= BUDGET) return
+  const byAge = others
+    .map(other => ({ ...other, at: parse(other.item)?.at ?? 0 }))
+    .sort((a, b) => a.at - b.at)
+  for (const { key: oldest, item } of byAge) {
+    if (total <= BUDGET) break
+    localStorage.removeItem(oldest)
+    total -= item.length
+  }
 }
 
 function write(key: string, record: StoredRecord) {
   const item = JSON.stringify(record)
+  makeRoom(key, item.length)
   try {
     localStorage.setItem(key, item)
-  } catch {
-    // Full: drop the older half of the records and try again
-    const byAge = storedKeys()
-      .map(key => ({ key, at: read(key)?.at ?? 0 }))
-      .sort((a, b) => a.at - b.at)
-    for (const { key } of byAge.slice(0, Math.ceil(byAge.length / 2))) {
-      localStorage.removeItem(key)
-    }
-    try {
-      localStorage.setItem(key, item)
-    } catch (error) {
-      void warn(`Outside changes: couldn't keep ${key}: ${String(error)}`)
-    }
+  } catch (error) {
+    void warn(`Outside changes: couldn't keep ${key}: ${String(error)}`)
   }
 }
 
-/** Keeps an entry's text on disk and its accepted text */
+/** Keeps an entry's record */
 export function storeRecord(
   path: string,
-  doc: string,
-  { accepted, mine }: Accepted
+  { doc, accepted, mine }: EntryRecord
 ) {
   write(
     PREFIX + path,
@@ -77,24 +90,33 @@ export function storeRecord(
   )
 }
 
-/** The text and accepted text kept for an entry, if any */
-export function storedRecord(
-  path: string
-): { doc: string; accepted: Accepted } | null {
-  const stored = read(PREFIX + path)
-  if (!stored) return null
+/** An entry's record, if any. One that can't be read is dropped */
+export function storedRecord(path: string): EntryRecord | null {
+  const item = localStorage.getItem(PREFIX + path)
+  if (item === null) return null
+  const stored = parse(item)
+  if (!stored) {
+    localStorage.removeItem(PREFIX + path)
+    return null
+  }
   return {
     doc: stored.doc,
-    accepted: { accepted: stored.accepted ?? null, mine: stored.mine ?? [] },
+    accepted: stored.accepted ?? null,
+    mine: stored.mine ?? [],
   }
 }
 
 /** Moves an entry's record when AE renames it */
 export function moveRecord(from: string, to: string) {
-  const stored = read(PREFIX + from)
-  if (!stored) return
+  const item = localStorage.getItem(PREFIX + from)
+  if (item === null) return
   localStorage.removeItem(PREFIX + from)
-  write(PREFIX + to, stored)
+  localStorage.setItem(PREFIX + to, item)
+}
+
+/** Forgets an entry's record, when AE deletes or creates its file */
+export function forgetRecord(path: string) {
+  localStorage.removeItem(PREFIX + path)
 }
 
 /** Forgets every entry's record */

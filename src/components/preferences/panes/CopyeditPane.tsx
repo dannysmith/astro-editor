@@ -135,7 +135,8 @@ export const CopyeditPane: React.FC = () => {
             <FieldDescription>
               When an entry&apos;s file changes on disk outside Astro Editor,
               the words that changed are marked until you edit, accept or revert
-              them. Turning this off forgets what&apos;s marked.
+              them. Rest the pointer on a change to accept or revert it. Turning
+              this off forgets what&apos;s marked.
             </FieldDescription>
           </FieldContent>
         </Field>

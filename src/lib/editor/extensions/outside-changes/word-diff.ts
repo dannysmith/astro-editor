@@ -1,21 +1,28 @@
 import DiffMatchPatch from 'diff-match-patch'
 
-/** A stretch of the diff: text in both, only in the baseline, or only in the document */
+/** A stretch of the diff: text in both, only in `before`, or only in `after` */
 export interface DiffPart {
   type: 'same' | 'removed' | 'added'
   text: string
 }
 
-const dmp = new DiffMatchPatch()
+/** A character that's part of a word, as the word diff splits them */
+export const WORD_CHAR = /[\p{L}\p{N}’'_-]/u
+
+const lineDiff = new DiffMatchPatch()
+lineDiff.Diff_Timeout = 0
+
+const wordDiffer = new DiffMatchPatch()
 // A long rewritten paragraph can take dmp a second to diff minimally, and the
 // diff runs as the writer types. Past this it settles for a coarser diff,
 // which may mark a few unchanged words in a heavily rewritten paragraph
-dmp.Diff_Timeout = 0.05
+wordDiffer.Diff_Timeout = 0.05
 
 // Lines and line breaks, for the paragraph pass
 const LINE = /[^\n]+|\n/g
-// Words (with apostrophes and hyphens), runs of whitespace, or one other character
-const WORD = /[\p{L}\p{N}’'_-]+|\s+|[^\p{L}\p{N}\s]/gu
+// Words (with apostrophes and hyphens), or one other character. Spaces are
+// one each, so a space typed next to a change never joins one in it
+const WORD = /[\p{L}\p{N}’'_-]+|[^\p{L}\p{N}’'_-]/gu
 
 /**
  * Diffs two texts token by token: each distinct token becomes one character
@@ -23,6 +30,7 @@ const WORD = /[\p{L}\p{N}’'_-]+|\s+|[^\p{L}\p{N}\s]/gu
  * distinct tokens in one diff, ids would repeat.
  */
 function tokenDiff(
+  dmp: DiffMatchPatch,
   before: string,
   after: string,
   pattern: RegExp,
@@ -69,7 +77,7 @@ function wordDiff(before: string, after: string): DiffPart[] {
   const key = `${before}\u0000${after}`
   let parts = runDiffs.get(key)
   if (!parts) {
-    parts = tokenDiff(before, after, WORD, true)
+    parts = tokenDiff(wordDiffer, before, after, WORD, true)
     if (runDiffs.size > 200) runDiffs.clear()
     runDiffs.set(key, parts)
   }
@@ -92,7 +100,7 @@ export function proseDiff(before: string, after: string): DiffPart[] {
     else if (added) parts.push({ type: 'added', text: added })
     removed = added = ''
   }
-  for (const part of tokenDiff(before, after, LINE, false)) {
+  for (const part of tokenDiff(lineDiff, before, after, LINE, false)) {
     if (part.type === 'removed') removed += part.text
     else if (part.type === 'added') added += part.text
     else {

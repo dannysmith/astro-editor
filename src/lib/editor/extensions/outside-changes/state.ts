@@ -1,16 +1,21 @@
 /**
- * An entry's outside changes. The only state is the accepted text: the
- * entry's text as the writer last accepted it. The changes are a diff of the
- * accepted text against the document.
+ * An entry's outside changes. Everything is worked out from two things: the
+ * accepted text (the entry's text as the writer last accepted it) and the
+ * writer's own spans. The changes are a diff of the accepted text against
+ * the document.
  *
  * The writer's own typing is accepted as they type, so it's never marked.
- * Typing over or in place of changed text, and carrying on from there, is
- * tracked as the writer's own spans instead (a diff can't tell where in the
- * accepted text those words would go), so retyping changed text makes it
- * theirs. A change with nothing left marked is accepted by itself.
- * Accepting copies a change's text into the accepted text; reverting copies
- * the accepted text back into the document. Undo takes back either, and
- * keeps the accepted text in step with the writer's own edits.
+ * Typing over changed text, against a changed word, where they deleted
+ * changed text, or carrying on from any of those, is tracked as the writer's
+ * own spans instead (a diff can't tell where in the accepted text those
+ * words would go), so retyping changed text makes it the writer's. A change
+ * with nothing left marked is accepted by itself. Accepting copies a
+ * change's text into the accepted text; reverting copies the accepted text
+ * back into the document. Undo takes back either, and keeps the accepted
+ * text in step with the writer's own edits.
+ *
+ * The accepted text is a CodeMirror `Text`, which shares unchanged lines
+ * between versions: the undo history holds a version for every edit.
  */
 
 import { invertedEffects, isolateHistory } from '@codemirror/commands'
@@ -27,7 +32,7 @@ import {
 } from '@codemirror/state'
 import { closeHoverTooltips, type EditorView } from '@codemirror/view'
 import { fileLoad } from '../../load-document'
-import { type DiffPart, proseDiff } from './word-diff'
+import { type DiffPart, proseDiff, WORD_CHAR } from './word-diff'
 
 export interface Span {
   from: number
@@ -47,8 +52,12 @@ export interface Change {
 /** What everything else is worked out from */
 export interface Accepted {
   /** The text as the writer last accepted it, or null when nothing changed */
-  accepted: string | null
-  /** What the writer typed in changed text, in document positions */
+  accepted: Text | null
+  /**
+   * What the writer typed in changed text, in document positions. An empty
+   * span marks where they deleted changed text, so typing there is the
+   * writer's too
+   */
   mine: Span[]
 }
 
@@ -76,13 +85,27 @@ const NONE: OutsideChanges = {
   paragraphs: [],
 }
 
+/** The accepted text of a string, as `Accepted` holds it */
+export const textOf = (text: string) => Text.of(text.split('\n'))
+
 function mapSpans(spans: Span[], mapping: ChangeDesc): Span[] {
   return spans
     .map(s => ({
       from: mapping.mapPos(s.from, 1),
       to: mapping.mapPos(s.to, -1),
     }))
-    .filter(s => s.to > s.from)
+    .filter(s => s.to >= s.from)
+}
+
+/** Spans in order, with any that overlap or touch made one */
+function mergeSpans(spans: Span[]): Span[] {
+  const merged: Span[] = []
+  for (const s of [...spans].sort((a, b) => a.from - b.from)) {
+    const last = merged.at(-1)
+    if (last && s.from <= last.to) last.to = Math.max(last.to, s.to)
+    else merged.push({ ...s })
+  }
+  return merged
 }
 
 /** `span` without the parts covered by `holes` (sorted) */
@@ -90,7 +113,9 @@ function subtract(span: Span, holes: Span[]): Span[] {
   const out: Span[] = []
   let from = span.from
   for (const hole of holes) {
-    if (hole.to <= from || hole.from >= span.to) continue
+    if (hole.to <= from || hole.from >= span.to || hole.to === hole.from) {
+      continue
+    }
     if (hole.from > from) out.push({ from, to: hole.from })
     from = Math.max(from, hole.to)
   }
@@ -98,6 +123,10 @@ function subtract(span: Span, holes: Span[]): Span[] {
   return out
 }
 
+/**
+ * The changes in a diff. Text that was only added is split after each blank
+ * line, so each inserted paragraph can be accepted or removed on its own
+ */
 function changesOf(parts: DiffPart[]): Change[] {
   const changes: Change[] = []
   let current: Change | null = null
@@ -125,13 +154,29 @@ function changesOf(parts: DiffPart[]): Change[] {
   return changes
 }
 
+function splitInserted(changes: Change[], doc: Text): Change[] {
+  return changes.flatMap(c => {
+    if (c.acceptedFrom !== c.acceptedTo) return [c]
+    const pieces: Change[] = []
+    let from = c.from
+    for (const blank of doc.sliceString(c.from, c.to).matchAll(/\n{2,}/g)) {
+      const end = c.from + blank.index + blank[0].length
+      if (end === c.to) break
+      pieces.push({ ...c, from, to: end })
+      from = end
+    }
+    pieces.push({ ...c, from, to: c.to })
+    return pieces
+  })
+}
+
 /** The changes that turn the document back into the accepted text */
-function toAccepted(changes: Change[], accepted: string, docLength: number) {
+function toAccepted(changes: Change[], accepted: Text, docLength: number) {
   return ChangeSet.of(
     changes.map(c => ({
       from: c.from,
       to: c.to,
-      insert: accepted.slice(c.acceptedFrom, c.acceptedTo),
+      insert: accepted.sliceString(c.acceptedFrom, c.acceptedTo),
     })),
     docLength
   )
@@ -159,15 +204,14 @@ export function markedSpans(doc: Text, change: Change, mine: Span[]): Span[] {
  * Text that was removed, or replaced only by whitespace, shows as a caret,
  * unless it was whitespace itself
  */
-export function isCaret(change: Change, accepted: string, doc: Text): boolean {
+export function isCaret(change: Change, accepted: Text, doc: Text): boolean {
   return (
     doc.sliceString(change.from, change.to).trim() === '' &&
-    accepted.slice(change.acceptedFrom, change.acceptedTo).trim() !== ''
+    accepted.sliceString(change.acceptedFrom, change.acceptedTo).trim() !== ''
   )
 }
 
-/** Whether a change has anything left to accept */
-function isOpen(change: Change, accepted: string, doc: Text, mine: Span[]) {
+function hasMarks(change: Change, accepted: Text, doc: Text, mine: Span[]) {
   return (
     isCaret(change, accepted, doc) || markedSpans(doc, change, mine).length > 0
   )
@@ -177,9 +221,9 @@ function isOpen(change: Change, accepted: string, doc: Text, mine: Span[]) {
  * Lines with marked text or a caret. A caret on an empty line (the last
  * paragraph was removed, say) counts for the nearest line with text.
  */
-function openParagraphs(
+function markedParagraphs(
   doc: Text,
-  accepted: string,
+  accepted: Text,
   changes: Change[],
   mine: Span[]
 ): Span[] {
@@ -206,34 +250,54 @@ function openParagraphs(
 
 /**
  * The outside changes in `doc` since `accepted`. Changes with nothing left
- * marked are accepted: the writer has retyped or deleted every changed word
- * in them, or they're only whitespace.
+ * marked are accepted by themselves: the writer has retyped or deleted every
+ * changed word in them, or they're only whitespace.
  */
 function findChanges(
-  accepted: string | null,
+  given: Text | null,
   doc: Text,
   mine: Span[]
 ): OutsideChanges {
+  if (given === null) return NONE
   const text = doc.toString()
-  if (accepted === null || accepted === text) return NONE
-  let changes = changesOf(proseDiff(accepted, text))
-  const done = changes.filter(c => !isOpen(c, accepted, doc, mine))
-  if (done.length === 0) {
-    const paragraphs = openParagraphs(doc, accepted, changes, mine)
-    return { accepted, mine, changes, paragraphs }
+  const diff = (from: Text) => {
+    const fromText = from.toString()
+    if (fromText === text) return null
+    return splitInserted(changesOf(proseDiff(fromText, text)), doc)
   }
-  // From the end, so earlier positions in the accepted text stay valid
-  let settled = accepted
-  for (const c of done.reverse()) {
-    settled =
-      settled.slice(0, c.acceptedFrom) +
-      doc.sliceString(c.from, c.to) +
-      settled.slice(c.acceptedTo)
+  let accepted = given
+  let changes = diff(accepted)
+  if (!changes) return NONE
+  const done = changes.filter(c => !hasMarks(c, given, doc, mine))
+  if (done.length > 0) {
+    // From the end, so earlier positions in the accepted text stay valid
+    for (const c of done.reverse()) {
+      accepted = accepted.replace(
+        c.acceptedFrom,
+        c.acceptedTo,
+        doc.slice(c.from, c.to)
+      )
+    }
+    changes = diff(accepted)
+    if (!changes) return NONE
   }
-  if (settled === text) return NONE
-  changes = changesOf(proseDiff(settled, text))
-  const paragraphs = openParagraphs(doc, settled, changes, mine)
-  return { accepted: settled, mine, changes, paragraphs }
+  const paragraphs = markedParagraphs(doc, accepted, changes, mine)
+  return { accepted, mine, changes, paragraphs }
+}
+
+/** Whether `text` typed at `pos`, against a change, joins a word of it */
+function joinsWord(doc: Text, change: Change, pos: number, text: string) {
+  if (pos === change.from) {
+    return (
+      WORD_CHAR.test(text.slice(-1)) &&
+      WORD_CHAR.test(doc.sliceString(pos, pos + 1))
+    )
+  }
+  return (
+    pos === change.to &&
+    WORD_CHAR.test(text.slice(0, 1)) &&
+    WORD_CHAR.test(doc.sliceString(pos - 1, pos))
+  )
 }
 
 export const changesField = StateField.define<OutsideChanges>({
@@ -251,33 +315,35 @@ export const changesField = StateField.define<OutsideChanges>({
     const mine = mapSpans(value.mine, tr.changes)
     let { accepted } = value
     if (!tr.annotation(changeAction)) {
-      // Typing over or in place of changed text, or carrying on from the
-      // writer's own, makes the new words theirs. Only the deletion of text
-      // the accepted text shares reaches it. Everything else is accepted,
-      // so it's never marked
+      // An edit that deletes or replaces changed text, types against a
+      // changed word, or carries on from the writer's own, makes the new
+      // words the writer's, and only its deletion of text the accepted text
+      // shares reaches it. Everything else is accepted, so it's never marked
+      const startDoc = tr.startState.doc
       const toApply: ChangeSpec[] = []
       tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
-        const theirs =
-          value.changes.some(c =>
-            c.from === c.to
-              ? fromA <= c.from && toA >= c.from
-              : fromA < c.to && toA > c.from
+        const typed = inserted.toString()
+        const becomesMine =
+          value.changes.some(
+            c =>
+              (fromA < c.to && toA > c.from) ||
+              (fromA === toA &&
+                c.to > c.from &&
+                joinsWord(startDoc, c, fromA, typed))
           ) || value.mine.some(s => fromA <= s.to && toA >= s.from)
-        if (theirs) {
-          if (toB > fromB) mine.push({ from: fromB, to: toB })
+        if (becomesMine) {
+          mine.push({ from: fromB, to: toB })
           if (toA > fromA) toApply.push({ from: fromA, to: toA })
         } else {
           toApply.push({ from: fromA, to: toA, insert: inserted })
         }
       })
-      const length = tr.startState.doc.length
+      const length = startDoc.length
       accepted = ChangeSet.of(toApply, length)
         .map(toAccepted(value.changes, accepted, length))
-        .apply(Text.of(accepted.split('\n')))
-        .toString()
+        .apply(accepted)
     }
-    mine.sort((a, b) => a.from - b.from)
-    return findChanges(accepted, tr.state.doc, mine)
+    return findChanges(accepted, tr.state.doc, mergeSpans(mine))
   },
 })
 
@@ -288,39 +354,46 @@ export const changesField = StateField.define<OutsideChanges>({
  */
 export function carryMine(mine: Span[], before: string, after: string): Span[] {
   if (mine.length === 0 || before === after) return mine
-  const parts = proseDiff(before, after)
-  const changes = ChangeSet.of(
-    changesOf(parts).map(c => ({
+  const changes = changesOf(proseDiff(before, after))
+  const mapping = ChangeSet.of(
+    changes.map(c => ({
       from: c.acceptedFrom,
       to: c.acceptedTo,
       insert: after.slice(c.from, c.to),
     })),
     before.length
   )
-  const written = changesOf(parts).filter(c => c.to > c.from)
-  return mapSpans(mine, changes).flatMap(s => subtract(s, written))
+  const written = changes.filter(c => c.to > c.from)
+  return mapSpans(mine, mapping).flatMap(s => subtract(s, written))
 }
 
 /**
- * The change marked at `pos`, as the pointer finds it. A caret has no width,
- * so it counts from a character either side
+ * The change marked at `pos`, as the pointer finds it, and the marked text
+ * the pointer is on. A caret has no width, so it counts from a character
+ * either side
  */
 export function changeAt(
   state: EditorState,
   pos: number,
   side: -1 | 1
-): Change | undefined {
+): { change: Change; span: Span } | undefined {
   const { accepted, changes, mine } = state.field(changesField)
   if (accepted === null) return undefined
-  return changes.find(change =>
-    isCaret(change, accepted, state.doc)
-      ? Math.abs(pos - change.from) <= 1
-      : markedSpans(state.doc, change, mine).some(
-          s =>
-            (side < 0 ? s.from < pos : s.from <= pos) &&
-            (side > 0 ? pos < s.to : pos <= s.to)
-        )
-  )
+  for (const change of changes) {
+    if (isCaret(change, accepted, state.doc)) {
+      if (Math.abs(pos - change.from) <= 1) {
+        return { change, span: { from: change.from, to: change.from } }
+      }
+      continue
+    }
+    const span = markedSpans(state.doc, change, mine).find(
+      s =>
+        (side < 0 ? s.from < pos : s.from <= pos) &&
+        (side > 0 ? pos < s.to : pos <= s.to)
+    )
+    if (span) return { change, span }
+  }
+  return undefined
 }
 
 /**
@@ -340,10 +413,11 @@ export function acceptChange(view: EditorView, change: Change) {
   if (accepted === null) return
   act(view, {
     effects: setAccepted.of({
-      accepted:
-        accepted.slice(0, change.acceptedFrom) +
-        view.state.sliceDoc(change.from, change.to) +
-        accepted.slice(change.acceptedTo),
+      accepted: accepted.replace(
+        change.acceptedFrom,
+        change.acceptedTo,
+        view.state.doc.slice(change.from, change.to)
+      ),
       mine,
     }),
   })
@@ -360,19 +434,31 @@ export function revertChange(view: EditorView, change: Change) {
     changes: {
       from: change.from,
       to: change.to,
-      insert: accepted.slice(change.acceptedFrom, change.acceptedTo),
+      insert: accepted.sliceString(change.acceptedFrom, change.acceptedTo),
     },
     userEvent: 'input',
   })
 }
 
-/** Moves the cursor to the next paragraph with changes, wrapping at the end */
+/**
+ * Moves the cursor to the first mark in the next paragraph with changes,
+ * wrapping at the end
+ */
 export function nextParagraph(view: EditorView): boolean {
-  const { paragraphs } = view.state.field(changesField)
-  if (paragraphs.length === 0) return false
-  const line = view.state.doc.lineAt(view.state.selection.main.head)
+  const { accepted, changes, mine, paragraphs } = view.state.field(changesField)
+  if (accepted === null || paragraphs.length === 0) return false
+  const { doc } = view.state
+  const line = doc.lineAt(view.state.selection.main.head)
   const next = paragraphs.find(p => p.from > line.from) ?? paragraphs[0]!
-  view.dispatch({ selection: { anchor: next.from }, scrollIntoView: true })
+  const marks = changes.flatMap(c =>
+    isCaret(c, accepted, doc)
+      ? [c.from]
+      : markedSpans(doc, c, mine).map(s => s.from)
+  )
+  // A caret counted for this paragraph from an empty line sits outside it
+  const inside = marks.filter(pos => pos >= next.from && pos <= next.to)
+  const anchor = inside.length > 0 ? Math.min(...inside) : next.from
+  view.dispatch({ selection: { anchor }, scrollIntoView: true })
   view.focus()
   return true
 }
@@ -381,6 +467,7 @@ export function nextParagraph(view: EditorView): boolean {
 export function acceptAll(view: EditorView): boolean {
   if (view.state.field(changesField).accepted === null) return false
   act(view, { effects: setAccepted.of({ accepted: null, mine: [] }) })
+  view.focus()
   return true
 }
 

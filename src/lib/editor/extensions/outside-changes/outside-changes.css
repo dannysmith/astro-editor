@@ -5,7 +5,7 @@
   --outside-changes-accent: var(--editor-color-blue);
 }
 
-.cm-outside-added {
+.cm-outside-changed {
   background: light-dark(
     color-mix(in oklch, var(--outside-changes-accent) 14%, transparent),
     color-mix(in oklch, var(--outside-changes-accent) 24%, transparent)

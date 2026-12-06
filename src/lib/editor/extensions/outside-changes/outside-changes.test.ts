@@ -3,7 +3,7 @@ import { EditorState, type TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
 import { makeEditor } from '@/test/editor'
-import { moveRecord, storedRecord, storeRecord } from './records'
+import { forgetRecord, moveRecord, storedRecord, storeRecord } from './records'
 import {
   acceptAll,
   acceptChange,
@@ -12,15 +12,19 @@ import {
   changeAt,
   changesField,
   markedSpans,
+  nextParagraph,
   revertChange,
   setAccepted,
+  textOf,
   type Span,
 } from './state'
 
 /** A state whose document is `doc`, with `accepted` as its accepted text */
 function changed(accepted: string, doc: string, mine: Span[] = []) {
   const state = EditorState.create({ doc, extensions: [changesField] })
-  return state.update({ effects: setAccepted.of({ accepted, mine }) }).state
+  return state.update({
+    effects: setAccepted.of({ accepted: textOf(accepted), mine }),
+  }).state
 }
 
 function edit(state: EditorState, spec: TransactionSpec) {
@@ -103,7 +107,9 @@ describe('outside changes', () => {
   it('marks only the changed words when a paragraph is also split', () => {
     const state = changed('One two old.\n', 'One\ntwo new.\n')
     expect(marked(state)).toEqual(['new'])
-    expect(state.field(changesField).accepted).toBe('One\ntwo old.\n')
+    expect(state.field(changesField).accepted?.toString()).toBe(
+      'One\ntwo old.\n'
+    )
   })
 
   it('finds a removal from a character either side of it', () => {
@@ -111,6 +117,39 @@ describe('outside changes', () => {
     expect(changeAt(state, 4, 1)).toBeDefined()
     expect(changeAt(state, 3, 1)).toBeDefined()
     expect(changeAt(state, 1, 1)).toBeUndefined()
+  })
+
+  it('makes each inserted paragraph a change of its own', () => {
+    const state = changed('Intro.\n', 'Intro.\n\nOne.\n\nTwo.\n')
+    expect(state.field(changesField).changes).toHaveLength(2)
+    expect(marked(state)).toEqual(['One.', 'Two.'])
+  })
+})
+
+describe("the writer's typing next to outside changes", () => {
+  it('keeps a removal marked when the writer types where it was', () => {
+    let state = changed('One. Two.\n', 'One.\n')
+    state = typeKeys(cursorAfter(state, 'One.'), ' Three.')
+    expect(open(state)).toEqual(['One. Three.'])
+    expect(state.field(changesField).accepted?.toString()).toBe(
+      'One. Two. Three.\n'
+    )
+  })
+
+  it('marks only the changed word when a word is typed against it', () => {
+    let state = changed('A cat sat.\n', 'A dog sat.\n')
+    state = typeKeys(cursorAfter(state, 'A '), 'big ')
+    expect(marked(state)).toEqual(['dog'])
+    expect(state.field(changesField).accepted?.toString()).toBe('A cat sat.\n')
+  })
+
+  it("merges the writer's spans as they type", () => {
+    let state = changed(
+      'The cat sat on the mat.\n',
+      'The dog lay on the rug.\n'
+    )
+    state = typeKeys(typeOver(state, 'dog lay', 'h'), 'ound sat')
+    expect(state.field(changesField).mine).toHaveLength(1)
   })
 })
 
@@ -189,7 +228,7 @@ describe('editing through outside changes', () => {
       'A whole new line was written here.',
       'Mine entirely.'
     )
-    expect(state.field(changesField).accepted).toContain(
+    expect(state.field(changesField).accepted?.toString()).toContain(
       'The dog sat on the mat today.'
     )
     expect(open(state)).toEqual(['The cat lay on a rug yesterday.'])
@@ -214,7 +253,9 @@ describe('accepting, reverting and undo', () => {
     const view = makeEditor(doc, {
       extensions: [history(), changesField, acceptedHistory],
     })
-    view.dispatch({ effects: setAccepted.of({ accepted, mine: [] }) })
+    view.dispatch({
+      effects: setAccepted.of({ accepted: textOf(accepted), mine: [] }),
+    })
     return view
   }
 
@@ -262,6 +303,21 @@ describe('accepting, reverting and undo', () => {
     typeAfter(view, 'Added on disk.', ' I wrote this.')
     revertChange(view, changes(view)[0]!)
     expect(view.state.doc.toString()).toBe('Start. I wrote this.\n')
+  })
+
+  it("keeps the writer's sentence typed before a changed one when that's removed", () => {
+    const view = changedView('Start.\n', 'Start. Added on disk.\n')
+    typeAfter(view, 'Start.', ' I wrote this.')
+    revertChange(view, changes(view)[0]!)
+    expect(view.state.doc.toString()).toBe('Start. I wrote this.\n')
+  })
+
+  it('goes to the first mark in the next paragraph with changes', () => {
+    const view = changedView('A.\n\nThe cat sat.\n', 'A.\n\nThe dog sat.\n')
+    nextParagraph(view)
+    expect(view.state.selection.main.head).toBe(
+      view.state.doc.toString().indexOf('dog')
+    )
   })
 
   it('reverts a partly retyped change to what was there', () => {
@@ -328,15 +384,22 @@ describe('outside changes over time', () => {
   })
 
   it('keeps, moves and restores a record, dropping one that can’t be read', () => {
-    storeRecord('/site/a.md', 'A dog.\n', { accepted: 'A cat.\n', mine: [] })
+    storeRecord('/site/a.md', {
+      doc: 'A dog.\n',
+      accepted: 'A cat.\n',
+      mine: [],
+    })
     moveRecord('/site/a.md', '/site/b.md')
     expect(storedRecord('/site/a.md')).toBeNull()
     expect(storedRecord('/site/b.md')).toEqual({
       doc: 'A dog.\n',
-      accepted: { accepted: 'A cat.\n', mine: [] },
+      accepted: 'A cat.\n',
+      mine: [],
     })
     localStorage.setItem('outside-changes:/site/c.md', '{"accepted":')
     expect(storedRecord('/site/c.md')).toBeNull()
     expect(localStorage.getItem('outside-changes:/site/c.md')).toBeNull()
+    forgetRecord('/site/b.md')
+    expect(storedRecord('/site/b.md')).toBeNull()
   })
 })
