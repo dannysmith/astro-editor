@@ -4,7 +4,7 @@
  * page API (`page.ts`) with app actions. Installed by the `AgentBridge`
  * component; React-side dependencies are passed in so this stays testable.
  */
-import { EditorView } from '@codemirror/view'
+import { activateHover, EditorView } from '@codemirror/view'
 import type { QueryClient } from '@tanstack/react-query'
 import type {
   CollectionSettings,
@@ -20,6 +20,9 @@ import type { CommandContext } from '../commands/types'
 import { getCurrentEditorView } from '../editor/editor-view-ref'
 import { readHighlights } from '../editor/extensions/copyedit-mode'
 import { readCopyedit, selectIssue } from '../editor/extensions/harper'
+// Not the extension's index, which imports CSS the scripts' typecheck can't read
+import { reviewField } from '../editor/extensions/outside-changes/state'
+import { changeTooltip } from '../editor/extensions/outside-changes/tooltip'
 import { queryKeys } from '../query-keys'
 import type { RightSidebarTab } from '../right-sidebar'
 import type { Theme } from '../theme-provider'
@@ -260,6 +263,23 @@ export function createAgentApi(deps: AgentApiDeps) {
       const issue = useHarperStore.getState().issues.find(i => i.text === text)
       if (!issue) throw new Error(`Harper found no issue with "${text}"`)
       selectIssue(issue.id)
+      await idle()
+    },
+
+    /** The open entry's review of outside changes, while they're on */
+    outsideChanges() {
+      return getCurrentEditorView()?.state.field(reviewField, false) ?? null
+    },
+
+    /**
+     * Shows the tooltip of the outside change marked at the first `text`, as
+     * resting the pointer on it does
+     */
+    async showChange(text: string) {
+      const view = getCurrentEditorView()
+      const from = view?.state.doc.toString().indexOf(text) ?? -1
+      if (!view || from < 0) throw new Error(`No "${text}" in the open file`)
+      activateHover(view, from + 1, 1, { tooltip: changeTooltip })
       await idle()
     },
 

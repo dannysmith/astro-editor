@@ -1,0 +1,67 @@
+/* Outside changes: added text tinted, removed text a caret, and a bar in the
+   margin beside each paragraph to review */
+
+:root {
+  --review-accent: var(--editor-color-blue);
+}
+
+.cm-review-added {
+  background: light-dark(
+    color-mix(in oklch, var(--review-accent) 14%, transparent),
+    color-mix(in oklch, var(--review-accent) 24%, transparent)
+  );
+  border-radius: 2px;
+}
+
+.cm-review-line {
+  position: relative;
+}
+.cm-review-line::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 0.35em;
+  bottom: 0.35em;
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(in oklch, var(--review-accent) 55%, transparent);
+}
+
+/* Headings hang their hash marks in the margin, so their bar sits further out */
+@container editor (min-width: 875px) {
+  .cm-hanging-header-1.cm-review-line::before {
+    left: calc(-14px - 1.2em);
+  }
+  .cm-hanging-header-2.cm-review-line::before {
+    left: calc(-14px - 1.8em);
+  }
+  .cm-hanging-header-3.cm-review-line::before {
+    left: calc(-14px - 2.4em);
+  }
+  .cm-hanging-header-4.cm-review-line::before {
+    left: calc(-14px - 3em);
+  }
+  .cm-hanging-header-5.cm-review-line::before {
+    left: calc(-14px - 3.6em);
+  }
+  .cm-hanging-header-6.cm-review-line::before {
+    left: calc(-14px - 4.2em);
+  }
+}
+
+/* A proofreader's caret below the line, where text was removed */
+.cm-review-removed {
+  display: inline-block;
+  position: relative;
+  width: 0;
+}
+.cm-review-removed::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  bottom: -0.1em;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-bottom: 5px solid var(--editor-color-red);
+  opacity: 0.8;
+}
