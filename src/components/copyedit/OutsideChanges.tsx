@@ -25,7 +25,7 @@ export const OutsideChangesSwitch: React.FC = () => {
       <FieldLabel htmlFor={id} className="flex items-center gap-2">
         <span
           className="size-2 rounded-full"
-          style={{ backgroundColor: 'var(--review-accent)' }}
+          style={{ backgroundColor: 'var(--outside-changes-accent)' }}
         />
         Outside changes
       </FieldLabel>
@@ -40,8 +40,8 @@ function withView(run: (view: EditorView) => unknown) {
 }
 
 /**
- * How many paragraphs of the open document changed outside AE and are left
- * to review, with a way to step through them or mark them all reviewed
+ * How many paragraphs of the open document changed on disk and haven't been
+ * accepted, with a way to step through them or accept them all
  */
 export const OutsideChangesSummary: React.FC = () => {
   const paragraphs = useOutsideChangesStore(state => state.paragraphs)
@@ -51,8 +51,8 @@ export const OutsideChangesSummary: React.FC = () => {
   return (
     <div className="space-y-0.5 pb-1">
       <p className="text-foreground">
-        {paragraphs} {paragraphs === 1 ? 'paragraph' : 'paragraphs'} changed
-        outside
+        {paragraphs} {paragraphs === 1 ? 'paragraph' : 'paragraphs'} changed on
+        disk
       </p>
       <p className="flex flex-wrap gap-x-3">
         <button
@@ -67,7 +67,7 @@ export const OutsideChangesSummary: React.FC = () => {
           className="hover:text-foreground"
           onClick={() => withView(acceptAll)}
         >
-          Mark all reviewed
+          Accept all
         </button>
       </p>
     </div>

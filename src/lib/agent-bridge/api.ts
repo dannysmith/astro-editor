@@ -21,7 +21,7 @@ import { getCurrentEditorView } from '../editor/editor-view-ref'
 import { readHighlights } from '../editor/extensions/copyedit-mode'
 import { readCopyedit, selectIssue } from '../editor/extensions/harper'
 // Not the extension's index, which imports CSS the scripts' typecheck can't read
-import { reviewField } from '../editor/extensions/outside-changes/state'
+import { changesField } from '../editor/extensions/outside-changes/state'
 import { changeTooltip } from '../editor/extensions/outside-changes/tooltip'
 import { queryKeys } from '../query-keys'
 import type { RightSidebarTab } from '../right-sidebar'
@@ -266,9 +266,9 @@ export function createAgentApi(deps: AgentApiDeps) {
       await idle()
     },
 
-    /** The open entry's review of outside changes, while they're on */
+    /** The open entry's outside changes, while they're on */
     outsideChanges() {
-      return getCurrentEditorView()?.state.field(reviewField, false) ?? null
+      return getCurrentEditorView()?.state.field(changesField, false) ?? null
     },
 
     /**

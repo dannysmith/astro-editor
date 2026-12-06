@@ -1,13 +1,14 @@
 /**
- * Outside changes: marks text that changed outside the editor (an agent, VS
- * Code, a sync) since the writer last reviewed it, so they can edit their way
+ * Outside changes: marks the text of an entry that changed on disk, outside
+ * the editor, since the writer last accepted it, so they can edit their way
  * through it, or accept or revert each change.
  *
- * `state.ts` holds the review and its commands, `word-diff.ts` the prose
- * diff, `tooltip.ts` a change's tooltip, `records.ts` what's kept between
- * sessions, and `settings.ts` the switch. This file shows the review in the
- * editor, keeps it, and publishes it for the Copyedit panel. Switched off,
- * all of it leaves the editor.
+ * `state.ts` holds the accepted text and the changes, and the commands,
+ * `word-diff.ts` the prose diff, `tooltip.ts` a change's tooltip,
+ * `records.ts` what's kept between sessions, and `settings.ts` the switch.
+ * This file shows the changes in the editor, keeps the records, and publishes
+ * the changes for the Copyedit panel. Switched off, all of it leaves the
+ * editor.
  */
 
 import {
@@ -29,16 +30,16 @@ import { useEditorStore } from '@/store/editorStore'
 import { useOutsideChangesStore } from '@/store/outsideChangesStore'
 import { useProjectStore } from '@/store/projectStore'
 import { fileLoad } from '../../load-document'
-import { storedReview, storeReview } from './records'
+import { moveRecord, storedRecord, storeRecord } from './records'
 import { outsideChangesOn, readOutsideChanges } from './settings'
 import {
+  type Accepted,
+  acceptedHistory,
   carryMine,
+  changesField,
   isCaret,
   markedSpans,
-  type Review,
-  reviewField,
-  setReview,
-  undoReview,
+  setAccepted,
 } from './state'
 import { changeTooltip, tooltipTheme } from './tooltip'
 import './outside-changes.css'
@@ -53,21 +54,21 @@ class CaretWidget extends WidgetType {
   }
   toDOM() {
     const span = document.createElement('span')
-    span.className = 'cm-review-removed'
+    span.className = 'cm-outside-removed'
     return span
   }
 }
 
-const addedMark = Decoration.mark({ class: 'cm-review-added' })
+const addedMark = Decoration.mark({ class: 'cm-outside-added' })
 const caret = Decoration.widget({ widget: new CaretWidget(), side: 1 })
-const paragraphLine = Decoration.line({ class: 'cm-review-line' })
+const paragraphLine = Decoration.line({ class: 'cm-outside-line' })
 
 function decorations(state: EditorState): DecorationSet {
-  const { baseline, changes, mine, paragraphs } = state.field(reviewField)
-  if (baseline === null) return Decoration.none
+  const { accepted, changes, mine, paragraphs } = state.field(changesField)
+  if (accepted === null) return Decoration.none
   const ranges: Range<Decoration>[] = []
   for (const change of changes) {
-    if (isCaret(change, baseline, state.doc)) {
+    if (isCaret(change, accepted, state.doc)) {
       ranges.push(caret.range(change.from))
     }
     for (const s of markedSpans(state.doc, change, mine)) {
@@ -78,32 +79,33 @@ function decorations(state: EditorState): DecorationSet {
   return Decoration.set(ranges, true)
 }
 
-/** Keeps an entry's text and review, as the editor holds it */
-function keep(path: string, state: EditorState) {
-  const { baseline, mine } = state.field(reviewField)
-  storeReview(path, state.doc.toString(), { baseline, mine })
+/** Keeps an entry's text and accepted text, as the editor holds them */
+function keepRecord(path: string, state: EditorState) {
+  const { accepted, mine } = state.field(changesField)
+  storeRecord(path, state.doc.toString(), { accepted, mine })
 }
 
 /**
- * The review to put back for an entry whose text on disk is `content`. If
- * the text changed since AE last had it, the change shows
+ * The accepted text to put back for an entry whose text on disk is
+ * `content`. If the text changed since AE last had it, the change shows
  */
-function restoredReview(path: string, content: string): Review {
-  const stored = storedReview(path)
-  if (!stored) return { baseline: null, mine: [] }
+function restoredAccepted(path: string, content: string): Accepted {
+  const stored = storedRecord(path)
+  if (!stored) return { accepted: null, mine: [] }
   return {
-    baseline: stored.review.baseline ?? stored.doc,
-    mine: carryMine(stored.review.mine, stored.doc, content),
+    accepted: stored.accepted.accepted ?? stored.doc,
+    mine: carryMine(stored.accepted.mine, stored.doc, content),
   }
 }
 
 /**
- * Keeps each entry's review whenever the editor holds what's on disk: when
+ * Keeps each entry's record whenever the editor holds what's on disk: when
  * an entry loads, when it's saved, when accepting leaves the text as it was,
  * and as another entry opens (the one left is saved with what the editor
- * holds). Also publishes the review for the Copyedit panel.
+ * holds). Moves the record when AE renames the entry. Also publishes the
+ * changes for the Copyedit panel.
  */
-const reviewPlugin = ViewPlugin.fromClass(
+const changesPlugin = ViewPlugin.fromClass(
   class {
     /** The entry the editor holds, once it has loaded */
     private path: string | null = null
@@ -114,11 +116,19 @@ const reviewPlugin = ViewPlugin.fromClass(
       if (currentFile && isLoaded) this.path = currentFile.path
       this.publish(view.state)
       this.unsubscribe = useEditorStore.subscribe((state, previous) => {
-        const saved =
+        const path = state.currentFile?.path
+        const previousPath = previous.currentFile?.path
+        if (!this.path || !path) return
+        if (previous.isLoaded && state.isLoaded && path !== previousPath) {
+          moveRecord(this.path, path)
+          this.path = path
+        } else if (
           previous.isDirty &&
           !state.isDirty &&
-          state.currentFile?.path === previous.currentFile?.path
-        if (saved && this.path) keep(this.path, this.view.state)
+          path === previousPath
+        ) {
+          keepRecord(this.path, this.view.state)
+        }
       })
     }
 
@@ -127,13 +137,14 @@ const reviewPlugin = ViewPlugin.fromClass(
       const path = currentFile && isLoaded ? currentFile.path : null
       const loaded = update.transactions.some(tr => tr.annotation(fileLoad))
       if (loaded && this.path && this.path !== path) {
-        keep(this.path, update.startState)
+        keepRecord(this.path, update.startState)
       }
       this.path = path
       const changed =
-        update.startState.field(reviewField) !== update.state.field(reviewField)
+        update.startState.field(changesField) !==
+        update.state.field(changesField)
       if (path && !isDirty && (loaded || (changed && !update.docChanged))) {
-        keep(path, update.state)
+        keepRecord(path, update.state)
       }
       if (changed) this.publish(update.state)
     }
@@ -141,7 +152,7 @@ const reviewPlugin = ViewPlugin.fromClass(
     private publish(state: EditorState) {
       useOutsideChangesStore
         .getState()
-        .setParagraphs(state.field(reviewField).paragraphs.length)
+        .setParagraphs(state.field(changesField).paragraphs.length)
     }
 
     destroy() {
@@ -151,11 +162,11 @@ const reviewPlugin = ViewPlugin.fromClass(
   }
 )
 
-const reviewExtensions: Extension = [
-  reviewField,
-  EditorView.decorations.compute([reviewField], decorations),
-  reviewPlugin,
-  undoReview,
+const changesExtensions: Extension = [
+  changesField,
+  EditorView.decorations.compute([changesField], decorations),
+  changesPlugin,
+  acceptedHistory,
   changeTooltip,
   tooltipTheme,
 ]
@@ -171,38 +182,42 @@ const switchPlugin = ViewPlugin.define(view => ({
     const on = readOutsideChanges(state.globalSettings)
     if (on === readOutsideChanges(previous.globalSettings)) return
     view.dispatch({
-      effects: outsideChanges.reconfigure(on ? reviewExtensions : []),
+      effects: outsideChanges.reconfigure(on ? changesExtensions : []),
     })
     const { currentFile, isLoaded, isDirty } = useEditorStore.getState()
     if (!on || !currentFile || !isLoaded || isDirty) return
     const path = currentFile.path
     view.dispatch({
-      effects: setReview.of(restoredReview(path, view.state.doc.toString())),
+      effects: setAccepted.of(
+        restoredAccepted(path, view.state.doc.toString())
+      ),
     })
-    keep(path, view.state)
+    keepRecord(path, view.state)
   }),
 }))
 
 /**
- * The review to load with text from disk: `opened` when an entry has just
- * opened, which gets its kept review back; `changed` when the open entry
- * changed on disk, which keeps the text from before the change as the
- * baseline until the writer has reviewed it; `other` for anything else.
- * Nothing while outside changes are off.
+ * The accepted text to load with text from disk: `opened` when an entry has
+ * just opened, which gets back what was kept for it; `changed` when the open
+ * entry changed on disk, which keeps the text from before the change as the
+ * accepted text; `other` for anything else. Nothing while outside changes
+ * are off.
  */
-export function reviewOnLoad(
+export function changesOnLoad(
   state: EditorState,
   load: 'opened' | 'changed' | 'other',
   path: string | undefined,
   content: string
 ): StateEffect<unknown>[] {
-  const value = state.field(reviewField, false)
+  const value = state.field(changesField, false)
   if (!value || !path || load === 'other') return []
-  if (load === 'opened') return [setReview.of(restoredReview(path, content))]
+  if (load === 'opened') {
+    return [setAccepted.of(restoredAccepted(path, content))]
+  }
   const before = state.doc.toString()
   return [
-    setReview.of({
-      baseline: value.baseline ?? before,
+    setAccepted.of({
+      accepted: value.accepted ?? before,
       mine: carryMine(value.mine, before, content),
     }),
   ]
@@ -210,7 +225,7 @@ export function reviewOnLoad(
 
 export function outsideChangesExtension(): Extension {
   return [
-    outsideChanges.of(outsideChangesOn() ? reviewExtensions : []),
+    outsideChanges.of(outsideChangesOn() ? changesExtensions : []),
     switchPlugin,
   ]
 }

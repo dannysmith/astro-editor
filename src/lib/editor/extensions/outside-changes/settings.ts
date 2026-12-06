@@ -5,7 +5,7 @@
 
 import type { GlobalSettings } from '@/lib/bindings'
 import { useProjectStore } from '@/store/projectStore'
-import { forgetReviews } from './records'
+import { forgetRecords } from './records'
 
 export function readOutsideChanges(settings: GlobalSettings | null): boolean {
   return settings?.general.outsideChanges ?? false
@@ -17,12 +17,12 @@ export function outsideChangesOn(): boolean {
 }
 
 /**
- * Switches outside changes on or off. Off, AE forgets every entry's review
- * and the text it kept, which would otherwise be out of date when switched
- * back on and mark the writer's own edits as outside changes.
+ * Switches outside changes on or off. Off, AE forgets every entry's record,
+ * which would otherwise be out of date when switched back on and mark the
+ * writer's own edits as outside changes.
  */
 export function setOutsideChanges(on: boolean) {
-  if (!on) forgetReviews()
+  if (!on) forgetRecords()
   void useProjectStore
     .getState()
     .updateGlobalSettings({ general: { outsideChanges: on } })

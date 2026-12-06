@@ -60,7 +60,7 @@ pub struct GeneralSettings {
     pub default_file_type: FileType,
     /// Deleting a file removes it for good, instead of moving it to the Trash
     pub permanently_delete_files: bool,
-    /// Marks text that changed outside AE since the writer last reviewed it
+    /// Marks text that changed on disk outside AE since the writer last accepted it
     pub outside_changes: bool,
 }
 

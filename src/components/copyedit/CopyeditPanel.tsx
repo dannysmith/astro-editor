@@ -7,9 +7,9 @@ import { OutsideChangesSummary, OutsideChangesSwitch } from './OutsideChanges'
 import { WordCount } from './WordCount'
 
 /**
- * The right sidebar's Copyedit tab: the part-of-speech highlights, Harper's
- * checks, outside changes, and the issues Harper found, with the word count
- * and what changed outside AE kept below them.
+ * The right sidebar's Copyedit tab: the part-of-speech highlights, the
+ * outside changes switch, Harper's checks, and the issues Harper found, with
+ * the word count and the outside changes kept below them.
  */
 export const CopyeditPanel: React.FC = () => {
   const hasFile = useEditorStore(state => state.currentFile !== null)
@@ -18,8 +18,8 @@ export const CopyeditPanel: React.FC = () => {
     <div className="flex h-full flex-col">
       <div className="flex-1 space-y-6 overflow-y-auto p-4">
         <HighlightsMenu />
-        <HarperChecks />
         <OutsideChangesSwitch />
+        <HarperChecks />
         <HarperIssues />
       </div>
       {hasFile && (

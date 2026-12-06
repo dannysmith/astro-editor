@@ -1,16 +1,16 @@
 /**
- * The review of an entry's outside changes. The only state is the baseline:
- * the text as the writer last reviewed it. Everything marked is derived from
- * a diff of the baseline against the document.
+ * An entry's outside changes. The only state is the accepted text: the
+ * entry's text as the writer last accepted it. The changes are a diff of the
+ * accepted text against the document.
  *
- * The writer's own typing goes into the baseline too, so it's never marked.
+ * The writer's own typing is accepted as they type, so it's never marked.
  * Typing over or in place of changed text, and carrying on from there, is
  * tracked as the writer's own spans instead (a diff can't tell where in the
- * baseline those words would go), so retyping changed text makes it theirs.
- * A change with nothing left to review in its paragraphs goes into the
- * baseline by itself. Accepting copies a change's text into the baseline;
- * reverting copies the baseline's text into the document. Undo takes back
- * either.
+ * accepted text those words would go), so retyping changed text makes it
+ * theirs. A change with nothing left marked is accepted by itself.
+ * Accepting copies a change's text into the accepted text; reverting copies
+ * the accepted text back into the document. Undo takes back either, and
+ * keeps the accepted text in step with the writer's own edits.
  */
 
 import { invertedEffects, isolateHistory } from '@codemirror/commands'
@@ -39,41 +39,40 @@ export interface Change {
   /** Where it is in the document. Empty for text that was only removed */
   from: number
   to: number
-  /** Where it is in the baseline. Empty for text that was only added */
-  baseFrom: number
-  baseTo: number
+  /** Where it is in the accepted text. Empty for text that was only added */
+  acceptedFrom: number
+  acceptedTo: number
 }
 
-export interface ReviewState {
-  /** The text as the writer last reviewed it, or null for nothing to review */
-  baseline: string | null
-  changes: Change[]
+/** What everything else is worked out from */
+export interface Accepted {
+  /** The text as the writer last accepted it, or null when nothing changed */
+  accepted: string | null
   /** What the writer typed in changed text, in document positions */
   mine: Span[]
-  /** Paragraphs (lines) with something left to review, in document order */
+}
+
+export interface OutsideChanges extends Accepted {
+  changes: Change[]
+  /** Paragraphs (lines) with changes not yet accepted, in document order */
   paragraphs: Span[]
 }
 
-export interface Review {
-  baseline: string | null
-  mine: Span[]
-}
-
-/** Sets the whole review: when an entry loads, on accepting, and on undo */
-export const setReview = StateEffect.define<Review>({
-  map: ({ baseline, mine }, mapping) => ({
-    baseline,
+/** Sets the accepted text: when an entry loads, on accepting, and on undo */
+export const setAccepted = StateEffect.define<Accepted>({
+  map: ({ accepted, mine }, mapping) => ({
+    accepted,
     mine: mapSpans(mine, mapping),
   }),
 })
 
-/** Marks accepting or reverting, which undo takes back */
-const reviewAction = Annotation.define<boolean>()
+/** Marks accepting or reverting a change */
+const changeAction = Annotation.define<boolean>()
 
-const EMPTY: ReviewState = {
-  baseline: null,
-  changes: [],
+const NONE: OutsideChanges = {
+  accepted: null,
   mine: [],
+  changes: [],
   paragraphs: [],
 }
 
@@ -103,31 +102,36 @@ function changesOf(parts: DiffPart[]): Change[] {
   const changes: Change[] = []
   let current: Change | null = null
   let pos = 0
-  let base = 0
+  let acceptedPos = 0
   for (const { type, text } of parts) {
     if (type === 'same') {
       current = null
       pos += text.length
-      base += text.length
+      acceptedPos += text.length
       continue
     }
     if (!current) {
-      current = { from: pos, to: pos, baseFrom: base, baseTo: base }
+      current = {
+        from: pos,
+        to: pos,
+        acceptedFrom: acceptedPos,
+        acceptedTo: acceptedPos,
+      }
       changes.push(current)
     }
     if (type === 'added') current.to = pos += text.length
-    else current.baseTo = base += text.length
+    else current.acceptedTo = acceptedPos += text.length
   }
   return changes
 }
 
-/** The changes that turn the document back into the baseline */
-function toBaseline(changes: Change[], baseline: string, docLength: number) {
+/** The changes that turn the document back into the accepted text */
+function toAccepted(changes: Change[], accepted: string, docLength: number) {
   return ChangeSet.of(
     changes.map(c => ({
       from: c.from,
       to: c.to,
-      insert: baseline.slice(c.baseFrom, c.baseTo),
+      insert: accepted.slice(c.acceptedFrom, c.acceptedTo),
     })),
     docLength
   )
@@ -155,27 +159,27 @@ export function markedSpans(doc: Text, change: Change, mine: Span[]): Span[] {
  * Text that was removed, or replaced only by whitespace, shows as a caret,
  * unless it was whitespace itself
  */
-export function isCaret(change: Change, baseline: string, doc: Text): boolean {
+export function isCaret(change: Change, accepted: string, doc: Text): boolean {
   return (
     doc.sliceString(change.from, change.to).trim() === '' &&
-    baseline.slice(change.baseFrom, change.baseTo).trim() !== ''
+    accepted.slice(change.acceptedFrom, change.acceptedTo).trim() !== ''
   )
 }
 
-/** Whether a change has anything left to review */
-function isOpen(change: Change, baseline: string, doc: Text, mine: Span[]) {
+/** Whether a change has anything left to accept */
+function isOpen(change: Change, accepted: string, doc: Text, mine: Span[]) {
   return (
-    isCaret(change, baseline, doc) || markedSpans(doc, change, mine).length > 0
+    isCaret(change, accepted, doc) || markedSpans(doc, change, mine).length > 0
   )
 }
 
 /**
- * Lines with marked text or a caret. A caret on an empty line (the agent
- * removed the last paragraph, say) counts for the nearest line with text.
+ * Lines with marked text or a caret. A caret on an empty line (the last
+ * paragraph was removed, say) counts for the nearest line with text.
  */
 function openParagraphs(
   doc: Text,
-  baseline: string,
+  accepted: string,
   changes: Change[],
   mine: Span[]
 ): Span[] {
@@ -194,56 +198,63 @@ function openParagraphs(
     }
   }
   for (const change of changes) {
-    if (isCaret(change, baseline, doc)) touch(change.from, change.from)
+    if (isCaret(change, accepted, doc)) touch(change.from, change.from)
     for (const s of markedSpans(doc, change, mine)) touch(s.from, s.to)
   }
   return [...lines.values()].sort((a, b) => a.from - b.from)
 }
 
 /**
- * The review of `doc` against `baseline`. Changes with nothing left to
- * review go into the baseline: the writer has retyped or deleted every
- * changed word in them, or they're only whitespace.
+ * The outside changes in `doc` since `accepted`. Changes with nothing left
+ * marked are accepted: the writer has retyped or deleted every changed word
+ * in them, or they're only whitespace.
  */
-function review(reviewed: string | null, doc: Text, mine: Span[]): ReviewState {
+function findChanges(
+  accepted: string | null,
+  doc: Text,
+  mine: Span[]
+): OutsideChanges {
   const text = doc.toString()
-  if (reviewed === null || reviewed === text) return EMPTY
-  let baseline = reviewed
-  let changes = changesOf(proseDiff(baseline, text))
-  const done = changes.filter(c => !isOpen(c, reviewed, doc, mine))
-  if (done.length > 0) {
-    // From the end, so earlier baseline positions stay valid
-    for (const c of done.reverse()) {
-      baseline =
-        baseline.slice(0, c.baseFrom) +
-        doc.sliceString(c.from, c.to) +
-        baseline.slice(c.baseTo)
-    }
-    if (baseline === text) return EMPTY
-    changes = changesOf(proseDiff(baseline, text))
+  if (accepted === null || accepted === text) return NONE
+  let changes = changesOf(proseDiff(accepted, text))
+  const done = changes.filter(c => !isOpen(c, accepted, doc, mine))
+  if (done.length === 0) {
+    const paragraphs = openParagraphs(doc, accepted, changes, mine)
+    return { accepted, mine, changes, paragraphs }
   }
-  const paragraphs = openParagraphs(doc, baseline, changes, mine)
-  return { baseline, changes, mine, paragraphs }
+  // From the end, so earlier positions in the accepted text stay valid
+  let settled = accepted
+  for (const c of done.reverse()) {
+    settled =
+      settled.slice(0, c.acceptedFrom) +
+      doc.sliceString(c.from, c.to) +
+      settled.slice(c.acceptedTo)
+  }
+  if (settled === text) return NONE
+  changes = changesOf(proseDiff(settled, text))
+  const paragraphs = openParagraphs(doc, settled, changes, mine)
+  return { accepted: settled, mine, changes, paragraphs }
 }
 
-export const reviewField = StateField.define<ReviewState>({
-  create: () => EMPTY,
+export const changesField = StateField.define<OutsideChanges>({
+  create: () => NONE,
   update(value, tr) {
-    let set: Review | undefined
-    for (const effect of tr.effects)
-      if (effect.is(setReview)) set = effect.value
-    if (set) return review(set.baseline, tr.state.doc, set.mine)
-    if (value.baseline === null || !tr.docChanged) return value
-    // A load that brings no review of its own
-    if (tr.annotation(fileLoad)) return EMPTY
+    let set: Accepted | undefined
+    for (const effect of tr.effects) {
+      if (effect.is(setAccepted)) set = effect.value
+    }
+    if (set) return findChanges(set.accepted, tr.state.doc, set.mine)
+    if (value.accepted === null || !tr.docChanged) return value
+    // A load that brings no accepted text of its own
+    if (tr.annotation(fileLoad)) return NONE
 
     const mine = mapSpans(value.mine, tr.changes)
-    let { baseline } = value
-    if (!tr.annotation(reviewAction)) {
+    let { accepted } = value
+    if (!tr.annotation(changeAction)) {
       // Typing over or in place of changed text, or carrying on from the
       // writer's own, makes the new words theirs. Only the deletion of text
-      // the baseline shares reaches it. Everything else goes into the
-      // baseline, so it's never marked
+      // the accepted text shares reaches it. Everything else is accepted,
+      // so it's never marked
       const toApply: ChangeSpec[] = []
       tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
         const theirs =
@@ -260,13 +271,13 @@ export const reviewField = StateField.define<ReviewState>({
         }
       })
       const length = tr.startState.doc.length
-      baseline = ChangeSet.of(toApply, length)
-        .map(toBaseline(value.changes, baseline, length))
-        .apply(Text.of(baseline.split('\n')))
+      accepted = ChangeSet.of(toApply, length)
+        .map(toAccepted(value.changes, accepted, length))
+        .apply(Text.of(accepted.split('\n')))
         .toString()
     }
     mine.sort((a, b) => a.from - b.from)
-    return review(baseline, tr.state.doc, mine)
+    return findChanges(accepted, tr.state.doc, mine)
   },
 })
 
@@ -280,8 +291,8 @@ export function carryMine(mine: Span[], before: string, after: string): Span[] {
   const parts = proseDiff(before, after)
   const changes = ChangeSet.of(
     changesOf(parts).map(c => ({
-      from: c.baseFrom,
-      to: c.baseTo,
+      from: c.acceptedFrom,
+      to: c.acceptedTo,
       insert: after.slice(c.from, c.to),
     })),
     before.length
@@ -290,17 +301,20 @@ export function carryMine(mine: Span[], before: string, after: string): Span[] {
   return mapSpans(mine, changes).flatMap(s => subtract(s, written))
 }
 
-/** The change marked at `pos`, as the pointer finds it */
+/**
+ * The change marked at `pos`, as the pointer finds it. A caret has no width,
+ * so it counts from a character either side
+ */
 export function changeAt(
   state: EditorState,
   pos: number,
   side: -1 | 1
 ): Change | undefined {
-  const { baseline, changes, mine } = state.field(reviewField)
-  if (baseline === null) return undefined
+  const { accepted, changes, mine } = state.field(changesField)
+  if (accepted === null) return undefined
   return changes.find(change =>
-    isCaret(change, baseline, state.doc)
-      ? pos === change.from
+    isCaret(change, accepted, state.doc)
+      ? Math.abs(pos - change.from) <= 1
       : markedSpans(state.doc, change, mine).some(
           s =>
             (side < 0 ? s.from < pos : s.from <= pos) &&
@@ -310,48 +324,51 @@ export function changeAt(
 }
 
 /**
- * Dispatches a review action: its own step in the undo history, closing the
- * change's tooltip
+ * Dispatches accepting or reverting: its own step in the undo history,
+ * closing the change's tooltip
  */
 function act(view: EditorView, spec: TransactionSpec) {
   view.dispatch(spec, {
-    annotations: [reviewAction.of(true), isolateHistory.of('full')],
+    annotations: [changeAction.of(true), isolateHistory.of('full')],
     effects: closeHoverTooltips,
   })
 }
 
-/** Keeps a change: its text goes into the baseline */
+/** Accepts a change: its text goes into the accepted text */
 export function acceptChange(view: EditorView, change: Change) {
-  const { baseline, mine } = view.state.field(reviewField)
-  if (baseline === null) return
+  const { accepted, mine } = view.state.field(changesField)
+  if (accepted === null) return
   act(view, {
-    effects: setReview.of({
-      baseline:
-        baseline.slice(0, change.baseFrom) +
+    effects: setAccepted.of({
+      accepted:
+        accepted.slice(0, change.acceptedFrom) +
         view.state.sliceDoc(change.from, change.to) +
-        baseline.slice(change.baseTo),
+        accepted.slice(change.acceptedTo),
       mine,
     }),
   })
 }
 
-/** Takes a change back: the baseline's text goes into the document */
+/**
+ * Reverts a change: the accepted text goes back into the document, as the
+ * tooltip shows it, including over anything the writer retyped in it
+ */
 export function revertChange(view: EditorView, change: Change) {
-  const { baseline } = view.state.field(reviewField)
-  if (baseline === null) return
+  const { accepted } = view.state.field(changesField)
+  if (accepted === null) return
   act(view, {
     changes: {
       from: change.from,
       to: change.to,
-      insert: baseline.slice(change.baseFrom, change.baseTo),
+      insert: accepted.slice(change.acceptedFrom, change.acceptedTo),
     },
     userEvent: 'input',
   })
 }
 
-/** Moves the cursor to the next paragraph to review, wrapping at the end */
+/** Moves the cursor to the next paragraph with changes, wrapping at the end */
 export function nextParagraph(view: EditorView): boolean {
-  const { paragraphs } = view.state.field(reviewField)
+  const { paragraphs } = view.state.field(changesField)
   if (paragraphs.length === 0) return false
   const line = view.state.doc.lineAt(view.state.selection.main.head)
   const next = paragraphs.find(p => p.from > line.from) ?? paragraphs[0]!
@@ -360,22 +377,26 @@ export function nextParagraph(view: EditorView): boolean {
   return true
 }
 
-/** Marks everything reviewed */
+/** Accepts every change */
 export function acceptAll(view: EditorView): boolean {
-  if (view.state.field(reviewField).baseline === null) return false
-  act(view, { effects: setReview.of({ baseline: null, mine: [] }) })
+  if (view.state.field(changesField).accepted === null) return false
+  act(view, { effects: setAccepted.of({ accepted: null, mine: [] }) })
   return true
 }
 
 /**
- * Undo puts the review back as it was before a review action, and redo as it
- * was before the undo
+ * Keeps the accepted text in step with undo: undoing an edit, accepting or
+ * reverting puts it back as it was before, and redo as it was before the
+ * undo. Without this, undoing typing over a changed word would bring the
+ * word back as the writer's
  */
-export const undoReview = invertedEffects.of(tr => {
+export const acceptedHistory = invertedEffects.of(tr => {
+  const before = tr.startState.field(changesField)
   const fromHistory =
     (tr.isUserEvent('undo') || tr.isUserEvent('redo')) &&
-    tr.effects.some(effect => effect.is(setReview))
-  if (!tr.annotation(reviewAction) && !fromHistory) return []
-  const { baseline, mine } = tr.startState.field(reviewField)
-  return [setReview.of({ baseline, mine })]
+    tr.effects.some(effect => effect.is(setAccepted))
+  const edit =
+    tr.docChanged && !tr.annotation(fileLoad) && before.accepted !== null
+  if (!edit && !fromHistory && !tr.annotation(changeAction)) return []
+  return [setAccepted.of({ accepted: before.accepted, mine: before.mine })]
 })

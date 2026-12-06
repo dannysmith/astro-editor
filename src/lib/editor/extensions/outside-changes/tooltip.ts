@@ -1,7 +1,7 @@
 /**
  * The tooltip for an outside change, shown when the pointer rests on it: what
  * the text was, and buttons to accept the change or take it back. Editing
- * the text is the other way to review it, so the tooltip waits a little
+ * the text is the other way to deal with it, so the tooltip waits a little
  * longer than Harper's before it shows.
  */
 
@@ -11,7 +11,7 @@ import {
   acceptChange,
   type Change,
   changeAt,
-  reviewField,
+  changesField,
   revertChange,
 } from './state'
 
@@ -19,8 +19,8 @@ import {
 const HOVER_TIME = 400
 
 function renderChange(view: EditorView, change: Change) {
-  const baseline = view.state.field(reviewField).baseline ?? ''
-  const was = baseline.slice(change.baseFrom, change.baseTo).trim()
+  const accepted = view.state.field(changesField).accepted ?? ''
+  const was = accepted.slice(change.acceptedFrom, change.acceptedTo).trim()
   const added = view.state.sliceDoc(change.from, change.to).trim() !== ''
   const kind = !added ? 'Removed' : was ? 'Was' : 'Added'
   return element(

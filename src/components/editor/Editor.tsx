@@ -13,7 +13,7 @@ import { useImageHover } from '../../hooks/editor/useImageHover'
 import { handleTauriFileDrop } from '../../lib/editor/dragdrop'
 import { setCurrentEditorView } from '../../lib/editor/editor-view-ref'
 import { loadDocument } from '../../lib/editor/load-document'
-import { reviewOnLoad } from '../../lib/editor/extensions/outside-changes'
+import { changesOnLoad } from '../../lib/editor/extensions/outside-changes'
 import { setEditorLanguage } from '../../lib/editor/syntax'
 import {
   editability,
@@ -289,7 +289,7 @@ const EditorViewComponent: React.FC = () => {
 
         // Only update CodeMirror if content differs (e.g., loaded from file, not from typing)
         if (viewRef.current.state.doc.toString() !== newContent) {
-          // What the outside changes review becomes with this load
+          // The outside changes once this text loads
           const path = state.currentFile?.path
           const sameFile = path !== undefined && prev.currentFile?.path === path
           const load =
@@ -298,7 +298,7 @@ const EditorViewComponent: React.FC = () => {
               : prev.isLoaded
                 ? 'changed'
                 : 'opened'
-          const review = reviewOnLoad(
+          const outsideChanges = changesOnLoad(
             viewRef.current.state,
             load,
             path,
@@ -317,7 +317,7 @@ const EditorViewComponent: React.FC = () => {
             viewRef.current,
             newContent,
             { anchor: Math.min(cursorPos, newContent.length) },
-            review
+            outsideChanges
           )
 
           setTimeout(() => {

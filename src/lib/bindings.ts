@@ -556,7 +556,7 @@ export type GeneralSettings = {
 	defaultFileType: FileType,
 	/**  Deleting a file removes it for good, instead of moving it to the Trash */
 	permanentlyDeleteFiles: boolean,
-	/**  Marks text that changed outside AE since the writer last reviewed it */
+	/**  Marks text that changed on disk outside AE since the writer last accepted it */
 	outsideChanges: boolean,
 };
 

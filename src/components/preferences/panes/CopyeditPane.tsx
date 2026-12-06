@@ -133,10 +133,9 @@ export const CopyeditPane: React.FC = () => {
               onCheckedChange={setOutsideChanges}
             />
             <FieldDescription>
-              When an entry changes outside Astro Editor, such as when an AI
-              agent edits it, the words that changed are marked until you edit,
-              accept or revert them. Turning this off forgets what&apos;s
-              marked.
+              When an entry&apos;s file changes on disk outside Astro Editor,
+              the words that changed are marked until you edit, accept or revert
+              them. Turning this off forgets what&apos;s marked.
             </FieldDescription>
           </FieldContent>
         </Field>
