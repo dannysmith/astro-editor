@@ -24,10 +24,13 @@ const LINE = /[^\n]+|\n/g
 // one each, so a space typed next to a change never joins one in it
 const WORD = /[\p{L}\p{N}’'_-]+|[^\p{L}\p{N}’'_-]/gu
 
+/** The most distinct tokens one diff can tell apart: one per UTF-16 unit */
+const MAX_TOKENS = 0xffff
+
 /**
  * Diffs two texts token by token: each distinct token becomes one character
- * so diff-match-patch compares whole tokens rather than letters. Past 65,535
- * distinct tokens in one diff, ids would repeat.
+ * so diff-match-patch compares whole tokens rather than letters. Texts with
+ * more distinct tokens than that come out as one change.
  */
 function tokenDiff(
   dmp: DiffMatchPatch,
@@ -51,7 +54,15 @@ function tokenDiff(
       })
       .join('')
 
-  const diffs = dmp.diff_main(encode(before), encode(after), false)
+  const encodedBefore = encode(before)
+  const encodedAfter = encode(after)
+  if (tokens.length > MAX_TOKENS) {
+    return [
+      { type: 'removed' as const, text: before },
+      { type: 'added' as const, text: after },
+    ].filter(part => part.text)
+  }
+  const diffs = dmp.diff_main(encodedBefore, encodedAfter, false)
   if (cleanup) dmp.diff_cleanupSemantic(diffs)
   return diffs.map(([op, encoded]) => ({
     type: op === 0 ? 'same' : op < 0 ? 'removed' : 'added',
@@ -66,7 +77,8 @@ function tokenDiff(
  * The word diffs of recent runs of changed lines. Typing changes one run, so
  * the rest of a heavily changed document comes from here
  */
-const runDiffs = new Map<string, DiffPart[]>()
+const runDiffs = new Map<string, Map<string, DiffPart[]>>()
+let cachedRuns = 0
 
 /**
  * Diffs two texts word by word, then merges small equalities with semantic
@@ -74,13 +86,16 @@ const runDiffs = new Map<string, DiffPart[]>()
  * dozens of fragments, while a fixed typo stays one word
  */
 function wordDiff(before: string, after: string): DiffPart[] {
-  const key = `${before}\u0000${after}`
-  let parts = runDiffs.get(key)
-  if (!parts) {
-    parts = tokenDiff(wordDiffer, before, after, WORD, true)
-    if (runDiffs.size > 200) runDiffs.clear()
-    runDiffs.set(key, parts)
+  const cached = runDiffs.get(before)?.get(after)
+  if (cached) return cached
+  const parts = tokenDiff(wordDiffer, before, after, WORD, true)
+  if (cachedRuns > 200) {
+    runDiffs.clear()
+    cachedRuns = 0
   }
+  const afters = runDiffs.get(before) ?? new Map<string, DiffPart[]>()
+  runDiffs.set(before, afters.set(after, parts))
+  cachedRuns++
   return parts
 }
 

@@ -279,7 +279,7 @@ export function createAgentApi(deps: AgentApiDeps) {
       const view = getCurrentEditorView()
       const from = view?.state.doc.toString().indexOf(text) ?? -1
       if (!view || from < 0) throw new Error(`No "${text}" in the open file`)
-      activateHover(view, from + 1, 1, { tooltip: changeTooltip })
+      activateHover(view, from, 1, { tooltip: changeTooltip })
       await idle()
     },
 

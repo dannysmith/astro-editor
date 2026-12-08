@@ -124,11 +124,11 @@ A faint tint on changed words, a small red caret where text was removed, and a t
 
 CodeRabbit's review of #425 found 15 things. These five are in code the later phases keep, and are small:
 
-- [ ] The palette's outside changes commands can stay missing after a change arrives, since the palette's command list doesn't depend on the paragraph count. Put the count in the command context
-- [ ] Hovering a changed word right after a removal caret shows Restore for the caret. `changeAt` should prefer a marked word under the pointer, and fall back to a caret next to it
-- [ ] Token ids in `word-diff.ts` wrap after 65,535 distinct tokens, which garbles the diff. Treat a run with too many tokens as one change instead
-- [ ] The word diff cache's key can't tell `("a", "b\0c")` from `("a\0b", "c")`. Use nested maps
-- [ ] The agent bridge's `showChange` misses a one-character change
+- [x] The palette's outside changes commands can stay missing after a change arrives, since the palette's command list doesn't depend on the paragraph count. Put the count in the command context
+- [x] Hovering a changed word right after a removal caret shows Restore for the caret. `changeAt` should prefer a marked word under the pointer, and fall back to a caret next to it
+- [x] Token ids in `word-diff.ts` wrap after 65,535 distinct tokens, which garbles the diff. Treat a run with too many tokens as one change instead
+- [x] The word diff cache's key can't tell `("a", "b\0c")` from `("a\0b", "c")`. Use nested maps
+- [x] The agent bridge's `showChange` misses a one-character change
 
 The rest are dealt with where the code they're about changes:
 

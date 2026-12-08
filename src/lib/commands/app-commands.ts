@@ -35,7 +35,6 @@ import {
   acceptAll,
   nextParagraph,
 } from '../editor/extensions/outside-changes/state'
-import { useOutsideChangesStore } from '@/store/outsideChangesStore'
 import { DOCS_URLS } from '../docs-urls'
 import { useContentLinkerStore } from '@/store/contentLinkerStore'
 import { useUIStore } from '@/store/uiStore'
@@ -243,7 +242,8 @@ function inEditor(run: (view: EditorView) => unknown) {
   if (view) run(view)
 }
 
-const hasOutsideChanges = () => useOutsideChangesStore.getState().paragraphs > 0
+const hasOutsideChanges = (context: CommandContext) =>
+  context.outsideChangedParagraphs > 0
 
 /**
  * Copyedit commands: the part-of-speech highlights, with labels that say what

@@ -370,7 +370,7 @@ export function carryMine(mine: Span[], before: string, after: string): Span[] {
 /**
  * The change marked at `pos`, as the pointer finds it, and the marked text
  * the pointer is on. A caret has no width, so it counts from a character
- * either side
+ * either side, unless that character is marked
  */
 export function changeAt(
   state: EditorState,
@@ -379,11 +379,10 @@ export function changeAt(
 ): { change: Change; span: Span } | undefined {
   const { accepted, changes, mine } = state.field(changesField)
   if (accepted === null) return undefined
+  const carets: Change[] = []
   for (const change of changes) {
     if (isCaret(change, accepted, state.doc)) {
-      if (Math.abs(pos - change.from) <= 1) {
-        return { change, span: { from: change.from, to: change.from } }
-      }
+      carets.push(change)
       continue
     }
     const span = markedSpans(state.doc, change, mine).find(
@@ -393,7 +392,8 @@ export function changeAt(
     )
     if (span) return { change, span }
   }
-  return undefined
+  const caret = carets.find(change => Math.abs(pos - change.from) <= 1)
+  return caret && { change: caret, span: { from: caret.from, to: caret.from } }
 }
 
 /**

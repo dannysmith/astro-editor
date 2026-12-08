@@ -18,6 +18,7 @@ import {
   textOf,
   type Span,
 } from './state'
+import { type DiffPart, proseDiff } from './word-diff'
 
 /** A state whose document is `doc`, with `accepted` as its accepted text */
 function changed(accepted: string, doc: string, mine: Span[] = []) {
@@ -117,6 +118,12 @@ describe('outside changes', () => {
     expect(changeAt(state, 4, 1)).toBeDefined()
     expect(changeAt(state, 3, 1)).toBeDefined()
     expect(changeAt(state, 1, 1)).toBeUndefined()
+  })
+
+  it('finds a changed word before a removal right next to it', () => {
+    const state = changed('Old\nOriginal\n', '\nNew\n')
+    const found = changeAt(state, 1, 1)
+    expect(found && state.sliceDoc(found.span.from, found.span.to)).toBe('New')
   })
 
   it('makes each inserted paragraph a change of its own', () => {
@@ -401,5 +408,26 @@ describe('outside changes over time', () => {
     expect(localStorage.getItem('outside-changes:/site/c.md')).toBeNull()
     forgetRecord('/site/b.md')
     expect(storedRecord('/site/b.md')).toBeNull()
+  })
+})
+
+describe('the prose diff', () => {
+  /** The texts a diff goes between, put back together from its parts */
+  const sides = (parts: DiffPart[]) => [
+    parts.map(p => (p.type === 'added' ? '' : p.text)).join(''),
+    parts.map(p => (p.type === 'removed' ? '' : p.text)).join(''),
+  ]
+
+  it('keeps every word when the texts have more distinct lines than it can tell apart', () => {
+    const lines = (word: string) =>
+      Array.from({ length: 70_000 }, (_, i) => `${word} ${i}\n`).join('')
+    const before = lines('old')
+    const after = lines('new')
+    expect(sides(proseDiff(before, after))).toEqual([before, after])
+  })
+
+  it('tells apart runs that would join into the same text', () => {
+    expect(sides(proseDiff('a', 'b\0c'))).toEqual(['a', 'b\0c'])
+    expect(sides(proseDiff('a\0b', 'c'))).toEqual(['a\0b', 'c'])
   })
 })
