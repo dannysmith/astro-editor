@@ -1,162 +1,208 @@
 # Task 1: Outside changes
 
-When an entry's file changes on disk outside Astro Editor, the writer should see, when they come back to AE, which words changed, edit their way through them, and accept or revert what's left. From [#402](https://github.com/dannysmith/astro-editor/issues/402).
+When an entry's file changes on disk outside Astro Editor, the writer should see which words changed, edit their way through them, and accept or revert what's left. From [#402](https://github.com/dannysmith/astro-editor/issues/402), on the branch `experiment/ai-provenance` ([#425](https://github.com/dannysmith/astro-editor/pull/425)).
 
-This is an experiment on `experiment/ai-provenance`. A working version is in the app behind a setting (Copyedit panel → Outside changes). The aim is to get it good enough to use for real writing, use it for a while, and only then decide whether this is the approach to ship.
+It's an experiment behind a setting. The plan is to get it as close as we can to what we'd ship, then make a pre-release for Danny to use for real writing for a few weeks, and only then decide whether to merge it. Phases 2 to 5 below are the work before that pre-release.
 
 ## Background
 
 The motivation is AI agents. Writers increasingly have one in a terminal next to AE: proofreading a draft, rewording paragraphs, or drafting a whole piece from an outline that the writer then rewrites. AE reloads a clean file when it changes on disk, so the new words appear, but nothing says which ones they are.
 
-AE can't know what changed a file, and the feature doesn't try to: it behaves the same whether an agent, VS Code, a sync or a script wrote the file. So beyond this section, nothing here (or in the code and UI) talks about agents. It talks about the file on disk.
+AE can't know what changed a file, and the feature doesn't try to. It behaves the same whether an agent, VS Code, a sync tool or a script wrote the file. So beyond this section, nothing here, or in the code and UI, talks about agents. It talks about the file on disk.
 
 What the writer needs depends on the situation:
 
-| Situation                         | What you want to see                    | How it's resolved                         |
-| --------------------------------- | --------------------------------------- | ----------------------------------------- |
-| Agent proofread my draft          | Each small change, and what it replaced | Glance, accept all, revert the odd one    |
-| Agent reworded some paragraphs    | Which paragraphs, and the old version   | Edit through them, or revert some         |
-| Agent drafted from my outline     | Which words aren't mine yet             | Rewrite down the page                     |
-| Agent touched 8 pages of a site   | Which entries changed                   | Go through them one by one                |
-| I edited in VS Code / git pulled  | Ideally nothing, or one click to clear  | Accept all                                |
-| The file changed while I typed    | Both sets of edits kept                 | Merge (phase 3)                           |
+| Situation                         | What you want to see                    | How it's resolved                                |
+| --------------------------------- | --------------------------------------- | ------------------------------------------------ |
+| Agent proofread my draft          | Each small change, and what it replaced | Glance, accept all, revert the odd one           |
+| Agent reworded some paragraphs    | Which paragraphs, and the old version   | Edit through them, or revert some                |
+| Agent drafted from my outline     | Which words aren't mine yet             | Rewrite down the page                            |
+| Agent touched entries I've opened | Which words changed in each, on opening | Open them one by one                             |
+| I pulled, or switched branch      | Nothing                                 | Committed text is accepted by itself (phase 5)   |
+| I edited in VS Code               | Ideally nothing, or one click to clear  | Accept all                                       |
+| The file changed while I typed    | Both sets of edits kept                 | Merged (phase 3)                                 |
 
-### What other tools do
+### Where the idea came from
 
-The full research with sources is in `docs/tasks-todo/temporary/research-change-ux.md` (not committed), with iA's screenshots in `ia-reference/` next to it.
+The main inspiration is **iA Writer's Authorship**. iA colours text you didn't write yourself, and as you type over it, it becomes yours, word by word. That's the feel we want: the writer works through changes by writing, and accepting is only a quicker way to leave a change as it is. iA's model doesn't fit AE, though. It stores who wrote what in a block at the end of the file, which in an Astro site would end up in the repo, and AE leaves the writer's files alone. It also tracks ranges of characters as they're written, which can't show deletions or put the old text back, and falls apart when the file changes on disk. There are screenshots of it in `docs/tasks-todo/temporary/ia-reference/` (not committed).
 
-- **iA Writer Authorship** colours text you didn't write, and typing over it makes it yours, word by word. There's no accept or reject and deletions aren't shown. Authorship is stored in a block at the end of the file, which AE won't do: it would write into the writer's files.
-- **Obsidian's Agent Change Review plugin** is almost exactly this design: a "last reviewed" copy of each note, your typing moves it forward, a hover with Accept and Revert, and a panel of changed notes. On install it records every note as reviewed.
-- **Ink & Switch (Patchwork, Upwelling)** found track changes "visually overwhelming" for prose. Their favourite was deletions as a small glyph you hover. They avoid strikethrough.
+Other things that shaped it (the research with sources is in `docs/tasks-todo/temporary/research-change-ux.md`, not committed):
+
+- **Obsidian's Agent Change Review plugin** is very close to this design: a last-reviewed copy of each note, your own typing moves it forward, a hover with Accept and Revert, and a panel of changed notes.
+- **Ink & Switch** (Upwelling, Patchwork) found track changes "visually overwhelming" for prose. Their favourite way to show a deletion was a small glyph you hover over, which is where the caret comes from, and why there's no strikethrough.
 - **Word's Simple Markup** shows clean text with a bar in the margin.
-- **VS Code, Cursor, Zed** keep agent edits pending with Keep/Undo per change, but only for edits made by their own tools. A diff against disk catches everything.
-- **What writers dislike:** strikethrough, highlighting their own edits, choosing a mode before editing, marks that can only be cleared a document at a time, auto-accept timers.
+- **VS Code, Cursor and Zed** keep an agent's edits pending with Keep and Undo per change, but only for edits their own tools made. Comparing against disk catches everything.
+- **What writers dislike:** strikethrough, their own edits highlighted, choosing a mode before editing, marks that can only be cleared a document at a time, and accepting on a timer.
 
 ## Words we use
 
 The same words in this doc, the code and the UI:
 
 - **Outside change:** a change to an entry's file made outside AE, by anything. The UI says text "changed on disk". The feature and its switch are **Outside changes**.
-- **Accepted text** (`accepted` in the code): the entry's text as the writer last accepted it. The changes are the diff between it and the document.
+- **The document:** the entry's body as it is in the editor.
+- **Accepted text** (`accepted` in the code): the entry's body as the writer last accepted it. The changes are the differences between it and the document, and they're what's marked.
+- **Base** (from phase 3): the body as AE last read it from, or wrote it to, the file. The document differing from the base means unsaved typing; the file differing from the base means an outside change. Frontmatter has a baseline of its own (`frontmatterBaseline`), which this doesn't touch.
 - **Accept** a change: its text goes into the accepted text. **Accept all** accepts every change in the entry. The writer's own typing is accepted as they type.
 - **Revert** a change: the accepted text goes back into the document. The tooltip says Revert for changed text, Remove for added text and Restore for removed text.
 - **The writer's own spans** (`mine`): what the writer typed over or in place of changed text, which isn't marked.
 - **Record:** what AE keeps for an entry between sessions.
 
-## How it works
+`docs/tasks-todo/temporary/outside-changes-explained.html` (not committed) walks through all of this with working examples.
 
-**Store text, not marks.** For each entry there's the accepted text, plus the writer's own spans. Every mark is derived from a diff of the accepted text against the document, so marks can never touch the file and can't drift.
+## How it works now
+
+This is what phase 1 built. Phases 3 and 4 change how changes on disk arrive and how marks follow typing; update this section as they land.
+
+**Store text, not marks.** For each entry there's the accepted text, plus the writer's own spans. Every mark is worked out from a diff of the accepted text against the document, so marks never go into the file and can't drift.
 
 - **An outside change** to the open, clean entry: the text the editor held becomes the accepted text (unless there already is one, so several changes in a row add up), and the new text loads.
-- **The writer's typing** is accepted as they type (mapped through the diff), so it's never marked. That includes typing next to changed text: if that change is later reverted, the writer's words stay. Typing where text was removed leaves the removal marked, and Restore puts the removed text back before what was typed.
-- **Typing over changed text**, typing a word directly against a changed word (no space between, which a diff would join to it), typing where the writer has just deleted changed text, and carrying on from any of those, is tracked as the writer's own spans instead, since a diff can't tell where in the accepted text those words would go. Retyped text comes out unmarked, as in iA. The spans are kept until a later outside change writes over them, so a diff that lines up differently doesn't mark the writer's words again.
-- **A change with nothing left marked** (every word retyped or deleted, or only whitespace changed) is accepted by itself. Editing through is the main way to deal with changes; accepting is a shortcut.
-- **Accept** copies a change's text into the accepted text. **Revert** copies the accepted text back into the document, over the whole change, as a normal edit that saves. Both work on exact changes, never line ranges: splicing by lines corrupted the accepted text whenever a change crossed a line break.
-- **Undo** keeps the accepted text in step: undoing accepting, reverting, or the writer's own typing puts it back as it was, so undoing typing over a changed word marks the word again.
-- **The undo history holds a version of the accepted text for every edit.** It's a CodeMirror `Text`, so versions share their unchanged lines, rather than each being a copy of the entry.
-- **Records:** for every entry the writer opens, AE keeps the text on disk as it last had it, and while there are changes not yet accepted, the accepted text and the writer's spans. Records are written whenever the editor holds what's on disk: when an entry loads, when it's saved (including the save on quit), when the accepted text changes but the document doesn't (accepting, or undoing it), and as another entry opens, since AE saves the entry left as it switches. Closing an entry writes nothing, since its unsaved edits are either saved first or thrown away. Opening an entry whose file differs from its record marks the difference, so a change made while AE was closed, or while another entry was open, shows. The writer's spans are carried through that difference. Renaming an entry in AE moves its record, and deleting or creating a file forgets it. Records keep to a budget of about a million characters, dropping the oldest first, so they can't crowd out the rest of what AE keeps in localStorage.
-- **Off, the feature leaves the editor entirely** (a CodeMirror compartment), and AE forgets every record: records left from before would be out of date when it's switched back on, and would mark the writer's own edits made meanwhile as outside changes.
-
-Why not the alternatives:
-
-- **Ranges per character (iA's model)** can't show deletions or revert, and break when the file changes outside AE again.
-- **Git as the accepted text** mixes the writer's uncommitted work with the outside changes, loses the marks when the other tool commits, and needs git. It may be useful as a fallback for entries AE has never opened.
-- **`@codemirror/merge`'s unified view** has the same core idea, but looks like code review and works on whole lines. We'd restyle all of it and still need the prose diff and the writer's spans.
+- **The writer's typing** is accepted as they type (mapped through the diff), so it's never marked.
+- **Typing over changed text**, typing a word directly against a changed word (a diff would join them), typing where the writer has just deleted changed text, and carrying on from any of those, is kept as the writer's own spans instead, since a diff can't say where those words would go in the accepted text. Retyped text comes out unmarked, as in iA.
+- **A change with nothing left marked** (every word retyped or deleted, or only whitespace changed) is accepted by itself.
+- **Accept** copies a change's text into the accepted text. **Revert** copies the accepted text back into the document, over the whole change, as a normal edit that saves. Both work on exact changes, never line ranges.
+- **Undo** keeps the accepted text in step, so undoing Accept, Revert, or typing over a changed word marks it again. The accepted text is a CodeMirror `Text`, so the versions in the undo history share their unchanged lines.
+- **Records:** for every entry the writer opens, AE keeps the text on disk as it last had it, and while there are changes not yet accepted, the accepted text and the writer's spans. Opening an entry whose file differs from its record marks the difference, so a change made while AE was closed, or while another entry was open, still shows. Records are in localStorage, kept to about a million characters. Renaming an entry in AE moves its record, and deleting or creating a file forgets it.
+- **Off, the feature leaves the editor entirely** (a CodeMirror compartment), and AE forgets every record, since they'd be out of date when it's switched back on.
 
 ### Diffing prose
 
-A character diff turned one rewritten sentence into 42 fragments. The diff (`outside-changes/word-diff.ts`) runs in two passes: lines first, then words within each run of changed lines, with diff-match-patch's semantic cleanup. A fixed typo comes out as one word and a rewritten sentence as one block. Diffing lines first stops cleanup swallowing an untouched paragraph between two edits, and line breaks are tokens of their own so a last line that gained a newline still matches.
+A character diff turned one rewritten sentence into 42 fragments. The diff (`outside-changes/word-diff.ts`) runs diff-match-patch twice: over lines, then over words within each run of changed lines, with its semantic cleanup. A fixed typo comes out as one word and a rewritten sentence as one block. Diffing lines first stops the cleanup swallowing an untouched paragraph between two edits. Spaces are tokens of one character each, so a space typed next to a change never joins one in it, and text that was only added is split after each blank line, so each inserted paragraph is a change of its own.
 
-Spaces are tokens of one character each, so a space the writer types next to a change never joins a space in it. Text that was only added is split after each blank line, so each inserted paragraph is a change of its own.
-
-The diff runs on every keystroke while there are changes. Each run's word diff is cached, so typing re-diffs only the paragraph being edited: about 1.5 ms a key in a rewritten 8,000-word document, down from about 40. diff-match-patch gives up on a minimal word diff after 50 ms, which caps a single huge rewritten paragraph (25 KB) at about 50 ms a key.
+The diff runs on every keystroke while there are changes. Each run's word diff is cached, so typing re-diffs only the paragraph being edited: about 1.5 ms a key in a rewritten 8,000-word entry.
 
 ### How it looks
 
-One style: a faint tint on changed words, a small red caret where text was removed, and a thin bar in the margin beside each paragraph with changes (moved out past the `##` on headings). Resting the pointer on a change shows what it was, above the paragraph the pointer is on, with Accept and Revert. The tooltip shares its box and parts with Harper's. In the Copyedit panel, the switch sits under the part-of-speech highlights, above Harper's checks, and the footer says "3 paragraphs changed on disk" with Next (to the first mark in the next paragraph) and Accept all. The palette has Next Outside Change and Accept All Outside Changes, for when the sidebar is closed. The switch is in Preferences → Copyedit too.
+A faint tint on changed words, a small red caret where text was removed, and a thin bar in the margin beside each paragraph with changes. Resting the pointer on a change shows what it was, above the paragraph the pointer is on, with Accept and Revert, in the same box as Harper's tooltips. In the Copyedit panel, the switch sits under the part-of-speech highlights, above Harper's checks, and the footer says "3 paragraphs changed on disk · Next · Accept all". The palette has Next Outside Change and Accept All Outside Changes. The switch is in Preferences → Copyedit too.
 
 ### The code
 
-- `src/lib/editor/extensions/outside-changes/`: `state.ts` (the accepted text and changes, accepting changes with nothing left marked, accept and revert, undo), `word-diff.ts`, `tooltip.ts`, `records.ts`, `settings.ts`, `index.ts` (decorations, keeping records, following the switch, publishing to the panel), tests
-- `src/lib/editor/extensions/tooltips.ts`: the hover tooltip box and parts, shared with Harper
+- `src/lib/editor/extensions/outside-changes/`: `state.ts` (the accepted text and changes, Accept, Revert, undo), `word-diff.ts`, `tooltip.ts`, `records.ts`, `settings.ts`, `index.ts` (marks, records, the switch, publishing to the panel), tests
+- `src/lib/editor/extensions/tooltips.ts`: the hover tooltip's box and parts, shared with Harper
 - `src/components/editor/Editor.tsx`: tells an entry opening from its file changing on disk, and passes the accepted text into `loadDocument`'s transaction
 - `src/components/copyedit/OutsideChanges.tsx`, `src/store/outsideChangesStore.ts`, `CopyeditPane.tsx` in Preferences
 - `general.outsideChanges` in the global settings (`preferences.rs`), off by default
-- The agent bridge (the dev tool for driving the app) has `outsideChanges()` and `showChange(text)`
+- The agent bridge has `outsideChanges()` and `showChange(text)`
+
+### Why not the alternatives
+
+- **Character ranges (iA's model)** can't show deletions or revert, and break when the file changes on disk again.
+- **Git as the accepted text** mixes the writer's uncommitted work with the outside changes, loses the marks when the other tool commits, and needs git.
+- **`@codemirror/merge`'s unified view** has the same core idea, but looks like code review and works on whole lines. We'd restyle all of it and still need the prose diff and the writer's spans.
+
+## Decisions
+
+- **The body only.** Frontmatter and MDX imports aren't marked or merged. Reading and writing them took a lot of work to get right, and the feature is for prose. A change on disk to frontmatter or imports while the entry has unsaved edits is still written over by the next save, as it is today.
+- **Only entries AE has had open.** Showing changes in entries AE has never opened would mean keeping a copy of every content file. Not doing it.
+- **Nothing in the file list or the Git tab.** The feature stays separate from git, apart from the one rule below.
+- **Committed text counts as accepted** (phase 5). With the Git tab on, a change on disk that leaves the entry the same as git's `HEAD` is accepted rather than marked: once it's committed, it's settled. This covers pulls, branch switches and stashes, and also a tool that commits its own edits, which is fine. The rule belongs to the Git feature, which the outside changes code asks. With the Git tab off, or no repo, it doesn't apply.
+- **Changes found when an entry opens are marked**, for now. This is the one open question: it's what you want after a tool has edited a draft while AE was closed, and noisy when the change was the writer's own. The git rule takes away most of the noise. Real use will settle it (phase 6); the alternative is to offer them ("Changed on disk since you last had it open · Show changes").
+- **Formatting-only changes are marked**, like any other.
+- **One switch for the whole app,** not per entry: AE doesn't keep settings for individual files, which would drift from what's on disk. Off by default.
+- **Hover for the tooltip**, as for spelling, plus a keyboard command (phase 5).
+- **The tint is Grammar's blue**, since every other editor colour is taken. With the right sidebar closed, the margin bars and tooltips are the only signs of changes, which is fine.
+- **Retyped words come out unmarked word by word**, as in iA, which is what the writer's own spans are for.
+- **Where the writer and the file both changed the same words,** both versions are kept side by side, the one from disk marked (phase 3).
+- **Renaming an entry outside AE loses its record**, since AE sees a new entry. That's expected.
 
 ## Phases
 
-### Phase 1: Get the prototype into shape
+### Phase 1: Prototype
 
 - [x] Accepted text, prose diff, writer's own spans, changes accepting themselves
-- [x] Records between sessions (in localStorage for now; see phase 4)
+- [x] Records between sessions (in localStorage for now)
 - [x] One visual style
 - [x] Tooltip per change with Accept and Revert, built on Harper's
 - [x] Undo and redo for accepting, reverting and the writer's own typing
 - [x] Summary in the Copyedit panel's footer, switch in the panel and in Preferences
 - [x] Reviews of the code (bugs), the approach, and simplicity, and fixes for what they found
-- [x] One set of words for it everywhere (see above)
+- [x] One set of words for it everywhere
 - [x] Testing in the app: outside changes, editing through, tooltip actions, undo, switching entries, reloading, switching off and on
-- [x] A second round of reviews (bugs, and the approach and language), and fixes
+- [x] A second round of reviews, and fixes
+- [x] Pull request, with CI and CodeRabbit's review
 
-### Phase 2: Use it for real
+### Phase 2: Quick fixes from CodeRabbit
 
-Danny writes with it for a few hours in different situations (proofreading, rewording, drafting from an outline; several entries; switching entries; restarting) and notes what feels wrong or breaks. Fix those. Then step back and decide whether to keep this approach, and settle the decisions below.
+CodeRabbit's review of #425 found 15 things. These five are in code the later phases keep, and are small:
 
-### Phase 3: Merge outside changes into unsaved edits
+- [ ] The palette's outside changes commands can stay missing after a change arrives, since the palette's command list doesn't depend on the paragraph count. Put the count in the command context
+- [ ] Hovering a changed word right after a removal caret shows Restore for the caret. `changeAt` should prefer a marked word under the pointer, and fall back to a caret next to it
+- [ ] Token ids in `word-diff.ts` wrap after 65,535 distinct tokens, which garbles the diff. Treat a run with too many tokens as one change instead
+- [ ] The word diff cache's key can't tell `("a", "b\0c")` from `("a\0b", "c")`. Use nested maps
+- [ ] The agent bridge's `showChange` misses a one-character change
 
-This is data safety and stands on its own, so it could ship first or without the rest.
+The rest are dealt with where the code they're about changes:
 
-**The problem.** When the file on disk changes while the editor has unsaved typing, AE ignores the change (unsaved edits win), and the next auto-save writes over it. The outside change is gone and nothing says so. It's wider than the body: the save also writes back the frontmatter and MDX imports AE holds, so an outside change to `tags` or `draft`, or an added import, is lost the same way. The window is short (typing plus the auto-save delay), but tools that write files often write in bursts while you work, and a writer editing through marks keeps the file dirty, so it will happen.
+- Opening an entry whose body is empty doesn't restore its record, and an empty entry opened after another can inherit its marks, with Restore putting the other entry's text into it: phase 3, where opening an entry always resets the marks
+- A record is written for the entry being left before its save has succeeded: phase 3, where records follow the base
+- The writer's spans for deleted text are lost on reload, and the line diff runs on every keystroke: phase 4 removes both
+- An oversized record evicts every other one, a failed record move interrupts a rename, and switching off forgets records before the setting has saved: phase 5, when records move to app data
+- Changes can't be accepted or reverted from the keyboard, and the tooltip's buttons ignore Enter and Space: phase 5
 
-**What a three-way merge does, plainly.** AE remembers the exact text it last read from or wrote to the file: the *base*. When the file on disk changes under unsaved typing there are three versions: the base, the editor's text, and the file on disk. AE works out what changed in the editor since the base and what changed on disk since the base. Where those are in different places, it applies both: the writer's typing stays, the change on disk lands in the editor (marked, if outside changes is on), and auto-save writes the result. Where both changed the same words, it's a conflict: the editor's words stay, and the words on disk aren't thrown away (see below).
+### Phase 3: Follow the file on disk, and merge into unsaved edits
 
-**What it needs:**
+Today a change on disk replaces the whole document. The undo history is wiped, including an Accept the writer just made; the cursor keeps its character offset rather than its place in the text, so a paragraph added above moves it; and the scroll position is lost. If the entry has unsaved edits, the change is ignored and the next save writes over it, so it's lost and nothing says so. Editing through marks keeps the entry unsaved for the auto-save delay after every keystroke, so the feature makes all of this more likely.
 
-- **Check before writing.** The watcher's event can arrive after a save has started, so the save itself must read the file first. If it's no longer the base, merge, then write. That's what actually stops the overwrite. A gap of milliseconds remains between reading and writing.
-- **Apply outside changes as small edits, not a reload.** Today a change on disk replaces the whole document and starts the undo history afresh. Applied as the diff's changes instead, kept out of the undo history, the cursor, scroll and undo survive, clean or dirty. The approach review suggests this for every outside change: the merge is then the change on disk mapped through the editor's unsaved changes, in CodeMirror. Where both changed the same word, both versions survive side by side, with the one from disk marked, so the writer resolves it by editing. That needs no conflict rules, but leaves odd text like "darkrain" to fix. node-diff3 is the alternative that flags a conflict instead. diff-match-patch's `patch_apply` silently dropped the editor's edit when both changed the same word, so not that.
-- **Merge by part.** The body word by word. Frontmatter key by key, with the value on disk winning for any key the writer didn't edit. MDX imports: the version on disk.
-- **An exact base.** AE writes frontmatter back through its own serialiser, so the base must be what AE wrote, per part, not what the editor shows.
+This phase treats the file on disk like a collaborator, the way CodeMirror applies another person's edits. It changes AE for every writer, whether or not outside changes is on, and could ship without the rest of this.
 
-**Implications:**
+**What a three-way merge does, plainly.** When the file on disk changes while the writer has unsaved typing, there are three versions: the base, the document, and the file. AE works out what the writer changed since the base, and what changed on disk since the base. Where they changed different places, both apply: the writer's typing stays, the change on disk lands in the editor, and auto-save writes the result. Where both changed the same words, both versions are kept side by side.
 
-- Text can move under the cursor while you type: a paragraph above you changes. The cursor is mapped, so it stays put relative to your words.
-- The rule "unsaved edits are never overwritten" still holds. What changes is that outside changes stop being lost.
-- With outside changes on, a merged change is marked like any other. With it off, merged changes appear silently, as they do for a clean file today.
+- [ ] **Keep a base:** the body as AE last read it from or wrote it to the file, set on loading an entry and after each successful save
+- [ ] **Apply a change on disk as edits.** On a watcher event, diff the base against the file's body with the prose diff to get a CodeMirror `ChangeSet`, map it through the writer's unsaved edits (the diff of the base against the document, empty when the entry is clean), and dispatch it as one transaction, annotated as an outside change and kept out of the undo history. The file's body becomes the base. The cursor and selection are mapped, the scroll position stays, and CodeMirror maps the undo history through the change rather than losing it
+- [ ] **Conflicts:** where both changed the same words, mapping keeps both insertions, side by side. A toast says the entry changed on disk while the writer was typing, since with outside changes off nothing else would. No conflict rules and no merge library: diff-match-patch's `patch_apply` silently dropped the writer's edit when both changed the same word
+- [ ] **Check before saving.** The watcher's event can arrive after a save has started. So `save_markdown_content` is given the base, and, under `ENTRY_IO`, reads the file and compares its body before writing. If it differs, it writes nothing and returns what's there; the frontend merges it as above and saves again. Frontmatter and imports are written as today
+- [ ] **Opening an entry** is still a load, with a fresh undo history. It always resets the outside changes state and restores that entry's record, even when its text matches what the editor already holds
+- [ ] **The outside change annotation** replaces `Editor.tsx`'s guess at why text loaded (`opened`, `changed`, `other`) and `changesOnLoad`. On that transaction, the outside changes field takes the document from before it as the accepted text if there isn't one, and maps the writer's spans through it, dropping what it wrote over. `carryMine`'s diff goes
+- [ ] **Records follow the base:** written when the base changes (a load, a successful save, a merge), so unsaved text is never recorded as what's on disk
+- [ ] **Performance:** one prose diff per change on disk, plus one of the writer's unsaved edits when the entry is dirty, and one extra read of the file per save. Nothing per keystroke
+- [ ] **Tests:** the merge cases (different places, the same words, the writer deleted what the file changed, the file deleted what the writer is editing), the race where a save starts before the watcher event, a clean entry keeping its cursor and scroll, undo after a change on disk undoing the writer's last edit and leaving the change, and undoing an Accept after a change on disk. Check what undoing an edit in text the file has since rewritten does, and that it can't lose text
+- [ ] **A developer doc for files on disk:** move "Auto-save and data safety" out of `editor.md` into `docs/developer/saving-and-loading.md`, add the base and the merge, and point to it from `editor.md`, `architecture-guide.md` and `AGENTS.md` (whose rule "Unsaved edits are never overwritten" gains "changes on disk are merged into them"). This goes in now, not with the feature's docs, since it changes how AE behaves for everyone
+- [ ] Update "How it works now" above
 
-**To decide:** what happens to the words on disk in a conflict when outside changes is off: a toast and a recovery file, or always show them as a change.
+### Phase 4: Marks that follow the writer's edits
 
-### Phase 4: Make it shippable
+The diff runs again on every keystroke, and throws the previous changes away. CodeMirror already says exactly what the writer did; the diff is only needed for what AE can't see. Re-diffing is why the writer's spans need rules about words typed against a change, deleted changed text, and carrying on, and why Revert takes words typed directly against a change. It also lets an edit in one place move marks somewhere else: two rewritten sentences with an untouched one between them are two changes, but trim the middle sentence and the cleanup swallows it, marking the writer's own words and merging the two changes into one (`docs/tasks-todo/temporary/review3-approach.md`, not committed).
 
-- Keep the records in app data through Rust rather than localStorage (WebKit caps that at about 5 MB for everything the app keeps there, and a docs site's text can pass it). Key them by project id and relative path rather than absolute path, prune records for files the scan no longer finds, and age out records with no changes left to accept
-- Docs: `docs/developer/editor.md` (how outside changes fit with loading and saving), `app-data.md` (the records), the user docs on the website
+- [ ] **Diff only when the accepted text is set as a whole:** opening an entry with a record, and undo or redo. Between those, the changes are kept and mapped through each transaction, like any CodeMirror range set
+- [ ] **A change on disk adds what it changed** as changes, merged with any they touch, from the diff phase 3 already made
+- [ ] **The writer's edits follow one set of rules.** Typing at a change's edge is outside it, so it goes into the accepted text and Revert leaves it alone. An edit inside a change stays in it, as the writer's own span. An edit across a change's edge stretches the change over it. A change whose text is all the writer's own, or the same as its accepted text, is accepted
+- [ ] **The writer's spans shrink to typing inside a change.** `joinsWord`, the empty spans for deleted text, and the carrying-on rule go
+- [ ] **Undo and redo restore the accepted text and the writer's spans as they were, and diff again.** A saved list of changes could miss changes on disk that arrived after it, but once there's accepted text, changes on disk don't touch it, so restoring it is safe. Edits made while there's no accepted text save nothing to restore: undoing one is an edit like any other
+- [ ] **Records stay as they are** (the accepted text and spans), since opening an entry diffs again
+- [ ] **Property tests** (fast-check) with random text, changes on disk and writer edits, checking that: text the writer typed is never marked; an edit outside a change leaves the other changes as they were; Accept all leaves the accepted text equal to the document; reverting everything leaves the document equal to the accepted text; undoing back to the load gives the load's marks; and storing a record and reopening the same text gives the same marks
+- [ ] **Performance:** work per keystroke in proportion to the number of changes, not the length of the entry. Drop the word diff cache if nothing needs it. Check typing in a rewritten 8,000-word entry and a single rewritten 25 KB paragraph
+- [ ] **If this ends up as more code and more rules than what it replaces, stop** and keep re-diffing, with the property tests
+- [ ] Update "How it works now" above
 
-### Later, undecided
+### Phase 5: Ready for a pre-release
 
-- **Entries AE has never opened** ("eight pages changed"). Needs a copy of every content file's text, compared on scan and on watcher events. The cost is noise: a `git pull`, a branch switch or a find-and-replace marks dozens of entries, so it would need accept all for the project, and AE's own Pull counting as accepted.
-- **Frontmatter changes** show nothing today, though `title`, `description`, `draft` and dates are often what changes. At least a footer line ("Frontmatter changed: title, draft"); at most a dot on changed fields with the old value on hover.
-- **Showing changed entries in the file list** ("4 paragraphs changed" under the title).
-- **The Git tab** could use the same marks to show changes since the last commit.
+- [ ] **Records in app data, through Rust,** rather than localStorage, which WebKit caps at about 5 MB for everything the app keeps there. One file per entry under the project's folder in app data, keyed by the path relative to the project, written on the same events as now. Drop the records left in localStorage, with no migration
+- [ ] **Keep records tidy:** forget a record when the scan no longer finds its file, and records with nothing to accept for entries not opened in 90 days. Never drop a record with changes not yet accepted. No size budget
+- [ ] **The record fixes from CodeRabbit:** a rename that can't move its record still renames, and switching the feature off forgets records only once the setting has saved
+- [ ] **Committed text counts as accepted** (see Decisions): with the Git tab on, a change on disk, or one found on opening an entry, that leaves the entry with nothing changed against `HEAD` (git's status for the file) is accepted. In `lib/git/`, asked by outside changes
+- [ ] **Keyboard:** a command to show the tooltip for the change at the cursor, as Harper does with `activateHover`, and tooltip buttons that work with Enter and Space (they act on `mousedown`, which the keyboard doesn't fire; this is shared with Harper)
+- [ ] **Test input methods** (Japanese, say) while there are changes in the paragraph
+- [ ] **Another round of reviews** (bugs, the approach, simplicity), and fixes
+- [ ] `bun run check:all`, CI, then `bun run prerelease` from the branch (see `releases.md`)
 
-## Decisions to make
+### Phase 6: Use it for real
 
-Several of these come from the approach review, which is in `docs/tasks-todo/temporary/review-approach.md` (not committed) with its scenarios.
+Danny writes with the pre-release for a few weeks: proofreading, rewording, drafting from an outline, several entries, switching entries, restarting, with git and without. Note what feels wrong or breaks and fix it. Settle whether changes found when an entry opens are marked or offered. Then decide whether to ship it.
 
-- **Mark changes found when an entry opens, or offer them?** Changes AE sees happen while an entry is open are what this is for. Changes found on opening an entry also catch a branch switch, a pull, a stash, or a record from months ago, all of which mark the writer's own work. The approach review suggests marking only changes AE sees happen, plus changes not yet accepted, and for changes found on open, a footer line such as "Changed since you last opened it, 3 weeks ago · Show changes". It's marked automatically for now, so real use will show how noisy it is.
-- **Ignore changes that came from git.** If the file matches git's `HEAD` after a change, it came from a checkout, pull, stash or reset, so don't mark it. Changes made by an editor or a tool are uncommitted when they're written.
-- **Formatting-only changes** (Prettier's `*` to `_`, list markers) are marked. They could be accepted by themselves.
-- **Hover or click for the tooltip.** Hover matches spelling and doesn't get in the way of clicking into a change to edit it.
-- **The tint is the same blue as Grammar's.** Every other editor colour is taken by Harper or the part-of-speech highlights.
-- **With the right sidebar closed**, the margin bars are the only sign of changes, and only in view. Enough, or does it want a quiet indicator, faded like the title bar?
-- **The writer's own spans** exist only so retyped words come out unmarked, and they're the subtlest part. If that matters less than it seems, "an edited paragraph counts as accepted when the cursor leaves it" needs only the accepted text.
+### Phase 7: Ship
+
+Only once we've decided to:
+
+- [ ] `docs/developer/editor.md`: bring the outside changes section up to date
+- [ ] `docs/developer/app-data.md`: the records
+- [ ] `docs/developer/architecture-guide.md`, if anything in it changed
+- [ ] The website: a page on outside changes, and the merge in the docs on saving
+- [ ] Release notes
+- [ ] Move this doc to `docs/tasks-done/` and merge #425
 
 ## Known gaps
 
-- **A change on disk while the file has unsaved edits** is ignored, then saved over, so it's never marked (phase 3). Editing through keeps the file dirty for the auto-save delay after each keystroke, so a second outside change that lands then is lost.
-- **Reverting a change puts back the whole of what was there,** including over words the writer retyped in it, or typed directly against it with no space between ("big" typed against "dog" goes with "dog"). Undo brings them back.
-- **An entry whose body is empty** doesn't get its record back when it opens.
-- **Renaming an entry outside AE** loses its record: AE sees a new entry.
-- **The switch in the Copyedit panel** forgets every record in one click, with no undo.
+After the phases above, these remain:
+
+- **Frontmatter and imports** changed on disk while the entry has unsaved edits are written over by the save (see Decisions).
 - **Hard-wrapped prose** reflowed on disk marks the rewrapped lines, and counts each line as a paragraph.
-- **Input methods (IME)** are untested: the marks next to the text being composed are recomputed on every step.
-- **Records from the first commit** (which stored `baseline`) lose their changes not yet accepted.
+- **Switching the feature off** forgets every record in one click, with no undo.
