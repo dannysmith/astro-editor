@@ -199,6 +199,7 @@ The diff runs again on every keystroke, and throws the previous changes away. Co
   - An empty entry opened after another kept its marks, since the load didn't change the text
   - The merge took a change on disk that was the start of the writer's ("dog" against "dogma") as already made; only identical changes are now
   - Redo of typing, after a change on disk, cleared the marks from disk; undo and redo whose saved changes no longer fit are followed as edits
+  - A review of the save rework (`temporary/review5-save.md`, not committed) found: a save asked for during a rename waited for it before queueing, so a later save could write first and the earlier one's old frontmatter landed last; undoing a Revert after a later change on disk left the text it put back unmarked; quitting didn't wait for a queued save of an entry just left; a left entry's merge could use an older base than its text; reads were ordered by the clock, which a millisecond can't split; a conflict in an entry left mid-save showed no toast. All fixed
   - Editing a frontmatter field read the whole body each keystroke; the open file's text reading back was refused while a pull paused editing; a record read while a change on disk arrived was dropped; Next didn't reach a removed last paragraph's caret; record commands ran on Tauri's async threads
 - [ ] `bun run check:all`, CI, then `bun run prerelease` from the branch (see `releases.md`)
 

@@ -29,10 +29,12 @@ interface EditorState {
    */
   diskContent: string
   /**
-   * When a save last set the base, by writing the file or merging a change
-   * it found there. A read that started before then holds an older body
+   * How many times a save has set the base, by writing the file or merging
+   * a change it found there. A read that started before the latest holds an
+   * older body. Counted, not timed, so two in one millisecond are still in
+   * order; never reset
    */
-  savedBaseAt: number | null
+  baseSaves: number
   frontmatter: Record<string, unknown> // Current frontmatter being edited
   /**
    * While a file loads, the previous file's frontmatter, for the panel to keep
@@ -148,7 +150,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   openGeneration: 0,
   editorContent: '',
   diskContent: '',
-  savedBaseAt: null,
+  baseSaves: 0,
   frontmatter: {},
   heldFrontmatter: null,
   rawFrontmatter: '',
@@ -215,7 +217,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set(state => ({
       editorContent: '',
       diskContent: '',
-      savedBaseAt: null,
       frontmatter: {},
       heldFrontmatter: shown?.collection === file.collection ? shown : null,
       rawFrontmatter: '',
@@ -262,7 +263,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       openGeneration: state.openGeneration + 1,
       editorContent: '',
       diskContent: '',
-      savedBaseAt: null,
       frontmatter: {},
       heldFrontmatter: null,
       rawFrontmatter: '',

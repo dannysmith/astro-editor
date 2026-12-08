@@ -514,6 +514,17 @@ describe('changes on disk', () => {
     expect(marked(editor.state)).toEqual(['dog', 'good'])
   })
 
+  it('marks what an undone Revert puts back, after a later change on disk', () => {
+    const editor = view('A cat sat. It was fine.\n')
+    onDisk(editor, 'cat', 'dog')
+    revertChange(editor, editor.state.field(changesField).changes[0]!)
+    onDisk(editor, 'fine', 'good')
+
+    undo(editor)
+    expect(editor.state.doc.toString()).toBe('A dog sat. It was good.\n')
+    expect(marked(editor.state)).toEqual(['dog', 'good'])
+  })
+
   it('keeps a later change on disk when redoing typing over a changed word', () => {
     const editor = view('A cat sat. It was fine.\n')
     onDisk(editor, 'cat', 'dog')

@@ -79,6 +79,11 @@ export interface Accepted {
    * document back into the accepted text, and found with a diff otherwise
    */
   changes?: KeptChange[]
+  /**
+   * Set by undo and redo of accepting or reverting: what an undone Revert
+   * puts back is changed text again, never the writer's
+   */
+  action?: boolean
 }
 
 export interface OutsideChanges {
@@ -529,10 +534,15 @@ export const changesField = StateField.define<OutsideChanges>({
       // Undo or redo puts back the changes as they were, unless a change on
       // disk since means they no longer fit. Then undoing the writer's
       // typing is an edit like any other, which keeps the changes from disk
-      // and never marks the writer's text; undoing Accept, which has no
-      // edit, works the changes out again
+      // and never marks the writer's text. Undoing Accept or Revert works the
+      // changes out again, so what an undone Revert puts back is marked
       const fromHistory = tr.isUserEvent('undo') || tr.isUserEvent('redo')
-      if (fromHistory && tr.docChanged && !fitsNow(set, tr.state.doc)) {
+      if (
+        fromHistory &&
+        tr.docChanged &&
+        !set.action &&
+        !fitsNow(set, tr.state.doc)
+      ) {
         return edited(value, tr, settled)
       }
       return restore(set, tr.state.doc)
@@ -709,7 +719,10 @@ export const acceptedHistory = invertedEffects.of(tr => {
     !tr.annotation(fileLoad) &&
     !tr.annotation(diskChange) &&
     before.accepted !== null
-  if (!edit && !fromHistory && !tr.annotation(changeAction)) return []
+  const action =
+    tr.annotation(changeAction) === true ||
+    tr.effects.some(effect => effect.is(setAccepted) && effect.value.action)
+  if (!edit && !fromHistory && !action) return []
   // With nothing marked, the accepted text is the document, kept so undo can
   // tell whether it still fits
   return [
@@ -717,6 +730,7 @@ export const acceptedHistory = invertedEffects.of(tr => {
       accepted: before.accepted ?? tr.startState.doc,
       mine: before.mine,
       changes: keptChanges(before),
+      action,
     }),
   ]
 })

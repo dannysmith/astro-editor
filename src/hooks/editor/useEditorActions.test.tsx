@@ -4,6 +4,7 @@ import { renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEditorActions } from './useEditorActions'
 import { useFileContentQuery } from '../queries/useFileContentQuery'
+import { renameFile } from '../../lib/files/rename'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
 import type { FileEntry } from '@/types'
@@ -471,6 +472,55 @@ describe('useEditorActions.saveFile and the sidebar listing', () => {
     await saving
 
     expect(queryClient.getQueryState(listingKey)?.isInvalidated).toBe(true)
+  })
+})
+
+describe('useEditorActions.saveFile during a rename', () => {
+  it('writes saves in the order they were asked for, the one waiting for the rename first', async () => {
+    const from = fileEntry('first')
+    const to = {
+      ...fileEntry('renamed'),
+      path: '/site/src/content/blog/renamed.md',
+    }
+    const frontmatters: unknown[] = []
+    let resolveEntry = () => {}
+    stubSave((_path, frontmatter) => {
+      frontmatters.push(frontmatter)
+      return written('', 'Body')
+    })
+    mockCommands({
+      // Holds the rename after the store has followed it
+      resolveFileEntry: () =>
+        new Promise(resolve => (resolveEntry = () => resolve(to))),
+    })
+    useProjectStore.setState({ projectPath: '/site' })
+    useEditorStore.setState({
+      isLoaded: true,
+      currentFile: from,
+      editorContent: 'Body',
+      diskContent: 'Body',
+      frontmatter: { title: 'A' },
+      rawFrontmatter: '',
+      imports: '',
+      isDirty: false,
+      isFrontmatterDirty: true,
+      autoSaveTimeoutId: null,
+    })
+    const { saveFile } = renderActions()
+
+    const renaming = renameFile(from.path, to.path, '/site', async () => {})
+    // Asked for while the rename is under way, so it waits for it
+    const first = saveFile(false)
+    await vi.waitFor(() =>
+      expect(useEditorStore.getState().currentFile?.path).toBe(to.path)
+    )
+    // The title changed under the new name, and saved
+    useEditorStore.setState({ frontmatter: { title: 'B' } })
+    const second = saveFile(false)
+    resolveEntry()
+    await Promise.all([first, second, renaming])
+
+    expect(frontmatters).toEqual([{ title: 'A' }, { title: 'B' }])
   })
 })
 

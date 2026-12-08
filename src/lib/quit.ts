@@ -4,15 +4,20 @@ import { commands } from './bindings'
 import { useEditorStore } from '../store/editorStore'
 import { flushLastEntry } from './projects/last-entry'
 import { recordsWritten } from './editor/extensions/outside-changes/records'
+import { writesFinished } from './files/write-queue'
 
 /**
- * Saves the open file if it has unsaved edits, without waiting for auto-save,
- * then writes the project's remembered last entry and waits for any outside
- * changes records being written. Resolves `true` when
- * nothing is left unsaved. Call before anything that ends the app, like
- * quitting or restarting to install an update.
+ * Waits for any saves already queued, saves the open file if it has unsaved
+ * edits, without waiting for auto-save, then writes the project's remembered
+ * last entry and waits for any outside changes records being written.
+ * Resolves `true` when nothing is left unsaved. Call before anything that
+ * ends the app, like quitting or restarting to install an update.
  */
 export async function saveUnsavedEdits(): Promise<boolean> {
+  // A save already queued may be of an entry just left, which the open
+  // one's dirty flag says nothing about; quitting mid-write would leave its
+  // file half written
+  await writesFinished()
   const { isDirty, saveFile } = useEditorStore.getState()
   if (isDirty) await saveFile(false)
   // A failed save keeps the file dirty (and has shown an error). Answer

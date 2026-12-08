@@ -4,9 +4,14 @@ import { useQuery } from '@tanstack/react-query'
 import { commands, type MarkdownContent } from '@/types'
 import { queryKeys } from '@/lib/query-keys'
 import { writesFinished } from '@/lib/files/write-queue'
+import { useEditorStore } from '@/store/editorStore'
 
-/** A file's content, and when it was read: a read that started before a save set the base holds an older body */
-export type FileContent = MarkdownContent & { readAt: number }
+/**
+ * A file's content, and how many times a save had set the open file's base
+ * when it was read (`baseSaves`): a read that started before the latest
+ * holds an older body
+ */
+export type FileContent = MarkdownContent & { baseSaves: number }
 
 const fetchFileContent = async (
   filePath: string,
@@ -20,13 +25,13 @@ const fetchFileContent = async (
   }
   // A read that overtakes a queued save would bring back the older text
   await writesFinished()
-  const readAt = Date.now()
+  const baseSaves = useEditorStore.getState().baseSaves
   // Note: filePath must be absolute path for Rust command
   const result = await commands.parseMarkdownContent(filePath, projectPath)
   if (result.status === 'error') {
     throw new Error(result.error)
   }
-  return { ...result.data, readAt }
+  return { ...result.data, baseSaves }
 }
 
 export const useFileContentQuery = (

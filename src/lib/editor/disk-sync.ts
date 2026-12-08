@@ -91,12 +91,13 @@ export function mergeChanges(
   return { changes: unmade.map(ours), conflict }
 }
 
-const apply = (changes: ChangeSet, text: string) =>
+/** `text` with `changes` made */
+export const applyChanges = (changes: ChangeSet, text: string) =>
   changes.apply(Text.of(text.split('\n'))).toString()
 
 /** `editor` with what changed on disk merged in, as `mergeChanges` does */
 export const merge = (base: string, editor: string, disk: string) =>
-  apply(mergeChanges(base, editor, disk).changes, editor)
+  applyChanges(mergeChanges(base, editor, disk).changes, editor)
 
 /**
  * Brings `disk`, the open entry's body as it is on disk now, into the editor,
@@ -121,7 +122,7 @@ export function followDisk(disk: string): void {
     ],
   })
   useEditorStore.setState({
-    editorContent: apply(changes, editor),
+    editorContent: applyChanges(changes, editor),
     diskContent: disk,
   })
   if (editor !== diskContent) {
