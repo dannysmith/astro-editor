@@ -60,7 +60,7 @@ The Copyedit panel's checks run [Harper](https://writewithharper.com) through `@
 Behind the Outside changes switch, `extensions/outside-changes/` marks the text of the open entry that changed on disk since the writer last accepted it. Each file's header says what it does. Where it meets loading and saving:
 
 - **It follows changes on disk** through their `diskChange` transaction (see `saving-and-loading.md`), whether or not the entry has unsaved edits: the text from before it becomes the accepted text, and what it changed is marked.
-- **It rides on loads when an entry opens.** `changesOnLoad` gives the effects that put back what was kept for the entry, which `loadDocument` dispatches in the same transaction as its text.
+- **It puts back what was kept for an entry just after it loads,** from its record in app data, which is read as the entry opens. `Editor.tsx` and `loadDocument` don't know about it.
 - **It keeps a record per entry** whenever the editor holds what's on disk (the document is the base): on load, when the base changes, and on accepting. An entry left with unsaved edits is recorded once its save has written them (`entrySaved`, called by `saveFile`). Deleting or creating a file forgets its record (`lib/files/delete.ts`, `useCreateFileMutation`), and renaming moves it (`lib/files/rename.ts`).
 
 ## Pasting and dropping

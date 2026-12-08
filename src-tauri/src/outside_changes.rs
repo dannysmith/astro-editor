@@ -1,6 +1,6 @@
 //! The records of the Outside changes feature: for every entry the writer
 //! opens, the text AE last had from its file, and while there are changes not
-//! yet accepted, the accepted text, the changes and the writer's own spans
+//! yet accepted, the changes and the writer's own spans
 //! (see `src/lib/editor/extensions/outside-changes/`). So a change made while
 //! AE was closed, or the entry wasn't open, shows when it opens.
 //!
@@ -36,13 +36,12 @@ pub struct KeptChange {
     pub removed: String,
 }
 
-/// An entry's record
+/// An entry's record. The accepted text is `doc` with `changes` put back
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 pub struct EntryRecord {
     /// The body on disk, as the editor last had it
     pub doc: String,
-    /// The accepted text, or none when there's nothing to accept
-    pub accepted: Option<String>,
+    /// The changes not yet accepted, in `doc`
     pub changes: Vec<KeptChange>,
     pub mine: Vec<Span>,
 }
@@ -133,20 +132,22 @@ impl Records {
 
     /// Forgets the records of entries whose files are gone from the project at
     /// `root`, and those with nothing to accept not written for `IDLE_DAYS`.
-    /// A record with changes not yet accepted stays while its file does
+    /// A record with changes not yet accepted stays while its file does. The
+    /// lock is taken a file at a time, so reading the record of the entry
+    /// opening meanwhile waits for one file at most
     pub fn prune(&self, project: &str, root: &Path) {
-        let _held = lock();
         let Ok(files) = std::fs::read_dir(self.dir.join(project)) else {
             return;
         };
         let idle_before = now().saturating_sub(IDLE_DAYS * 24 * 60 * 60);
         for file in files.flatten().map(|entry| entry.path()) {
+            let _held = lock();
             let stored = std::fs::read_to_string(&file)
                 .ok()
                 .and_then(|text| serde_json::from_str::<Stored>(&text).ok());
             let keep = stored.is_some_and(|stored| {
                 root.join(&stored.path).is_file()
-                    && (stored.record.accepted.is_some() || stored.at >= idle_before)
+                    && (!stored.record.changes.is_empty() || stored.at >= idle_before)
             });
             if !keep {
                 let _ = std::fs::remove_file(file);
@@ -204,11 +205,18 @@ fn lock() -> std::sync::MutexGuard<'static, ()> {
 mod tests {
     use super::*;
 
-    fn record(doc: &str, accepted: Option<&str>) -> EntryRecord {
+    /// A record of `doc`, with a change at its start that replaced `removed`
+    fn record(doc: &str, removed: Option<&str>) -> EntryRecord {
         EntryRecord {
             doc: doc.to_string(),
-            accepted: accepted.map(str::to_string),
-            changes: vec![],
+            changes: removed
+                .map(|removed| KeptChange {
+                    from: 0,
+                    to: 1,
+                    removed: removed.to_string(),
+                })
+                .into_iter()
+                .collect(),
             mine: vec![],
         }
     }
@@ -222,7 +230,7 @@ mod tests {
     #[test]
     fn keeps_moves_and_forgets_a_record() {
         let (_dir, records) = setup();
-        let a = record("A dog.\n", Some("A cat.\n"));
+        let a = record("A dog.\n", Some("A cat"));
         records
             .write("site", "src/content/a.md", a.clone())
             .unwrap();
@@ -264,10 +272,10 @@ mod tests {
             .write("site", "gone.md", record("Text.\n", None))
             .unwrap();
         // Written long ago: kept only with changes to accept
-        for (path, accepted) in [("pending.md", Some("Old.\n")), ("idle.md", None)] {
+        for (path, removed) in [("pending.md", Some("Old")), ("idle.md", None)] {
             let stored = Stored {
                 path: path.to_string(),
-                record: record("Text.\n", accepted),
+                record: record("Text.\n", removed),
                 at: 0,
             };
             let json = serde_json::to_string(&stored).unwrap();

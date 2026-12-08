@@ -3,8 +3,13 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { useEditorStore } from '@/store/editorStore'
 import { toast } from '@/lib/toast'
 import { makeEditor } from '@/test/editor'
+import type { EditorView } from '@codemirror/view'
 import { followDisk, merge, mergeChanges } from './disk-sync'
 import { setCurrentEditorView } from './editor-view-ref'
+import {
+  acceptedHistory,
+  changesField,
+} from './extensions/outside-changes/state'
 
 const base = 'The cat sat on the mat.\n\nIt was warm.\n'
 
@@ -67,11 +72,44 @@ describe('following the open entry on disk', () => {
   })
 
   function editor(doc = base) {
-    const view = makeEditor(doc, { extensions: history() })
+    const view = makeEditor(doc, {
+      extensions: [history(), changesField, acceptedHistory],
+    })
     setCurrentEditorView(view)
     onTestFinished(() => setCurrentEditorView(null))
     return view
   }
+
+  /** Types `text` at the end of the first paragraph, as the writer does */
+  function type(view: EditorView, text: string) {
+    const at = view.state.doc.toString().indexOf('.\n\n')
+    view.dispatch({
+      changes: { from: at, insert: text },
+      userEvent: 'input.type',
+    })
+    useEditorStore.setState({ editorContent: view.state.doc.toString() })
+  }
+
+  it('keeps typing either side of a change as separate steps to undo', () => {
+    const view = editor()
+    type(view, ' Mi')
+    followDisk(useEditorStore.getState().diskContent.replace('warm', 'cold'))
+    type(view, 'ne')
+
+    undo(view)
+    expect(view.state.doc.toString()).toBe(
+      'The cat sat on the mat Mi.\n\nIt was cold.\n'
+    )
+    undo(view)
+    expect(view.state.doc.toString()).toBe(
+      'The cat sat on the mat.\n\nIt was cold.\n'
+    )
+    // Only the change on disk is marked, never the writer's undone typing
+    const { changes } = view.state.field(changesField)
+    expect(changes.map(c => view.state.sliceDoc(c.from, c.to))).toEqual([
+      'cold',
+    ])
+  })
 
   it('applies a change as edits, keeping the cursor on its words', () => {
     const view = editor()

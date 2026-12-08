@@ -22,7 +22,7 @@ import { openProjectForLink } from '../../lib/projects/actions'
 import { renameUnderWay } from '../../lib/files/rename'
 import { queueWrite } from '../../lib/files/write-queue'
 import { followDisk, merge } from '../../lib/editor/disk-sync'
-import { entrySaved } from '../../lib/editor/extensions/outside-changes'
+import { entrySaved } from '../../lib/editor/extensions/outside-changes/records'
 
 /**
  * The base of an entry left while its saves were still under way: what the
@@ -169,7 +169,12 @@ async function saveCurrentFile(
       }
       if (result.data.kind === 'written') {
         block = result.data.frontmatter
-      } else if (useEditorStore.getState().openGeneration === openGeneration) {
+        continue
+      }
+      void info(
+        `Save of ${path} found the body changed on disk; merging and saving again`
+      )
+      if (useEditorStore.getState().openGeneration === openGeneration) {
         followDisk(result.data.content)
         setBase(openGeneration, result.data.content)
         content = useEditorStore.getState().editorContent
@@ -178,7 +183,7 @@ async function saveCurrentFile(
         setBase(openGeneration, result.data.content)
       }
     }
-    entrySaved(currentFile.path)
+    entrySaved(path)
 
     // If a file was opened during the save (openFile saves the outgoing file),
     // the store now holds that file's state: leave it alone. That includes

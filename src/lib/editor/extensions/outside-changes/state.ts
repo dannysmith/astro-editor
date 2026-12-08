@@ -4,9 +4,10 @@
  * accepted text it replaced. The accepted text is the document with those
  * put back.
  *
- * The changes are found with a diff only when the accepted text is set as a
- * whole without them: an entry opening with an old record, or an undo whose
- * kept changes no longer fit. Otherwise they follow each transaction:
+ * A diff is needed only for what AE can't see happen: a change on disk (from
+ * the merge, `lib/editor/disk-sync.ts`), an entry opening whose file changed
+ * since its record (`fromRecord`), and an undo whose kept changes no longer
+ * fit the document. Otherwise the changes follow each transaction:
  *
  * - A change on disk adds what it changed, merged with any change it touches.
  * - The writer's edits: typing at a change's edge, or anywhere else outside
@@ -108,18 +109,16 @@ function mapSpans(spans: Span[], mapping: ChangeDesc): Span[] {
 }
 
 /**
- * Kept changes mapped through `mapping`. Text inserted at a change's edges
- * stays outside it, and where text was only removed, after it
+ * A kept change mapped through `mapping`. Text inserted at its edges stays
+ * outside it, and where text was only removed, after it
  */
-function mapKept(changes: KeptChange[], mapping: ChangeDesc): KeptChange[] {
-  return changes.map(c => {
-    if (c.from === c.to) {
-      const at = mapping.mapPos(c.from, -1)
-      return { ...c, from: at, to: at }
-    }
-    const from = mapping.mapPos(c.from, 1)
-    return { ...c, from, to: Math.max(from, mapping.mapPos(c.to, -1)) }
-  })
+function mapKept(c: KeptChange, mapping: ChangeDesc): KeptChange {
+  if (c.from === c.to) {
+    const at = mapping.mapPos(c.from, -1)
+    return { ...c, from: at, to: at }
+  }
+  const from = mapping.mapPos(c.from, 1)
+  return { ...c, from, to: Math.max(from, mapping.mapPos(c.to, -1)) }
 }
 
 /**
@@ -235,15 +234,19 @@ const putBack = (changes: KeptChange[], doc: Text) =>
     doc.length
   ).apply(doc)
 
-/** Whether `changes` are in order, in `doc`, and turn it into `accepted` */
-function fits(changes: KeptChange[], doc: Text, accepted: Text): boolean {
+/** Whether `changes` are in order, without overlapping, and in `doc` */
+function inOrder(changes: KeptChange[], doc: Text): boolean {
   let pos = 0
   for (const c of changes) {
     if (c.from < pos || c.to < c.from || c.to > doc.length) return false
     pos = c.to
   }
-  return putBack(changes, doc).eq(accepted)
+  return true
 }
+
+/** Whether `changes` are in order, in `doc`, and turn it into `accepted` */
+const fits = (changes: KeptChange[], doc: Text, accepted: Text) =>
+  inOrder(changes, doc) && putBack(changes, doc).eq(accepted)
 
 /** The accepted text from `from` to `to`, with `changes` (in order) in it */
 function acceptedBetween(
@@ -330,7 +333,23 @@ function markedParagraphs(
  */
 function build(doc: Text, kept: KeptChange[], mine: Span[]): OutsideChanges {
   const spans = mergeSpans(mine)
-  const live = sorted(kept).filter(c => {
+  // Two removals left at one place (the text between them deleted) are one,
+  // so accepting or reverting it takes both
+  const joined: KeptChange[] = []
+  for (const c of sorted(kept)) {
+    const last = joined.at(-1)
+    if (
+      last &&
+      last.from === last.to &&
+      c.from === c.to &&
+      last.to === c.from
+    ) {
+      joined[joined.length - 1] = { ...last, removed: last.removed + c.removed }
+    } else {
+      joined.push(c)
+    }
+  }
+  const live = joined.filter(c => {
     const text = doc.sliceString(c.from, c.to)
     if (text === c.removed) return false
     return removal(text, c.removed) || markedSpans(doc, c, spans).length > 0
@@ -403,14 +422,15 @@ function fromDisk(value: OutsideChanges, tr: Transaction): OutsideChanges {
     ]
     if (toB > fromB) written.push({ from: fromB, to: toB })
   })
-  const changes = groups.map(({ disk, ...c }) =>
+  // In document order, so changes mapped to one place stay in order
+  const changes = sorted(groups).map(({ disk, ...c }) =>
     disk
       ? {
           ...c,
           from: tr.changes.mapPos(c.from, -1),
           to: tr.changes.mapPos(c.to, 1),
         }
-      : mapKept([c], tr.changes)[0]!
+      : mapKept(c, tr.changes)
   )
   const mine = mapSpans(value.mine, tr.changes).flatMap(s =>
     subtract(s, written)
@@ -477,9 +497,10 @@ function edited(
     ]
     if (toB > fromB) mine.push({ from: fromB, to: toB })
   })
-  const changes = groups.map(({ startIn, endIn, ...c }) =>
+  // In document order, so changes mapped to one place stay in order
+  const changes = sorted(groups).map(({ startIn, endIn, ...c }) =>
     c.from === c.to
-      ? mapKept([c], tr.changes)[0]!
+      ? mapKept(c, tr.changes)
       : {
           ...c,
           from: tr.changes.mapPos(c.from, startIn ? -1 : 1),
@@ -508,19 +529,37 @@ export const changesField = StateField.define<OutsideChanges>({
   },
 })
 
+/** An entry's record: its text as AE last had it, and the changes in it */
+export interface KeptRecord {
+  doc: string
+  changes: KeptChange[]
+  mine: Span[]
+}
+
 /**
- * What `kept`, for an entry whose text was `before`, becomes now its text on
- * disk is `after`: the difference added as a change on disk would add it.
- * For an entry opening, from its record
+ * What an entry's record puts back once its text on disk is `content`: its
+ * changes, with any difference from the text it was kept for added as a
+ * change on disk would add it. A record whose changes don't fit its text
+ * puts back nothing
  */
-export function carried(kept: Accepted, before: string, after: string) {
-  if (before === after) return kept
-  const state = EditorState.create({ doc: before, extensions: changesField })
-    .update({ effects: setAccepted.of(kept) })
-    .state.update({
-      changes: proseChanges(before, after),
+export function fromRecord(record: KeptRecord, content: string): Accepted {
+  const doc = textOf(record.doc)
+  const changes = sorted(record.changes)
+  if (!inOrder(changes, doc)) return { accepted: null, mine: [] }
+  const kept = {
+    accepted: changes.length > 0 ? putBack(changes, doc) : null,
+    mine: record.mine,
+    changes,
+  }
+  let state = EditorState.create({ doc, extensions: changesField }).update({
+    effects: setAccepted.of(kept),
+  }).state
+  if (record.doc !== content) {
+    state = state.update({
+      changes: proseChanges(record.doc, content),
       annotations: diskChange.of(true),
     }).state
+  }
   const value = state.field(changesField)
   return {
     accepted: value.accepted,

@@ -19,6 +19,8 @@ import {
   Text,
   Transaction,
 } from '@codemirror/state'
+import { isolateHistory } from '@codemirror/commands'
+import { info } from '@tauri-apps/plugin-log'
 import { useEditorStore } from '@/store/editorStore'
 import { toast } from '@/lib/toast'
 import { getCurrentEditorView } from './editor-view-ref'
@@ -52,8 +54,9 @@ function meet(a: Range, b: Range): boolean {
 /**
  * Merges what changed on disk into the writer's unsaved edits: the changes
  * that bring `disk`'s edits since `base` into `editor`, which is `base` with
- * the writer's edits. A change the writer's edits already hold (inside one
- * of theirs, with its text in it) is made once. Where both changed
+ * the writer's edits. A change the writer's edits already hold (the same
+ * change, or the start of what they typed in its place) is made once. Where
+ * both changed
  * the same words differently, both versions are kept, the writer's first,
  * and `conflict` is set
  */
@@ -65,8 +68,8 @@ export function mergeChanges(
   const theirs = proseChanges(base, disk)
   if (editor === base) return { changes: theirs, conflict: false }
   const ours = proseChanges(base, editor)
-  // A change on disk the writer's already holds (the same typo fixed, or
-  // some of what they typed, saved by an earlier save) is in the editor
+  // A change on disk the writer's already holds (the same typo fixed, or the
+  // start of what they typed, saved by an earlier save) is in the editor
   const made: { from: number; to: number; insert: string }[] = []
   ours.iterChanges((from, to, _fromB, _toB, inserted) => {
     made.push({ from, to, insert: inserted.toString() })
@@ -76,7 +79,9 @@ export function mergeChanges(
     const insert = inserted.toString()
     const held = made.some(
       change =>
-        change.from <= from && to <= change.to && change.insert.includes(insert)
+        change.from === from &&
+        change.to === to &&
+        change.insert.startsWith(insert)
     )
     if (!held) specs.push({ from, to, insert })
   })
@@ -109,12 +114,23 @@ export function followDisk(disk: string): void {
   const { changes, conflict } = mergeChanges(diskContent, editor, disk)
   view?.dispatch({
     changes,
-    annotations: [diskChange.of(true), Transaction.addToHistory.of(false)],
+    annotations: [
+      diskChange.of(true),
+      Transaction.addToHistory.of(false),
+      // Typing either side of it is two steps to undo, so undoing what came
+      // after never takes back what came before as well
+      isolateHistory.of('full'),
+    ],
   })
   useEditorStore.setState({
     editorContent: apply(changes, editor),
     diskContent: disk,
   })
+  if (editor !== diskContent) {
+    void info(
+      `Merged a change on disk into unsaved edits${conflict ? ', where both changed the same words' : ''}`
+    )
+  }
   if (conflict) {
     toast.warning('This entry changed on disk while you were typing', {
       description:

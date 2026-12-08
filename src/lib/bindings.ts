@@ -521,12 +521,11 @@ export type EntryImport = {
 	id: string,
 };
 
-/**  An entry's record */
+/**  An entry's record. The accepted text is `doc` with `changes` put back */
 export type EntryRecord = {
 	/**  The body on disk, as the editor last had it */
 	doc: string,
-	/**  The accepted text, or none when there's nothing to accept */
-	accepted: string | null,
+	/**  The changes not yet accepted, in `doc` */
 	changes: KeptChange[],
 	mine: Span[],
 };

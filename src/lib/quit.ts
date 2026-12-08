@@ -3,10 +3,12 @@ import { ask } from '@tauri-apps/plugin-dialog'
 import { commands } from './bindings'
 import { useEditorStore } from '../store/editorStore'
 import { flushLastEntry } from './projects/last-entry'
+import { recordsWritten } from './editor/extensions/outside-changes/records'
 
 /**
  * Saves the open file if it has unsaved edits, without waiting for auto-save,
- * then writes the project's remembered last entry. Resolves `true` when
+ * then writes the project's remembered last entry and waits for any outside
+ * changes records being written. Resolves `true` when
  * nothing is left unsaved. Call before anything that ends the app, like
  * quitting or restarting to install an update.
  */
@@ -17,6 +19,8 @@ export async function saveUnsavedEdits(): Promise<boolean> {
   // straight away: Rust quits by itself if it doesn't hear back in time
   if (useEditorStore.getState().isDirty) return false
   await flushLastEntry()
+  // The save keeps the entry's outside changes record (a single small file)
+  await recordsWritten()
   return true
 }
 

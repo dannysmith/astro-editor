@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react'
 import { error as logError } from '@tauri-apps/plugin-log'
 import { EditorView } from '@codemirror/view'
-import { EditorState } from '@codemirror/state'
+import { EditorState, Transaction } from '@codemirror/state'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { useEditorStore } from '../../store/editorStore'
 import { useUIStore } from '../../store/uiStore'
@@ -14,7 +14,7 @@ import { handleTauriFileDrop } from '../../lib/editor/dragdrop'
 import { setCurrentEditorView } from '../../lib/editor/editor-view-ref'
 import { loadDocument } from '../../lib/editor/load-document'
 import { diskChange } from '../../lib/editor/disk-sync'
-import { changesOnLoad } from '../../lib/editor/extensions/outside-changes'
+import { proseChanges } from '../../lib/editor/prose-diff'
 import { setEditorLanguage } from '../../lib/editor/syntax'
 import {
   editability,
@@ -284,7 +284,10 @@ const EditorViewComponent: React.FC = () => {
   // is what the editor already holds, so nothing of the previous file, such
   // as its undo history or outside changes, carries over. A change on disk
   // comes in as edits (lib/editor/disk-sync.ts), so the editor already holds
-  // it by the time the store does
+  // it by the time the store does. Anything else is the open file's own text
+  // read back differently from how it was saved, such as an MDX import typed
+  // at the top of the body, which reads back into the hidden import block:
+  // it comes in as edits too, outside the undo history, and is the writer's
   useEffect(() => {
     return useEditorStore.subscribe((state, prev) => {
       const view = viewRef.current
@@ -293,23 +296,22 @@ const EditorViewComponent: React.FC = () => {
       const opened =
         state.openGeneration !== prev.openGeneration ||
         state.isLoaded !== prev.isLoaded
-      if (!opened && view.state.doc.toString() === content) return
-
-      const path = state.currentFile?.path
-      const outsideChanges =
-        opened && state.isLoaded && path
-          ? changesOnLoad(view.state, path, content)
-          : []
+      const doc = view.state.doc.toString()
+      if (!opened && doc === content) return
 
       isProgrammaticUpdate.current = true
-      // The cursor stays where it was, as far as the new text allows
-      const cursorPos = view.state.selection.main.anchor
-      loadDocument(
-        view,
-        content,
-        { anchor: Math.min(cursorPos, content.length) },
-        outsideChanges
-      )
+      if (opened) {
+        // The cursor stays where it was, as far as the new text allows
+        const cursorPos = view.state.selection.main.anchor
+        loadDocument(view, content, {
+          anchor: Math.min(cursorPos, content.length),
+        })
+      } else {
+        view.dispatch({
+          changes: proseChanges(doc, content),
+          annotations: Transaction.addToHistory.of(false),
+        })
+      }
       setTimeout(() => {
         isProgrammaticUpdate.current = false
       }, 0)

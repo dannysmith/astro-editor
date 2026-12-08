@@ -11,9 +11,9 @@ import { diskChange } from '../../disk-sync'
 import {
   acceptAll,
   acceptChange,
-  type Accepted,
+  type KeptRecord,
   acceptedHistory,
-  carried,
+  fromRecord,
   changeAt,
   changesField,
   markedSpans,
@@ -375,6 +375,18 @@ describe('accepting, reverting and undo', () => {
     )
   })
 
+  it('reverts two removals left at one place as one', () => {
+    const view = changedView('A.\nB.\nC.\nD.\n', 'A.\nC.\n')
+    expect(changes(view)).toHaveLength(2)
+    // Deleting the line between the two removals leaves them together
+    view.dispatch({ changes: { from: 3, to: 6 } })
+    expect(changes(view)).toHaveLength(1)
+    const accepted = view.state.field(changesField).accepted?.toString()
+
+    revertChange(view, changes(view)[0]!)
+    expect(view.state.doc.toString()).toBe(accepted)
+  })
+
   it('keeps text a revert put back out of the change next to it', () => {
     const view = changedView('ran the sat.\n', 'the the.\n')
     // Retyping across the second change makes the writer's own text start
@@ -487,32 +499,41 @@ describe('changes on disk', () => {
 
 describe('outside changes over time', () => {
   /** The marks once `kept`, for an entry whose text was `before`, opens as `after` */
-  function opened(kept: Accepted, before: string, after: string) {
-    const state = EditorState.create({ doc: after, extensions: changesField })
+  /** The marks once `record` puts back its changes on `content` */
+  function opened(record: KeptRecord, content: string) {
+    const state = EditorState.create({ doc: content, extensions: changesField })
     return marked(
-      state.update({ effects: setAccepted.of(carried(kept, before, after)) })
+      state.update({ effects: setAccepted.of(fromRecord(record, content)) })
         .state
     )
   }
 
   it("carries the writer's words through a later change elsewhere", () => {
-    const kept = {
-      accepted: textOf('The cat sat.\n\nIt was fine.\n'),
+    const record = {
+      doc: 'The big hound sat.\n\nIt was fine.\n',
+      changes: [{ from: 4, to: 13, removed: 'cat' }],
       mine: [{ from: 8, to: 13 }],
     }
-    const before = 'The big hound sat.\n\nIt was fine.\n'
-    const after = 'The big hound sat.\n\nIt was good.\n'
-    expect(opened(kept, before, after)).toEqual(['big', 'good'])
+    const content = 'The big hound sat.\n\nIt was good.\n'
+    expect(opened(record, record.doc)).toEqual(['big'])
+    expect(opened(record, content)).toEqual(['big', 'good'])
   })
 
   it('marks what a later change writes inside the writer’s words', () => {
-    const kept = {
-      accepted: textOf('Old text.\n'),
+    const record = {
+      doc: 'New my own words.\n',
+      changes: [{ from: 0, to: 17, removed: 'Old text.' }],
       mine: [{ from: 4, to: 17 }],
     }
-    expect(opened(kept, 'New my own words.\n', 'New my new words.\n')).toEqual([
-      'New',
-      'new',
-    ])
+    expect(opened(record, 'New my new words.\n')).toEqual(['New', 'new'])
+  })
+
+  it('puts back nothing from a record whose changes don’t fit its text', () => {
+    const record = {
+      doc: 'Short.\n',
+      changes: [{ from: 4, to: 40, removed: 'x' }],
+      mine: [],
+    }
+    expect(opened(record, 'Short.\n')).toEqual([])
   })
 })
