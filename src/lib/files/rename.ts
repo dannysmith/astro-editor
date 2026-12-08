@@ -10,6 +10,7 @@ import { commands, type Collection, type FileEntry } from '@/lib/bindings'
 import { useEditorStore } from '../../store/editorStore'
 import { useGitPanelStore } from '../../store/gitPanelStore'
 import { useProjectStore } from '../../store/projectStore'
+import { moveRecord } from '../editor/extensions/outside-changes/records'
 import { fieldMappings, getCollection } from '../project-scan'
 import { queryClient } from '../query-client'
 import { isFileListing } from '../query-keys'
@@ -242,14 +243,16 @@ async function renameOnDisk(
 }
 
 /**
- * Points the store at a renamed file's new path, if it's the open file: at
- * once, so a save can't write to the old path, then with the id it now has
+ * Moves a renamed file's outside changes record, and points the store at its
+ * new path if it's the open file: at once, so a save can't write to the old
+ * path, then with the id it now has
  */
 async function followRenamedFile(
   from: string,
   to: string,
   projectPath: string
 ): Promise<void> {
+  moveRecord(from, to)
   const { currentFile, updateCurrentFileAfterRename } =
     useEditorStore.getState()
   if (currentFile?.path !== from) return

@@ -78,8 +78,8 @@ async function saveEntry() {
 /**
  * Reads the entry again after git may have changed it on disk (a `pre-commit`
  * hook's formatter, a pull), rather than waiting for the file watcher, so
- * editing only resumes on the new text. Unsaved edits win, as they do
- * everywhere. Resolves once
+ * editing only resumes on the new text. An entry with unsaved edits is left
+ * to the watcher, which merges the change into them. Resolves once
  * the editor's store holds what was read, not just the query: the store takes
  * it in an effect a moment later, and an edit in between would win over it.
  */

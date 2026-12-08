@@ -71,7 +71,7 @@ The repository strip at the top of the tab has Pull and Push (`git::remote`), sh
 
 **Pull** only ever does what can't go wrong, so a writer is never left with a half-done merge or rebase to sort out in a tool they may not know:
 
-1. Fetch while the writer goes on writing, then pause editing (see "Editing pauses while git rewrites files" in `editor.md`) and save the entry.
+1. Fetch while the writer goes on writing, then pause editing (see "Editing pauses while git rewrites files" in `saving-and-loading.md`) and save the entry.
 2. Refuse, changing nothing, if uncommitted changes touch files the upstream changed, or if the upstream would overwrite a file that's here but not tracked.
 3. Only behind: fast-forward. Ahead too: rebase the writer's commits onto the upstream, putting uncommitted changes aside and back, so they're on top before pushing. Refused when there's a merge to rebase or anything staged.
 4. If the rebase stops on a conflict or times out, abort it, putting everything back, and name the files both sides changed. Only AE's own rebase is ever aborted.

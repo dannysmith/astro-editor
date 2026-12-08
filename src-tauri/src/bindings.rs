@@ -78,6 +78,12 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
             crate::commands::watcher::start_watching_project,
             crate::commands::watcher::stop_watching_project,
             // preferences.rs commands
+            crate::commands::outside_changes::read_outside_changes,
+            crate::commands::outside_changes::keep_outside_changes,
+            crate::commands::outside_changes::move_outside_changes,
+            crate::commands::outside_changes::forget_outside_changes,
+            crate::commands::outside_changes::forget_all_outside_changes,
+            crate::commands::outside_changes::prune_outside_changes,
             crate::commands::preferences::open_preferences_folder,
             crate::commands::preferences::reset_all_preferences,
             crate::commands::preferences::load_preferences,

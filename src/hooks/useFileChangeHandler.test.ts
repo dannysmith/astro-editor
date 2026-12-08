@@ -63,7 +63,7 @@ describe('useFileChangeHandler', () => {
     expect(invalidated()).toEqual([fileContentKey])
   })
 
-  it('leaves a dirty open file alone', async () => {
+  it('re-reads a dirty open file, to merge a change there into its edits', async () => {
     useEditorStore.setState({
       isDirty: true,
       lastSaveTimestamp: Date.now(),
@@ -71,7 +71,7 @@ describe('useFileChangeHandler', () => {
 
     await fileChanged(openFile.path)
 
-    expect(invalidated()).toEqual([])
+    expect(invalidated()).toEqual([fileContentKey])
   })
 
   it('refreshes the list and reloads the open file when it changes outside the app', async () => {

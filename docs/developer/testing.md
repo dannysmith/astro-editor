@@ -4,7 +4,7 @@ TypeScript tests use Vitest with React Testing Library in jsdom. Rust tests are 
 
 ## What to test where
 
-Test each behaviour at the cheapest level that can see it go wrong. Logic goes as low as it can. A rule that only exists where pieces meet, like the data-safety rules in `editor.md`, is tested where they meet, with only the outside world faked. Anything that depends on WebKit, AppKit or layout is checked in the app.
+Test each behaviour at the cheapest level that can see it go wrong. Logic goes as low as it can. A rule that only exists where pieces meet, like the data-safety rules in `saving-and-loading.md`, is tested where they meet, with only the outside world faked. Anything that depends on WebKit, AppKit or layout is checked in the app.
 
 | Level | What belongs there | Fixtures and fakes |
 | --- | --- | --- |

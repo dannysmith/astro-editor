@@ -4,9 +4,11 @@ import { renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEditorActions } from './useEditorActions'
 import { useFileContentQuery } from '../queries/useFileContentQuery'
+import { renameFile } from '../../lib/files/rename'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
 import type { FileEntry } from '@/types'
+import type { Saved } from '@/lib/bindings'
 import { makeFileEntry } from '@/test/fixtures'
 import { commandError, mockCommands, type CommandHandlers } from '@/test/ipc'
 
@@ -20,6 +22,13 @@ function renderActions(queryClient = new QueryClient()) {
 }
 
 type Save = NonNullable<CommandHandlers['saveMarkdownContent']>
+
+/** A save that wrote the file, with `frontmatter` as its block and `content` as the body it reads back */
+const written = (frontmatter = '', content = ''): Saved => ({
+  kind: 'written',
+  frontmatter,
+  content,
+})
 
 /** Answers saves with `save`, and lets a failed save write its recovery data */
 function stubSave(save: Save) {
@@ -35,10 +44,10 @@ function holdSave(outcome: 'resolve' | 'reject') {
   let release = () => {}
   stubSave(
     () =>
-      new Promise<string>((resolve, reject) => {
+      new Promise<Saved>((resolve, reject) => {
         release = () =>
           outcome === 'resolve'
-            ? resolve('')
+            ? resolve(written())
             : void commandError('disk full').catch(reject)
       })
   )
@@ -203,6 +212,160 @@ describe('useEditorActions.saveFile when the same file changes mid-save', () => 
   })
 })
 
+describe('useEditorActions.saveFile when the body changed on disk', () => {
+  const changedOnDisk = (content: string): Saved => ({
+    kind: 'changedOnDisk',
+    content,
+  })
+  /** The bodies each save wrote, and the base it was written over */
+  const saves = vi.fn<Save>()
+  const bodies = () =>
+    saves.mock.calls.map(([, , , content, diskContent]) => [
+      content,
+      diskContent,
+    ])
+
+  beforeEach(() => {
+    saves.mockReset()
+    stubSave(saves)
+    useProjectStore.setState({ projectPath: '/site' })
+    useEditorStore.setState({
+      isLoaded: true,
+      currentFile: fileEntry('first'),
+      editorContent: 'One.\nMine.\n',
+      diskContent: 'One.\n',
+      frontmatter: {},
+      rawFrontmatter: '',
+      imports: '',
+      isDirty: true,
+      isFrontmatterDirty: false,
+      autoSaveTimeoutId: null,
+    })
+  })
+
+  it('merges the change into the open file and writes the merge', async () => {
+    saves
+      .mockReturnValueOnce(changedOnDisk('Zero.\n'))
+      .mockReturnValueOnce(written('', 'Zero.\nMine.\n'))
+
+    await renderActions().saveFile(false)
+
+    expect(bodies()).toEqual([
+      ['One.\nMine.\n', 'One.\n'],
+      ['Zero.\nMine.\n', 'Zero.\n'],
+    ])
+    expect(useEditorStore.getState()).toMatchObject({
+      editorContent: 'Zero.\nMine.\n',
+      diskContent: 'Zero.\nMine.\n',
+      isDirty: false,
+    })
+  })
+
+  it('merges the change into a file left during its save, leaving the open one alone', async () => {
+    saves
+      .mockImplementationOnce(() => {
+        switchToSecondFile()
+        return changedOnDisk('Zero.\n')
+      })
+      .mockReturnValueOnce(written())
+
+    await renderActions().saveFile(false)
+
+    expect(bodies()[1]).toEqual(['Zero.\nMine.\n', 'Zero.\n'])
+    expect(useEditorStore.getState().editorContent).toBe('Second file')
+  })
+
+  it('writes over an earlier save still under way when the file is left, as its base', async () => {
+    // A file whose save writes only over the body it was given as the base
+    let disk = 'One.\n'
+    let release = () => {}
+    saves.mockImplementation((_path, _fm, _raw, content, diskContent) => {
+      const write = (): Saved => {
+        if (diskContent !== disk) return changedOnDisk(disk)
+        disk = content
+        return written('', content)
+      }
+      if (saves.mock.calls.length > 1) return write()
+      return new Promise(resolve => (release = () => resolve(write())))
+    })
+    useEditorStore.setState({ editorContent: 'One. Two.\n' })
+    const { saveFile } = renderActions()
+
+    const first = saveFile(false)
+    // The writer deletes what the first save is writing, and types more
+    useEditorStore.setState({ editorContent: 'One. Three.\n' })
+    const second = saveFile(false)
+    switchToSecondFile()
+    release()
+    await Promise.all([first, second])
+
+    expect(disk).toBe('One. Three.\n')
+  })
+
+  it('keeps both a change on disk and what was typed after the save found it, when the file is left', async () => {
+    // A file changed on disk since the editor read it
+    let disk = 'Zero.\n'
+    let release = () => {}
+    saves.mockImplementation((_path, _fm, _raw, content, diskContent) => {
+      const write = (): Saved => {
+        if (diskContent !== disk) return changedOnDisk(disk)
+        disk = content
+        return written('', content)
+      }
+      if (saves.mock.calls.length > 1) return write()
+      return new Promise(resolve => (release = () => resolve(write())))
+    })
+    const { saveFile } = renderActions()
+
+    const first = saveFile(false)
+    // A paragraph added, then another file opened, which saves this one
+    useEditorStore.setState({ editorContent: 'One.\nMine.\nMore.\n' })
+    const second = saveFile(false)
+    switchToSecondFile()
+    release()
+    await Promise.all([first, second])
+
+    expect(disk).toBe('Zero.\nMine.\nMore.\n')
+  })
+
+  it('takes the body as it reads back as the base', async () => {
+    saves.mockReturnValue(written('', 'Moved into the imports.\n'))
+
+    await renderActions().saveFile(false)
+
+    expect(useEditorStore.getState().diskContent).toBe(
+      'Moved into the imports.\n'
+    )
+  })
+
+  it('keeps the merge as recovery data when a left file’s save fails after merging', async () => {
+    const saveRecoveryData = vi.fn(() => null)
+    mockCommands({ saveRecoveryData })
+    saves
+      .mockImplementationOnce(() => {
+        switchToSecondFile()
+        return changedOnDisk('Zero.\n')
+      })
+      .mockImplementationOnce(() => commandError('disk full'))
+
+    await renderActions().saveFile(false)
+
+    expect(saveRecoveryData).toHaveBeenCalledWith(
+      expect.objectContaining({ editorContent: 'Zero.\nMine.\n' })
+    )
+  })
+
+  it('gives up, keeping the file dirty, when the body keeps changing', async () => {
+    let n = 0
+    saves.mockImplementation(() => changedOnDisk(`Change ${++n}.\n`))
+
+    await renderActions().saveFile(false)
+
+    expect(saves).toHaveBeenCalledTimes(3)
+    expect(useEditorStore.getState().isDirty).toBe(true)
+  })
+})
+
 describe('useEditorActions.saveFile with edited frontmatter', () => {
   // The file as first loaded, and as our earlier save rewrote it
   const original = 'title: "Hello"\npubDate: 2024-06-15T14:30:00Z'
@@ -225,7 +388,7 @@ describe('useEditorActions.saveFile with edited frontmatter', () => {
   })
 
   async function save() {
-    const saveMarkdownContent = vi.fn<Save>(() => '')
+    const saveMarkdownContent = vi.fn<Save>(() => written())
     stubSave(saveMarkdownContent)
     await renderActions().saveFile(false)
     const [, frontmatter, rawFrontmatter] = saveMarkdownContent.mock.calls[0]!
@@ -259,7 +422,7 @@ describe('useEditorActions.saveFile and the sidebar listing', () => {
   const other = { ...fileEntry('other'), last_modified: 1 }
 
   beforeEach(() => {
-    stubSave(() => '')
+    stubSave(() => written())
     useProjectStore.setState({ projectPath: '/site' })
     useEditorStore.setState({
       isLoaded: true,
@@ -329,6 +492,55 @@ describe('useEditorActions.saveFile and the sidebar listing', () => {
   })
 })
 
+describe('useEditorActions.saveFile during a rename', () => {
+  it('writes saves in the order they were asked for, the one waiting for the rename first', async () => {
+    const from = fileEntry('first')
+    const to = {
+      ...fileEntry('renamed'),
+      path: '/site/src/content/blog/renamed.md',
+    }
+    const frontmatters: unknown[] = []
+    let resolveEntry = () => {}
+    stubSave((_path, frontmatter) => {
+      frontmatters.push(frontmatter)
+      return written('', 'Body')
+    })
+    mockCommands({
+      // Holds the rename after the store has followed it
+      resolveFileEntry: () =>
+        new Promise(resolve => (resolveEntry = () => resolve(to))),
+    })
+    useProjectStore.setState({ projectPath: '/site' })
+    useEditorStore.setState({
+      isLoaded: true,
+      currentFile: from,
+      editorContent: 'Body',
+      diskContent: 'Body',
+      frontmatter: { title: 'A' },
+      rawFrontmatter: '',
+      imports: '',
+      isDirty: false,
+      isFrontmatterDirty: true,
+      autoSaveTimeoutId: null,
+    })
+    const { saveFile } = renderActions()
+
+    const renaming = renameFile(from.path, to.path, '/site', async () => {})
+    // Asked for while the rename is under way, so it waits for it
+    const first = saveFile(false)
+    await vi.waitFor(() =>
+      expect(useEditorStore.getState().currentFile?.path).toBe(to.path)
+    )
+    // The title changed under the new name, and saved
+    useEditorStore.setState({ frontmatter: { title: 'B' } })
+    const second = saveFile(false)
+    resolveEntry()
+    await Promise.all([first, second, renaming])
+
+    expect(frontmatters).toEqual([{ title: 'A' }, { title: 'B' }])
+  })
+})
+
 describe('useEditorActions.saveFile when saves overlap', () => {
   beforeEach(() => {
     useProjectStore.setState({ projectPath: '/site' })
@@ -346,26 +558,26 @@ describe('useEditorActions.saveFile when saves overlap', () => {
   })
 
   it('writes them in the order they were asked for', async () => {
-    const written: string[] = []
+    const wrote: string[] = []
     let finishFirst = () => {}
     stubSave((_path, _frontmatter, _raw, content) => {
-      written.push(content)
-      if (written.length > 1) return ''
-      return new Promise(resolve => (finishFirst = () => resolve('')))
+      wrote.push(content)
+      if (wrote.length > 1) return written()
+      return new Promise(resolve => (finishFirst = () => resolve(written())))
     })
     const { saveFile } = renderActions()
 
     const first = saveFile(false)
-    await vi.waitFor(() => expect(written).toEqual(['Older']))
+    await vi.waitFor(() => expect(wrote).toEqual(['Older']))
     useEditorStore.setState({ editorContent: 'Newer' })
     const second = saveFile(false)
     await new Promise(resolve => setTimeout(resolve, 0))
     // The newer write waits for the older one to land
-    expect(written).toEqual(['Older'])
+    expect(wrote).toEqual(['Older'])
 
     finishFirst()
     await Promise.all([first, second])
-    expect(written).toEqual(['Older', 'Newer'])
+    expect(wrote).toEqual(['Older', 'Newer'])
     expect(useEditorStore.getState().isDirty).toBe(false)
   })
 
@@ -401,7 +613,7 @@ describe('useEditorActions.saveFile when saves overlap', () => {
 })
 
 describe('useEditorActions.saveFile and what it may write', () => {
-  const saveMarkdownContent = vi.fn<Save>(() => '')
+  const saveMarkdownContent = vi.fn<Save>(() => written())
 
   beforeEach(() => {
     stubSave(saveMarkdownContent)
@@ -436,12 +648,12 @@ describe('useEditorActions.saveFile and what it may write', () => {
 
     await renderActions().saveFile(false)
 
-    expect(saveMarkdownContent.mock.calls[0]![4]).toBe(imports)
+    expect(saveMarkdownContent.mock.calls[0]![5]).toBe(imports)
   })
 
   it('keeps the frontmatter the save wrote as what is on disk', async () => {
-    const written = '---\ntitle: B\n---'
-    saveMarkdownContent.mockReturnValue(written)
+    const block = '---\ntitle: B\n---'
+    saveMarkdownContent.mockReturnValue(written(block))
     useEditorStore.setState({
       rawFrontmatter: '---\ntitle: A\n---',
       frontmatterBaseline: {
@@ -454,6 +666,6 @@ describe('useEditorActions.saveFile and what it may write', () => {
 
     await renderActions().saveFile(false)
 
-    expect(useEditorStore.getState().rawFrontmatter).toBe(written)
+    expect(useEditorStore.getState().rawFrontmatter).toBe(block)
   })
 })
