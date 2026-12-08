@@ -5,7 +5,7 @@ import { useProjectStore } from '../../store/projectStore'
 import { getCurrentEditorView } from '../../lib/editor/editor-view-ref'
 import {
   acceptAll,
-  nextParagraph,
+  showNextChange,
   readOutsideChanges,
   setOutsideChanges,
 } from '../../lib/editor/extensions/outside-changes'
@@ -29,7 +29,11 @@ export const OutsideChangesSwitch: React.FC = () => {
         />
         Outside changes
       </FieldLabel>
-      <Switch id={id} checked={on} onCheckedChange={setOutsideChanges} />
+      <Switch
+        id={id}
+        checked={on}
+        onCheckedChange={checked => void setOutsideChanges(checked)}
+      />
     </section>
   )
 }
@@ -58,7 +62,7 @@ export const OutsideChangesSummary: React.FC = () => {
         <button
           type="button"
           className="hover:text-foreground"
-          onClick={() => withView(nextParagraph)}
+          onClick={() => withView(showNextChange)}
         >
           Next
         </button>

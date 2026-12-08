@@ -441,12 +441,15 @@ function edited(
   const carriesOn = (g: Span, at: number) =>
     (at === g.from || at === g.to) &&
     value.mine.some(s => s.from === at || s.to === at)
+  // Reverting puts back accepted text, which is never the writer's own
+  const reverting = tr.annotation(changeAction) === true
   tr.changes.iterChanges((fromA, toA, fromB, toB) => {
     groups = groups.filter(g =>
       g.from < g.to
         ? !(fromA < toA && fromA <= g.from && g.to <= toA)
         : !(fromA < g.from && g.from < toA)
     )
+    if (reverting) return
     const inside = sorted(
       groups.filter(
         g =>

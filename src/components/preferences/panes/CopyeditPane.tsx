@@ -130,7 +130,7 @@ export const CopyeditPane: React.FC = () => {
             <Switch
               id={`${id}-outside-changes`}
               checked={outsideChanges}
-              onCheckedChange={setOutsideChanges}
+              onCheckedChange={checked => void setOutsideChanges(checked)}
             />
             <FieldDescription>
               When an entry&apos;s file changes on disk outside Astro Editor,

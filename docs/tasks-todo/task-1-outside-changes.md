@@ -63,7 +63,8 @@ This is what phases 1 to 4 built.
 - **An edit that replaces or deletes the whole of a change accepts it**, and a change with nothing left marked (every word retyped, or only whitespace changed) is accepted by itself.
 - **Accept** drops a change, so its text stays. **Revert** puts its accepted text back in the document, over the whole change, as a normal edit that saves.
 - **Undo** puts the changes back as they were, so undoing Accept, Revert, or typing over a changed word marks it again. The accepted text is a CodeMirror `Text`, so the versions in the undo history share their unchanged lines. An undo that reaches past a change on disk finds its kept changes no longer fit, and diffs instead.
-- **Records:** for every entry the writer opens, AE keeps the text on disk as it last had it, and while there are changes not yet accepted, the accepted text, the changes and the writer's spans. A record is written only while the editor holds what's on disk (the document is the base): on load, when the base changes, and on accepting. An entry left with unsaved edits is recorded once its save has written them. An entry opens with its changes as they were; if its file differs from its record, the difference is added as a change on disk would be, so a change made while AE was closed, or while another entry was open, still shows. Records are in localStorage, kept to about a million characters. Renaming an entry in AE moves its record, and deleting or creating a file forgets it.
+- **Records:** for every entry the writer opens, AE keeps the text on disk as it last had it, and while there are changes not yet accepted, the accepted text, the changes and the writer's spans. A record is written only while the editor holds what's on disk (the document is the base): on load, when the base changes, and on accepting. An entry left with unsaved edits is recorded once its save has written them. An entry opens with its changes as they were; if its file differs from its record, the difference is added as a change on disk would be, so a change made while AE was closed, or while another entry was open, still shows. Records are files in app data, one per entry (`outside-changes/<project id>/`, see `app-data.md`), read as an entry opens; a project's records for files that are gone, and old ones with nothing to accept, are forgotten as it opens. Renaming an entry in AE moves its record, and deleting or creating a file forgets it.
+- **With the Git tab on,** a change on disk, or an entry opening with changes, that leaves the entry the same as git's `HEAD` is accepted (`lib/git/committed.ts`).
 - **Off, the feature leaves the editor entirely** (a CodeMirror compartment), and AE forgets every record, since they'd be out of date when it's switched back on.
 
 ### Diffing prose
@@ -180,12 +181,12 @@ The diff runs again on every keystroke, and throws the previous changes away. Co
 
 ### Phase 5: Ready for a pre-release
 
-- [ ] **Records in app data, through Rust,** rather than localStorage, which WebKit caps at about 5 MB for everything the app keeps there. One file per entry under the project's folder in app data, keyed by the path relative to the project, written on the same events as now. Drop the records left in localStorage, with no migration
-- [ ] **Keep records tidy:** forget a record when the scan no longer finds its file, and records with nothing to accept for entries not opened in 90 days. Never drop a record with changes not yet accepted. No size budget
-- [ ] **The record fixes from CodeRabbit:** a rename that can't move its record still renames, and switching the feature off forgets records only once the setting has saved
-- [ ] **Committed text counts as accepted** (see Decisions): with the Git tab on, a change on disk, or one found on opening an entry, that leaves the entry with nothing changed against `HEAD` (git's status for the file) is accepted. In `lib/git/`, asked by outside changes
-- [ ] **Keyboard:** a command to show the tooltip for the change at the cursor, as Harper does with `activateHover`, and tooltip buttons that work with Enter and Space (they act on `mousedown`, which the keyboard doesn't fire; this is shared with Harper)
-- [ ] **Test input methods** (Japanese, say) while there are changes in the paragraph
+- [x] **Records in app data, through Rust,** rather than localStorage, which WebKit caps at about 5 MB for everything the app keeps there. One file per entry in `outside-changes/<project id>/`, named by a hash of the path relative to the project, which the file holds too (`src-tauri/src/outside_changes.rs`), written on the same events as before. Reading one is a round trip, so it's read as its entry opens, which is nearly always done before the text loads; one that isn't is put back as it arrives, unless the writer has typed meanwhile. No migration: the production app never had localStorage records
+- [x] **Keep records tidy:** as a project opens, forget records whose file is gone, and those with nothing to accept not written for 90 days. A record with changes not yet accepted stays while its file does. No size budget. Reset All Preferences forgets them too, since the setting goes back to off
+- [x] **The record fixes from CodeRabbit:** a record that can't be moved or kept is logged and never interrupts a rename or a save, and switching the feature off forgets records only once the setting has saved
+- [x] **Committed text counts as accepted** (see Decisions): with the Git tab on, a change on disk, or an entry opening with changes, that leaves the entry with nothing changed against `HEAD` is accepted, from the Git tab's own `git_state` (`lib/git/committed.ts`). Checked in the app: an accepted edit, then `git checkout` of the entry, is marked for a moment and then accepted
+- [x] **Keyboard:** Show Outside Change in the palette shows the tooltip of the change at the cursor with Accept focused (Tab to Revert, Escape back to the text), and Next Outside Change shows the tooltip of the change it goes to, leaving focus in the text. The tooltip buttons, Harper's too, act on click, so Enter and Space work. No keyboard shortcut yet
+- [x] **Input methods:** tested with the transactions CodeMirror makes while composing (each step replacing the last), inside a change and against one. Not yet tried with a real input method, which only the app can show
 - [ ] **Another round of reviews** (bugs, the approach, simplicity), and fixes
 - [ ] `bun run check:all`, CI, then `bun run prerelease` from the branch (see `releases.md`)
 
@@ -198,7 +199,7 @@ Danny writes with the pre-release for a few weeks: proofreading, rewording, draf
 Only once we've decided to:
 
 - [ ] `docs/developer/editor.md`: bring the outside changes section up to date
-- [ ] `docs/developer/app-data.md`: the records
+- [x] `docs/developer/app-data.md`: the records (done with phase 5, since Reset All Preferences forgets them)
 - [ ] `docs/developer/architecture-guide.md`, if anything in it changed
 - [ ] The website: a page on outside changes, and the merge in the docs on saving
 - [ ] Release notes
@@ -213,3 +214,4 @@ After the phases above, these remain:
 - **A save that's retried after a change on disk** is queued behind anything that came meanwhile, so it can still write after an in-app delete (bringing the file back) or, with two outside changes during a rename, to the old path. Saves could already do this before the retry; the retry makes the window a little longer.
 - **Hard-wrapped prose** reflowed on disk marks the rewrapped lines, and counts each line as a paragraph.
 - **Switching the feature off** forgets every record in one click, with no undo.
+- **A record still being read when the writer starts typing** in a just-opened entry isn't put back, and its marks are lost: putting it back would take the typing for a change on disk. Reading one is a single small file, started as the entry opens, so the writer would have to type within a few milliseconds.

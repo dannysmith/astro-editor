@@ -210,6 +210,21 @@ export const commands = {
 	 *  or a quick switch reached it first) is already stopped, so that's fine.
 	 */
 	stopWatchingProject: (projectPath: string) => typedError<null, string>(__TAURI_INVOKE("stop_watching_project", { projectPath })),
+	/**  The record of the entry at `path`, if there is one */
+	readOutsideChanges: (projectId: string, path: string) => typedError<EntryRecord | null, string>(__TAURI_INVOKE("read_outside_changes", { projectId, path })),
+	/**  Keeps the record of the entry at `path` */
+	keepOutsideChanges: (projectId: string, path: string, record: EntryRecord) => typedError<null, string>(__TAURI_INVOKE("keep_outside_changes", { projectId, path, record })),
+	/**  Moves a record when AE renames its entry */
+	moveOutsideChanges: (projectId: string, from: string, to: string) => typedError<null, string>(__TAURI_INVOKE("move_outside_changes", { projectId, from, to })),
+	/**  Forgets the record of the entry at `path` */
+	forgetOutsideChanges: (projectId: string, path: string) => typedError<null, string>(__TAURI_INVOKE("forget_outside_changes", { projectId, path })),
+	/**  Forgets every record, of every project */
+	forgetAllOutsideChanges: () => typedError<null, string>(__TAURI_INVOKE("forget_all_outside_changes")),
+	/**
+	 *  Forgets the records of entries gone from the project at `project_path`,
+	 *  and old ones with nothing to accept
+	 */
+	pruneOutsideChanges: (projectId: string, projectPath: string) => typedError<null, string>(__TAURI_INVOKE("prune_outside_changes", { projectId, projectPath })),
 	/**  Opens the preferences folder in the system's default file manager */
 	openPreferencesFolder: () => typedError<null, string>(__TAURI_INVOKE("open_preferences_folder")),
 	/**
@@ -506,6 +521,16 @@ export type EntryImport = {
 	id: string,
 };
 
+/**  An entry's record */
+export type EntryRecord = {
+	/**  The body on disk, as the editor last had it */
+	doc: string,
+	/**  The accepted text, or none when there's nothing to accept */
+	accepted: string | null,
+	changes: KeptChange[],
+	mine: Span[],
+};
+
 /**  A Markdown or MDX file in a watched folder changed on disk */
 export type FileChanged = {
 	/**  With `/` separators */
@@ -785,6 +810,13 @@ export type ImportPlan = {
 	 *  prop it was picked for
 	 */
 	names: { [key in string]: string },
+};
+
+/**  Where the document differs from the accepted text, and what it replaced */
+export type KeptChange = {
+	from: number,
+	to: number,
+	removed: string,
 };
 
 /**  A registered project, as the project list shows it */
@@ -1131,6 +1163,12 @@ export type SettingSource =
 export type SkippedFiles = "hide" | "dim";
 
 export type SortDirection = "asc" | "desc";
+
+/**  A stretch of an entry's body, in UTF-16 code units, as the editor counts */
+export type Span = {
+	from: number,
+	to: number,
+};
 
 /**  Global settings and the project registry */
 export type StoredPreferences = {

@@ -19,14 +19,15 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-/** A text button that acts on mousedown, so the editor keeps its selection */
+/**
+ * A text button. A click doesn't take focus from the editor, so it keeps its
+ * selection; focused from the keyboard, Enter and Space press it
+ */
 export function action(className: string, label: string, run: () => void) {
   const button = element('button', className, label)
   button.type = 'button'
-  button.addEventListener('mousedown', event => {
-    event.preventDefault()
-    run()
-  })
+  button.addEventListener('mousedown', event => event.preventDefault())
+  button.addEventListener('click', run)
   return button
 }
 

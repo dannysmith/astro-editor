@@ -17,13 +17,14 @@ export function outsideChangesOn(): boolean {
 }
 
 /**
- * Switches outside changes on or off. Off, AE forgets every entry's record,
- * which would otherwise be out of date when switched back on and mark the
- * writer's own edits as outside changes.
+ * Switches outside changes on or off. Off, once that's saved, AE forgets
+ * every entry's record, which would otherwise be out of date when switched
+ * back on and mark the writer's own edits as outside changes. A save that
+ * fails switches it back on, and the records stay.
  */
-export function setOutsideChanges(on: boolean) {
-  if (!on) forgetRecords()
-  void useProjectStore
+export async function setOutsideChanges(on: boolean) {
+  await useProjectStore
     .getState()
     .updateGlobalSettings({ general: { outsideChanges: on } })
+  if (!on && !outsideChangesOn()) await forgetRecords()
 }

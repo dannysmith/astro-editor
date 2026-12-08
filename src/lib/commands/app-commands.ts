@@ -20,6 +20,7 @@ import {
   PenLine,
   ArrowDownToLine,
   CheckCheck,
+  MessageSquareText,
 } from 'lucide-react'
 import type { EditorView } from '@codemirror/view'
 import { openPath } from '@tauri-apps/plugin-opener'
@@ -31,10 +32,11 @@ import { showProjectList } from '../projects/actions'
 import { showProjectSettings } from '../project-settings/actions'
 import { renameOpenFileFromPattern } from '../files/rename'
 import { getCurrentEditorView } from '../editor/editor-view-ref'
+import { acceptAll } from '../editor/extensions/outside-changes/state'
 import {
-  acceptAll,
-  nextParagraph,
-} from '../editor/extensions/outside-changes/state'
+  showChangeTooltip,
+  showNextChange,
+} from '../editor/extensions/outside-changes/tooltip'
 import { DOCS_URLS } from '../docs-urls'
 import { useContentLinkerStore } from '@/store/contentLinkerStore'
 import { useUIStore } from '@/store/uiStore'
@@ -284,7 +286,17 @@ export function getCopyeditCommands(context: CommandContext): AppCommand[] {
       description: 'Go to the next paragraph that changed on disk',
       icon: ArrowDownToLine,
       group: 'copyedit',
-      execute: () => inEditor(nextParagraph),
+      execute: () => inEditor(showNextChange),
+      isAvailable: hasOutsideChanges,
+    },
+    {
+      id: 'show-outside-change',
+      label: 'Show Outside Change',
+      description:
+        'Show what the change at the cursor was, to accept or revert it',
+      icon: MessageSquareText,
+      group: 'copyedit',
+      execute: () => inEditor(view => showChangeTooltip(view, true)),
       isAvailable: hasOutsideChanges,
     },
     {

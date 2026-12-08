@@ -5,13 +5,19 @@
  * than Harper's before it shows.
  */
 
-import { EditorView, hoverTooltip } from '@codemirror/view'
+import {
+  activateHover,
+  closeHoverTooltips,
+  EditorView,
+  hoverTooltip,
+} from '@codemirror/view'
 import { action, element, tooltipTheme as sharedTheme } from '../tooltips'
 import {
   acceptChange,
   type Change,
   changeAt,
   changesField,
+  nextParagraph,
   revertChange,
 } from './state'
 
@@ -24,7 +30,7 @@ function renderChange(view: EditorView, change: Change) {
     accepted?.sliceString(change.acceptedFrom, change.acceptedTo).trim() ?? ''
   const added = view.state.sliceDoc(change.from, change.to).trim() !== ''
   const kind = !added ? 'Removed' : was ? 'Was' : 'Added'
-  return element(
+  const dom = element(
     'div',
     'cm-outside-change',
     element('div', 'cm-tooltip-kind', kind),
@@ -32,14 +38,58 @@ function renderChange(view: EditorView, change: Change) {
     element(
       'div',
       'cm-tooltip-actions',
-      action('cm-tooltip-action', 'Accept', () => acceptChange(view, change)),
+      // Either way, focus goes back to the text (from the button, if the
+      // tooltip was shown from the keyboard)
+      action('cm-tooltip-action', 'Accept', () => {
+        acceptChange(view, change)
+        view.focus()
+      }),
       action(
         'cm-tooltip-action',
         !added ? 'Restore' : was ? 'Revert' : 'Remove',
-        () => revertChange(view, change)
+        () => {
+          revertChange(view, change)
+          view.focus()
+        }
       )
     )
   )
+  // Shown from the keyboard, Escape goes back to the text
+  dom.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    view.dispatch({ effects: closeHoverTooltips })
+    view.focus()
+  })
+  return dom
+}
+
+/**
+ * Shows the tooltip of the change at the cursor, until the selection moves
+ * or the text changes. With `focus`, its Accept button takes focus, so it
+ * can be used from the keyboard
+ */
+export function showChangeTooltip(view: EditorView, focus = false): boolean {
+  const pos = view.state.selection.main.head
+  const found = changeAt(view.state, pos, 1) ?? changeAt(view.state, pos, -1)
+  if (!found) return false
+  activateHover(view, found.span.from, 1, {
+    tooltip: changeTooltip,
+    until: tr => tr.docChanged || tr.selection !== undefined,
+  })
+  if (focus) {
+    view.dom
+      .querySelector<HTMLButtonElement>('.cm-outside-change .cm-tooltip-action')
+      ?.focus()
+  }
+  return true
+}
+
+/** Goes to the next paragraph with changes, and shows its first change */
+export function showNextChange(view: EditorView): boolean {
+  if (!nextParagraph(view)) return false
+  showChangeTooltip(view)
+  return true
 }
 
 export const changeTooltip = hoverTooltip(

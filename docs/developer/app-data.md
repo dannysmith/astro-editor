@@ -18,11 +18,12 @@ Inside it:
 - `preferences/project-registry.json`: every project ever opened (id, name, path, dates, the entry open when it was last left) and which was open last.
 - `preferences/projects/{id}.json`: one project's settings, and its path.
 - `themes/`: colour themes the user adds, as CSS files. Never created by AE. See `color-system.md`.
+- `outside-changes/{id}/`: while the experimental Outside changes setting is on, a record of each entry the writer opens in that project, one file each, named by a hash of the entry's path within the project (`outside_changes.rs`). AE forgets a record when its file is gone, and one with nothing to accept after 90 days; switching the setting off forgets them all.
 - `recovery/` and `crash-reports/`: see [Recovery files](#recovery-files).
 - `telemetry.json`: the anonymous install ID. Official release builds only.
 - `window-state.json`: the main window's size and position (`window_state.rs`).
 
-**Reset All Preferences** (Preferences → Advanced) saves the open file, then deletes `preferences/` and `window-state.json` and restarts the app. It keeps recovery files, which may hold the only copy of unsaved text, crash reports and the telemetry ID.
+**Reset All Preferences** (Preferences → Advanced) saves the open file, then deletes `preferences/`, `window-state.json` and `outside-changes/` (the setting goes back to off) and restarts the app. It keeps recovery files, which may hold the only copy of unsaved text, crash reports and the telemetry ID.
 
 The webview's localStorage holds only per-machine conveniences that are fine to lose: panel sizes, a copy of the theme and colour theme so they apply before settings load, a skipped update version, and the Copyedit issues the user ignored. Reset All Preferences clears the ones that are settings. Logs live elsewhere; see `agent-tooling.md`.
 

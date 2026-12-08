@@ -8,7 +8,6 @@ import type { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
 import { makeEditor } from '@/test/editor'
 import { diskChange } from '../../disk-sync'
-import { forgetRecord, moveRecord, storedRecord, storeRecord } from './records'
 import {
   acceptAll,
   acceptChange,
@@ -168,6 +167,43 @@ describe("the writer's typing next to outside changes", () => {
     expect(marked(state)).toEqual(['dog', 'rug'])
     expect(state.field(changesField).accepted?.toString()).toBe(
       'The cat sat on the mat.\n'
+    )
+  })
+})
+
+describe('composing with an input method', () => {
+  /**
+   * Composes `steps` at `at`, as an input method does: each step replaces
+   * what the one before composed
+   */
+  function compose(state: EditorState, at: number, steps: string[]) {
+    let length = 0
+    for (const step of steps) {
+      state = edit(state, {
+        changes: { from: at, to: at + length, insert: step },
+        selection: { anchor: at + step.length },
+        userEvent: 'input.type.compose',
+      })
+      length = step.length
+    }
+    return state
+  }
+  const steps = ['k', 'か', 'かn', 'かな', '仮名']
+
+  it('keeps what is composed inside a change as the writer’s', () => {
+    let state = changed('A cat sat.\n', 'A big dog sat.\n')
+    state = compose(state, state.doc.toString().indexOf('dog'), steps)
+    expect(state.doc.toString()).toBe('A big 仮名dog sat.\n')
+    expect(marked(state)).toEqual(['big', 'dog'])
+    expect(state.field(changesField).accepted?.toString()).toBe('A cat sat.\n')
+  })
+
+  it('keeps what is composed against a change out of it', () => {
+    let state = changed('A cat sat.\n', 'A dog sat.\n')
+    state = compose(state, 2, steps)
+    expect(marked(state)).toEqual(['dog'])
+    expect(state.field(changesField).accepted?.toString()).toBe(
+      'A 仮名cat sat.\n'
     )
   })
 })
@@ -339,6 +375,15 @@ describe('accepting, reverting and undo', () => {
     )
   })
 
+  it('keeps text a revert put back out of the change next to it', () => {
+    const view = changedView('ran the sat.\n', 'the the.\n')
+    // Retyping across the second change makes the writer's own text start
+    // where the removed "ran " goes back
+    view.dispatch({ changes: { from: 0, to: 5, insert: ' ZZZ' } })
+    for (let change; (change = changes(view)[0]);) revertChange(view, change)
+    expect(view.state.doc.toString()).toBe('ran the sat.\n')
+  })
+
   it('reverts a partly retyped change to what was there', () => {
     const view = changedView('The cat sat.\n', 'The dog lay.\n')
     const from = view.state.doc.toString().indexOf('dog')
@@ -469,25 +514,5 @@ describe('outside changes over time', () => {
       'New',
       'new',
     ])
-  })
-
-  it('keeps, moves and restores a record, dropping one that can’t be read', () => {
-    storeRecord('/site/a.md', {
-      doc: 'A dog.\n',
-      accepted: 'A cat.\n',
-      mine: [],
-    })
-    moveRecord('/site/a.md', '/site/b.md')
-    expect(storedRecord('/site/a.md')).toBeNull()
-    expect(storedRecord('/site/b.md')).toEqual({
-      doc: 'A dog.\n',
-      accepted: 'A cat.\n',
-      mine: [],
-    })
-    localStorage.setItem('outside-changes:/site/c.md', '{"accepted":')
-    expect(storedRecord('/site/c.md')).toBeNull()
-    expect(localStorage.getItem('outside-changes:/site/c.md')).toBeNull()
-    forgetRecord('/site/b.md')
-    expect(storedRecord('/site/b.md')).toBeNull()
   })
 })

@@ -29,8 +29,16 @@ import {
 import { useEditorStore } from '@/store/editorStore'
 import { useOutsideChangesStore } from '@/store/outsideChangesStore'
 import { useProjectStore } from '@/store/projectStore'
+import { isCommitted } from '@/lib/git/committed'
+import { diskChange } from '../../disk-sync'
 import { clearUndoHistory, fileLoad } from '../../load-document'
-import { type EntryRecord, storedRecord, storeRecord } from './records'
+import {
+  type EntryRecord,
+  fetchRecord,
+  pruneRecords,
+  readRecord,
+  storeRecord,
+} from './records'
 import { outsideChangesOn, readOutsideChanges } from './settings'
 import {
   type Accepted,
@@ -46,7 +54,8 @@ import {
 import { changeTooltip, tooltipTheme } from './tooltip'
 import './outside-changes.css'
 
-export { acceptAll, nextParagraph } from './state'
+export { acceptAll } from './state'
+export { showNextChange } from './tooltip'
 export { readOutsideChanges, setOutsideChanges } from './settings'
 export { forgetRecord, moveRecord } from './records'
 
@@ -109,13 +118,15 @@ export function entrySaved(path: string) {
 }
 
 /**
- * The accepted text to put back for an entry whose text on disk is
- * `content`. If the text changed since AE last had it, the change shows
+ * What to put back for an entry whose text on disk is `content`: what was
+ * kept for it, with any change to the text since added. Undefined while its
+ * record is still being read
  */
-function restoredAccepted(path: string, content: string): Accepted {
+function restoredAccepted(path: string, content: string): Accepted | undefined {
   // Opened again before its save finished: the save has written by the time
   // the entry is read
-  const record = leftUnsaved.get(path) ?? storedRecord(path)
+  const record = leftUnsaved.get(path) ?? readRecord(path)
+  if (record === undefined) return undefined
   leftUnsaved.delete(path)
   if (!record) return { accepted: null, mine: [] }
   const kept = {
@@ -127,13 +138,19 @@ function restoredAccepted(path: string, content: string): Accepted {
 }
 
 /**
- * Keeps each entry's record whenever the editor holds what's on disk: when
- * an entry loads, when that changes (a save, or a change on disk), and when
- * the accepted text changes but the document doesn't (accepting, or undoing
- * it). As another entry opens, the entry left is kept as the editor had it
- * once AE has saved it. Closing an entry keeps nothing: unsaved edits are
- * saved first, so they're kept then, or thrown away, as when the entry is
- * deleted. Also publishes the changes for the Copyedit panel.
+ * Puts back each entry's record as it opens, and keeps it whenever the
+ * editor holds what's on disk: when an entry loads, when that changes (a
+ * save, or a change on disk), and when the accepted text changes but the
+ * document doesn't (accepting, or undoing it). As another entry opens, the
+ * entry left is kept as the editor had it once AE has saved it. Closing an
+ * entry keeps nothing: unsaved edits are saved first, so they're kept then,
+ * or thrown away, as when the entry is deleted. Also publishes the changes
+ * for the Copyedit panel.
+ *
+ * A record is read as its entry opens, and is nearly always there by the
+ * time its text loads, which puts it back in the same transaction
+ * (`changesOnLoad`). One that isn't is put back as it arrives, unless the
+ * writer has typed meanwhile, and nothing is kept for the entry until then.
  */
 const changesPlugin = ViewPlugin.fromClass(
   class {
@@ -141,16 +158,38 @@ const changesPlugin = ViewPlugin.fromClass(
     private path: string | null = null
     /** Its body as AE last read it from or wrote it to the file */
     private disk = ''
+    /** Whether its record has been put back, so it may be kept */
+    private restored = false
+    /** Counts loads and changes on disk, so git's answer about an older one is dropped */
+    private seen = 0
+    private destroyed = false
     private unsubscribe: () => void
+    private unsubscribeProject: () => void
 
     constructor(private view: EditorView) {
       const { currentFile, isLoaded, diskContent } = useEditorStore.getState()
+      if (currentFile) void fetchRecord(currentFile.path)
       if (currentFile && isLoaded) {
         this.path = currentFile.path
         this.disk = diskContent
+        // Switched on with an entry open: it gets back what was kept for it,
+        // unless it has unsaved edits, which would be taken for a change
+        if (this.holdsDisk(view.state)) {
+          this.restore(currentFile.path, view.state.doc.toString())
+        } else {
+          this.restored = true
+        }
       }
       this.publish(view.state)
+      pruneRecords()
+      this.unsubscribeProject = useProjectStore.subscribe((state, previous) => {
+        if (state.currentProjectId !== previous.currentProjectId) pruneRecords()
+      })
       this.unsubscribe = useEditorStore.subscribe((state, previous) => {
+        const opening = state.currentFile?.path
+        if (opening && opening !== previous.currentFile?.path) {
+          void fetchRecord(opening)
+        }
         const path = state.isLoaded ? state.currentFile?.path : undefined
         const sameEntry =
           previous.isLoaded && state.openGeneration === previous.openGeneration
@@ -159,9 +198,7 @@ const changesPlugin = ViewPlugin.fromClass(
         this.path = path
         if (state.diskContent === this.disk) return
         this.disk = state.diskContent
-        if (this.holdsDisk(this.view.state)) {
-          storeRecord(path, recordOf(this.view.state))
-        }
+        this.keep(this.view.state)
       })
     }
 
@@ -173,6 +210,7 @@ const changesPlugin = ViewPlugin.fromClass(
         loaded &&
         currentFile &&
         this.path &&
+        this.restored &&
         this.path !== currentFile.path
       ) {
         const record = recordOf(update.startState)
@@ -180,18 +218,62 @@ const changesPlugin = ViewPlugin.fromClass(
         else leftUnsaved.set(this.path, record)
       }
       this.path = path
-      if (loaded) this.disk = diskContent
+      const fromDisk = update.transactions.some(tr => tr.annotation(diskChange))
+      if (loaded || fromDisk) this.seen++
+      if (loaded) {
+        this.disk = diskContent
+        this.restored = update.transactions.some(tr =>
+          tr.effects.some(effect => effect.is(setAccepted))
+        )
+        if (path && !this.restored) {
+          this.restore(path, update.state.doc.toString())
+        }
+      }
+      if ((loaded && this.restored) || fromDisk) {
+        this.acceptIfCommitted(update.state)
+      }
       const changed =
         update.startState.field(changesField) !==
         update.state.field(changesField)
-      if (
-        path &&
-        (loaded || (changed && !update.docChanged)) &&
-        this.holdsDisk(update.state)
-      ) {
-        storeRecord(path, recordOf(update.state))
-      }
+      if (loaded || (changed && !update.docChanged)) this.keep(update.state)
       if (changed) this.publish(update.state)
+    }
+
+    /** Puts back the record of the entry at `path` once it's read */
+    private restore(path: string, content: string) {
+      void fetchRecord(path).then(() => {
+        if (this.destroyed || this.path !== path) return
+        this.restored = true
+        if (this.view.state.doc.toString() !== content) return
+        const accepted = restoredAccepted(path, content)
+        if (accepted) this.view.dispatch({ effects: setAccepted.of(accepted) })
+        this.keep(this.view.state)
+        this.acceptIfCommitted(this.view.state)
+      })
+    }
+
+    /**
+     * Accepts every change if the entry is committed with nothing changed
+     * since (see `lib/git/committed.ts`): it came from git, or whatever
+     * made it committed it, so it's settled
+     */
+    private acceptIfCommitted(state: EditorState) {
+      const { path, seen } = this
+      if (!path || state.field(changesField).accepted === null) return
+      void isCommitted(path).then(committed => {
+        if (!committed || this.destroyed || this.seen !== seen) return
+        if (this.view.state.field(changesField).accepted === null) return
+        this.view.dispatch({
+          effects: setAccepted.of({ accepted: null, mine: [] }),
+        })
+      })
+    }
+
+    /** Keeps the open entry's record, if the editor holds what's on disk */
+    private keep(state: EditorState) {
+      if (this.path && this.restored && this.holdsDisk(state)) {
+        storeRecord(this.path, recordOf(state))
+      }
     }
 
     private holdsDisk(state: EditorState) {
@@ -205,7 +287,9 @@ const changesPlugin = ViewPlugin.fromClass(
     }
 
     destroy() {
+      this.destroyed = true
       this.unsubscribe()
+      this.unsubscribeProject()
       useOutsideChangesStore.getState().setParagraphs(0)
     }
   }
@@ -225,7 +309,7 @@ const outsideChanges = new Compartment()
 /**
  * Follows the switch. The undo history starts afresh, since it may hold
  * accepted text from before. Switched on with an entry open, the entry gets
- * back what was kept for it (when settings load after the entry has opened)
+ * back what was kept for it (`changesPlugin`)
  */
 const switchPlugin = ViewPlugin.define(view => ({
   destroy: useProjectStore.subscribe((state, previous) => {
@@ -235,19 +319,14 @@ const switchPlugin = ViewPlugin.define(view => ({
       effects: outsideChanges.reconfigure(on ? changesExtensions : []),
     })
     clearUndoHistory(view)
-    const { currentFile, isLoaded, diskContent } = useEditorStore.getState()
-    const content = view.state.doc.toString()
-    if (!on || !currentFile || !isLoaded || content !== diskContent) return
-    const path = currentFile.path
-    view.dispatch({ effects: setAccepted.of(restoredAccepted(path, content)) })
-    storeRecord(path, recordOf(view.state))
   }),
 }))
 
 /**
- * The accepted text to load with an entry that has just opened, whose text
- * on disk is `content`: what was kept for it, with any change since marked.
- * Nothing while outside changes are off
+ * What to load with an entry that has just opened, whose text on disk is
+ * `content`: what was kept for it, with any change since marked. Nothing
+ * while outside changes are off, or while its record is still being read,
+ * when it's put back as it arrives
  */
 export function changesOnLoad(
   state: EditorState,
@@ -255,7 +334,8 @@ export function changesOnLoad(
   content: string
 ): StateEffect<unknown>[] {
   if (!state.field(changesField, false)) return []
-  return [setAccepted.of(restoredAccepted(path, content))]
+  const accepted = restoredAccepted(path, content)
+  return accepted ? [setAccepted.of(accepted)] : []
 }
 
 export function outsideChangesExtension(): Extension {
