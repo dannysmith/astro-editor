@@ -1,4 +1,4 @@
-import { history, redo, undo } from '@codemirror/commands'
+import { history, isolateHistory, redo, undo } from '@codemirror/commands'
 import {
   EditorState,
   Transaction,
@@ -8,6 +8,7 @@ import type { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
 import { makeEditor } from '@/test/editor'
 import { diskChange } from '../../disk-sync'
+import { fileLoad } from '../../load-document'
 import {
   acceptAll,
   acceptChange,
@@ -375,6 +376,13 @@ describe('accepting, reverting and undo', () => {
     )
   })
 
+  it('goes to a removed last paragraph’s caret, counted for the one before it', () => {
+    const view = changedView('Intro\n\nGone', 'Intro\n\n')
+    nextParagraph(view)
+    const at = view.state.selection.main.head
+    expect(changeAt(view.state, at, 1)).toBeDefined()
+  })
+
   it('reverts two removals left at one place as one', () => {
     const view = changedView('A.\nB.\nC.\nD.\n', 'A.\nC.\n')
     expect(changes(view)).toHaveLength(2)
@@ -482,6 +490,54 @@ describe('changes on disk', () => {
     expect(marked(editor.state)).toEqual([])
     onDisk(editor, 'own', 'new')
     expect(marked(editor.state)).toEqual(['new'])
+  })
+
+  /** The writer's edit, as its own step to undo */
+  function write(view: EditorView, from: number, to: number, insert: string) {
+    view.dispatch({
+      changes: { from, to, insert },
+      userEvent: 'input',
+      annotations: isolateHistory.of('full'),
+    })
+  }
+
+  it('never marks the writer’s letters when undoing past a change on disk', () => {
+    const editor = view('A cat sat. It was fine.\n')
+    onDisk(editor, 'cat', 'dog')
+    // A letter typed against the changed word, and another edit after it
+    write(editor, 2, 2, 'Z')
+    write(editor, 0, 0, 'Q')
+    onDisk(editor, 'fine', 'good')
+
+    undo(editor)
+    expect(editor.state.doc.toString()).toBe('A Zdog sat. It was good.\n')
+    expect(marked(editor.state)).toEqual(['dog', 'good'])
+  })
+
+  it('keeps a later change on disk when redoing typing over a changed word', () => {
+    const editor = view('A cat sat. It was fine.\n')
+    onDisk(editor, 'cat', 'dog')
+    write(editor, 2, 5, 'cow')
+    expect(marked(editor.state)).toEqual([])
+    undo(editor)
+    expect(marked(editor.state)).toEqual(['dog'])
+    onDisk(editor, 'fine', 'good')
+
+    redo(editor)
+    expect(editor.state.doc.toString()).toBe('A cow sat. It was good.\n')
+    expect(marked(editor.state)).toEqual(['good'])
+  })
+
+  it('clears the marks when another entry loads with the same text', () => {
+    // An entry whose whole body was removed on disk
+    const editor = view('')
+    editor.dispatch({
+      effects: setAccepted.of({ accepted: textOf('Gone.\n'), mine: [] }),
+    })
+    expect(editor.state.field(changesField).changes).toHaveLength(1)
+
+    editor.dispatch({ annotations: fileLoad.of(true) })
+    expect(editor.state.field(changesField).accepted).toBeNull()
   })
 
   it('leaves it marked when undoing the writer’s edits from before it', () => {

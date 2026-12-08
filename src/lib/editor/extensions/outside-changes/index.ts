@@ -125,6 +125,8 @@ const changesPlugin = ViewPlugin.fromClass(
     private disk = ''
     /** Whether its record has been put back, so it may be kept */
     private restored = false
+    /** Whether anything but a change on disk has edited it since it loaded */
+    private typed = false
     /** Counts loads and changes on disk, so git's answer about an older one is dropped */
     private seen = 0
     private destroyed = false
@@ -140,7 +142,7 @@ const changesPlugin = ViewPlugin.fromClass(
         // Switched on with an entry open: it gets back what was kept for it,
         // unless it has unsaved edits, which would be taken for a change
         if (this.holdsDisk(view.state)) {
-          this.restore(currentFile.path, view.state.doc.toString())
+          this.restore(currentFile.path)
         } else {
           this.restored = true
         }
@@ -188,7 +190,14 @@ const changesPlugin = ViewPlugin.fromClass(
       if (loaded) {
         this.disk = diskContent
         this.restored = false
-        if (path) this.restore(path, update.state.doc.toString())
+        this.typed = false
+        if (path) this.restore(path)
+      } else if (
+        update.transactions.some(
+          tr => tr.docChanged && !tr.annotation(diskChange)
+        )
+      ) {
+        this.typed = true
       }
       if (fromDisk) this.acceptIfCommitted(update.state)
       const changed =
@@ -199,14 +208,15 @@ const changesPlugin = ViewPlugin.fromClass(
     }
 
     /**
-     * Puts back the record of the entry at `path`, which has just loaded as
-     * `content`, once it's read
+     * Puts back the record of the entry at `path`, which has just loaded,
+     * once it's read. A change on disk meanwhile is carried through with it;
+     * typing meanwhile would be taken for one, so then it isn't put back
      */
-    private restore(path: string, content: string) {
+    private restore(path: string) {
       void fetchRecord(path).then(() => {
         if (this.destroyed || this.path !== path || this.restored) return
         this.restored = true
-        if (this.view.state.doc.toString() !== content) {
+        if (this.typed) {
           void info(
             `Outside changes: ${path} was typed in before its record was read, so its marks weren't put back`
           )
@@ -214,6 +224,7 @@ const changesPlugin = ViewPlugin.fromClass(
         }
         const record = readRecord(path)
         if (record) {
+          const content = this.view.state.doc.toString()
           this.view.dispatch({
             effects: setAccepted.of(fromRecord(record, content)),
           })

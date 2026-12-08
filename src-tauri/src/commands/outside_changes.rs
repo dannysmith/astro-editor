@@ -1,5 +1,7 @@
 //! The records of the Outside changes feature (`crate::outside_changes`).
-//! Paths are relative to the project.
+//! Paths are relative to the project. Each runs on the pool for blocking
+//! work, since they share a lock and forgetting them all, or pruning a
+//! project's, can take a while
 
 use crate::commands::run_blocking;
 use crate::outside_changes::{EntryRecord, Records};
@@ -13,7 +15,8 @@ pub async fn read_outside_changes(
     project_id: String,
     path: String,
 ) -> Result<Option<EntryRecord>, String> {
-    Ok(Records::from_app(&app)?.read(&project_id, &path))
+    let records = Records::from_app(&app)?;
+    run_blocking(move || Ok(records.read(&project_id, &path))).await
 }
 
 /// Keeps the record of the entry at `path`
@@ -25,7 +28,8 @@ pub async fn keep_outside_changes(
     path: String,
     record: EntryRecord,
 ) -> Result<(), String> {
-    Records::from_app(&app)?.write(&project_id, &path, record)
+    let records = Records::from_app(&app)?;
+    run_blocking(move || records.write(&project_id, &path, record)).await
 }
 
 /// Moves a record when AE renames its entry
@@ -37,7 +41,8 @@ pub async fn move_outside_changes(
     from: String,
     to: String,
 ) -> Result<(), String> {
-    Records::from_app(&app)?.rename(&project_id, &from, &to)
+    let records = Records::from_app(&app)?;
+    run_blocking(move || records.rename(&project_id, &from, &to)).await
 }
 
 /// Forgets the record of the entry at `path`
@@ -48,15 +53,20 @@ pub async fn forget_outside_changes(
     project_id: String,
     path: String,
 ) -> Result<(), String> {
-    Records::from_app(&app)?.forget(&project_id, &path);
-    Ok(())
+    let records = Records::from_app(&app)?;
+    run_blocking(move || {
+        records.forget(&project_id, &path);
+        Ok(())
+    })
+    .await
 }
 
 /// Forgets every record, of every project
 #[tauri::command]
 #[specta::specta]
 pub async fn forget_all_outside_changes(app: tauri::AppHandle) -> Result<(), String> {
-    Records::from_app(&app)?.forget_all()
+    let records = Records::from_app(&app)?;
+    run_blocking(move || records.forget_all()).await
 }
 
 /// Forgets the records of entries gone from the project at `project_path`,

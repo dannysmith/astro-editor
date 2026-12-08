@@ -248,6 +248,12 @@ function inOrder(changes: KeptChange[], doc: Text): boolean {
 const fits = (changes: KeptChange[], doc: Text, accepted: Text) =>
   inOrder(changes, doc) && putBack(changes, doc).eq(accepted)
 
+/** Whether what's being set has changes that fit `doc` */
+const fitsNow = ({ accepted, changes }: Accepted, doc: Text) =>
+  accepted !== null &&
+  changes !== undefined &&
+  fits(sorted(changes), doc, accepted)
+
 /** The accepted text from `from` to `to`, with `changes` (in order) in it */
 function acceptedBetween(
   doc: Text,
@@ -519,12 +525,24 @@ export const changesField = StateField.define<OutsideChanges>({
       if (effect.is(setAccepted)) set = effect.value
       if (effect.is(settle)) settled.push(effect.value)
     }
-    if (set) return restore(set, tr.state.doc)
+    if (set) {
+      // Undo or redo puts back the changes as they were, unless a change on
+      // disk since means they no longer fit. Then undoing the writer's
+      // typing is an edit like any other, which keeps the changes from disk
+      // and never marks the writer's text; undoing Accept, which has no
+      // edit, works the changes out again
+      const fromHistory = tr.isUserEvent('undo') || tr.isUserEvent('redo')
+      if (fromHistory && tr.docChanged && !fitsNow(set, tr.state.doc)) {
+        return edited(value, tr, settled)
+      }
+      return restore(set, tr.state.doc)
+    }
     if (tr.annotation(diskChange)) return fromDisk(value, tr)
+    // A load that brings no accepted text of its own, even one that leaves
+    // the text as it was (one empty entry after another)
+    if (tr.annotation(fileLoad)) return NONE
     if (value.accepted === null) return value
     if (!tr.docChanged && settled.length === 0) return value
-    // A load that brings no accepted text of its own
-    if (tr.annotation(fileLoad)) return NONE
     return edited(value, tr, settled)
   },
 })
@@ -653,9 +671,15 @@ export function nextParagraph(view: EditorView): boolean {
       ? [c.from]
       : markedSpans(doc, c, mine).map(s => s.from)
   )
-  // A caret counted for this paragraph from an empty line sits outside it
+  // A caret counted for this paragraph from an empty line sits outside it,
+  // so with no mark inside, it goes to the nearest mark: that caret
   const inside = marks.filter(pos => pos >= next.from && pos <= next.to)
-  const anchor = inside.length > 0 ? Math.min(...inside) : next.from
+  const away = (pos: number) =>
+    pos < next.from ? next.from - pos : pos - next.to
+  const anchor =
+    inside.length > 0
+      ? Math.min(...inside)
+      : marks.reduce((a, b) => (away(b) < away(a) ? b : a))
   view.dispatch({ selection: { anchor }, scrollIntoView: true })
   view.focus()
   return true
@@ -686,9 +710,11 @@ export const acceptedHistory = invertedEffects.of(tr => {
     !tr.annotation(diskChange) &&
     before.accepted !== null
   if (!edit && !fromHistory && !tr.annotation(changeAction)) return []
+  // With nothing marked, the accepted text is the document, kept so undo can
+  // tell whether it still fits
   return [
     setAccepted.of({
-      accepted: before.accepted,
+      accepted: before.accepted ?? tr.startState.doc,
       mine: before.mine,
       changes: keptChanges(before),
     }),

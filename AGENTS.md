@@ -49,7 +49,7 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - **Keep `@babel/core` on 7.** `babel-plugin-react-compiler` is built against Babel 7, and nothing else pins it, so dependency updates will offer 8.
 - **Test in the app, not Chrome.** macOS runs WebKit, so CSS and behaviour that work in Chrome DevTools can fail. For example, `field-sizing: content` isn't supported (use `AutoExpandingTextarea`).
 - **Read YAML only through `src-tauri/src/yaml.rs`,** which reads it as Astro does, and upgrade serde-saphyr only after the frontmatter corpus tests and the comparison with Astro pass. Its defaults change between versions, which would change how writers' frontmatter reads. See the architecture guide. *(Clippy)*
-- **Unsaved edits are never overwritten** by a reload from disk: a change to the body on disk is merged into them, and a save never writes over one. Reading a saved file back must give exactly the text the editor holds, or it's taken for a change on disk. See `saving-and-loading.md` before touching saving, file loading or the Rust parser.
+- **Unsaved edits are never overwritten** by a reload from disk: a change to the body on disk is merged into them, and a save checks for one before it writes. Reading a saved file back must give exactly the text the editor holds, or it's taken for a change on disk. See `saving-and-loading.md` before touching saving, file loading or the Rust parser.
 
 ## Where things live
 

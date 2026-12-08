@@ -11,6 +11,14 @@ const historyCompartment = new Compartment()
  */
 export const fileLoad = Annotation.define<boolean>()
 
+/**
+ * Marks the transaction that brings in the open file's own text as it reads
+ * back from disk, where that differs from how it was saved (an MDX import
+ * typed at the top of the body reads back into the hidden import block). It
+ * goes through even while editing is paused, and counts as the writer's
+ */
+export const readBack = Annotation.define<boolean>()
+
 /** The editor's undo history extension, which `loadDocument` resets */
 export const undoHistory = () => historyCompartment.of(history())
 

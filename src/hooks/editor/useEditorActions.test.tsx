@@ -301,6 +301,32 @@ describe('useEditorActions.saveFile when the body changed on disk', () => {
     expect(disk).toBe('One. Three.\n')
   })
 
+  it('keeps both a change on disk and what was typed after the save found it, when the file is left', async () => {
+    // A file changed on disk since the editor read it
+    let disk = 'Zero.\n'
+    let release = () => {}
+    saves.mockImplementation((_path, _fm, _raw, content, diskContent) => {
+      const write = (): Saved => {
+        if (diskContent !== disk) return changedOnDisk(disk)
+        disk = content
+        return written('', content)
+      }
+      if (saves.mock.calls.length > 1) return write()
+      return new Promise(resolve => (release = () => resolve(write())))
+    })
+    const { saveFile } = renderActions()
+
+    const first = saveFile(false)
+    // A paragraph added, then another file opened, which saves this one
+    useEditorStore.setState({ editorContent: 'One.\nMine.\nMore.\n' })
+    const second = saveFile(false)
+    switchToSecondFile()
+    release()
+    await Promise.all([first, second])
+
+    expect(disk).toBe('Zero.\nMine.\nMore.\n')
+  })
+
   it('takes the body as it reads back as the base', async () => {
     saves.mockReturnValue(written('', 'Moved into the imports.\n'))
 

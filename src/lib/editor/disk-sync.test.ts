@@ -34,12 +34,13 @@ describe('merging a change on disk into unsaved edits', () => {
     expect(merge(base, both, both)).toBe(both)
   })
 
-  it('makes once a change on disk that the writer’s edits hold', () => {
-    const editor =
-      'The cat sat on the mat. It purred. It slept.\n\nIt was warm.\n'
-    const disk = 'The cat sat on the mat. It purred.\n\nIt was warm.\n'
-    expect(mergeChanges(base, editor, disk).conflict).toBe(false)
-    expect(merge(base, editor, disk)).toBe(editor)
+  it('keeps a change on disk that is the start of the writer’s, as a conflict', () => {
+    const editor = 'The dogma sat on the mat.\n\nIt was warm.\n'
+    const disk = 'The dog sat on the mat.\n\nIt was warm.\n'
+    expect(mergeChanges(base, editor, disk).conflict).toBe(true)
+    expect(merge(base, editor, disk)).toBe(
+      'The dogmadog sat on the mat.\n\nIt was warm.\n'
+    )
   })
 
   it('keeps both versions where both changed the same words', () => {

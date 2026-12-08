@@ -25,21 +25,25 @@ import { followDisk, merge } from '../../lib/editor/disk-sync'
 import { entrySaved } from '../../lib/editor/extensions/outside-changes/records'
 
 /**
- * The base of an entry left while its saves were still under way: what the
- * last of them wrote or merged. The open entry's base is the store's
- * `diskContent`, but once it's left, the store holds another entry's
+ * The entries with saves under way or queued, by the generation they were
+ * opened as: how many, the newest body any of them took, and, once the entry
+ * is left, its base. The open entry's body and base are the store's, but
+ * once it's left, the store holds another entry's, so its saves take them
+ * from here
  */
-let leftBase: { generation: number; body: string } | null = null
+const saving = new Map<
+  number,
+  { saves: number; body: string; base: string | null }
+>()
 
-/**
- * The base for a write to the entry opened as `generation`, taken as the
- * write runs: `fallback`, the base when its save started, only if nothing
- * has written it since
- */
-function baseOf(generation: number, fallback: string): string {
+/** The body to write and the base to write it over, as a write runs */
+function draftOf(generation: number, base: string) {
   const state = useEditorStore.getState()
-  if (state.openGeneration === generation) return state.diskContent
-  return leftBase?.generation === generation ? leftBase.body : fallback
+  if (state.openGeneration === generation) {
+    return { body: state.editorContent, base: state.diskContent }
+  }
+  const entry = saving.get(generation)!
+  return { body: entry.body, base: entry.base ?? base }
 }
 
 /**
@@ -47,11 +51,11 @@ function baseOf(generation: number, fallback: string): string {
  * body as it reads back) or merged it. Reads of the open entry that started
  * before then are ignored (see useEditorFileContent)
  */
-function setBase(generation: number, body: string) {
+function setBase(generation: number, base: string) {
   if (useEditorStore.getState().openGeneration === generation) {
-    useEditorStore.setState({ diskContent: body, savedBaseAt: Date.now() })
+    useEditorStore.setState({ diskContent: base, savedBaseAt: Date.now() })
   } else {
-    leftBase = { generation, body }
+    saving.get(generation)!.base = base
   }
 }
 
@@ -91,6 +95,16 @@ async function saveCurrentFile(
   if (!projectPath) {
     throw new Error('No project path available')
   }
+
+  // The newest body of this entry, for its saves still to write if it's left
+  const entry = saving.get(openGeneration) ?? {
+    saves: 0,
+    body: editorContent,
+    base: null,
+  }
+  entry.saves++
+  entry.body = editorContent
+  saving.set(openGeneration, entry)
 
   try {
     // The collection's schema fields, from the query cache, for their order,
@@ -138,51 +152,50 @@ async function saveCurrentFile(
         : rawFrontmatter
 
     // The body is written only over the base, the body AE last read from or
-    // wrote to the file, taken as the write runs, after any earlier save has
-    // landed. If the body there is anything else, it changed on disk: it's
-    // merged in (into the editor, if the file is still open) and the merge
-    // is written instead. Frontmatter and imports are written as held
-    let content = editorContent
-    let block: string | null = null
-    for (let attempt = 1; block === null; attempt++) {
-      if (attempt > 3) throw new Error('it kept changing on disk')
-      const { result, base } = await queueWrite(async () => {
-        const base = baseOf(openGeneration, diskContent)
+    // wrote to the file. If the body there is anything else, it changed on
+    // disk: it's merged in (into the editor, if the file is still open) and
+    // the merge is written instead. All of that happens in one turn in the
+    // write queue, and each try writes the newest body over the newest base
+    // (`draftOf`), so no other save can land between finding a change and
+    // writing it, and no save writes an older body over a newer one.
+    // Frontmatter and imports are written as held
+    const written = await queueWrite(async () => {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { body, base } = draftOf(openGeneration, diskContent)
         const result = await commands.saveMarkdownContent(
           path,
           writeValues ? (frontmatter as Record<string, JsonValue>) : null,
           text,
-          content,
+          body,
           base,
           imports,
           frontmatterSchema(fields ?? []),
           reorderFrontmatter,
           projectPath
         )
-        if (result.status === 'ok' && result.data.kind === 'written') {
+        if (result.status === 'error') throw new Error(result.error)
+        if (result.data.kind === 'written') {
           setBase(openGeneration, result.data.content)
+          return { body, block: result.data.frontmatter }
         }
-        return { result, base }
-      })
-      if (result.status === 'error') {
-        throw new Error(result.error)
+        void info(
+          `Save of ${path} found the body changed on disk; merging and saving again`
+        )
+        const disk = result.data.content
+        if (useEditorStore.getState().openGeneration === openGeneration) {
+          followDisk(disk)
+          setBase(openGeneration, disk)
+        } else {
+          // The newest body, which a save that started since may have taken
+          const entry = saving.get(openGeneration)!
+          entry.body = merge(base, entry.body, disk)
+          entry.base = disk
+        }
       }
-      if (result.data.kind === 'written') {
-        block = result.data.frontmatter
-        continue
-      }
-      void info(
-        `Save of ${path} found the body changed on disk; merging and saving again`
-      )
-      if (useEditorStore.getState().openGeneration === openGeneration) {
-        followDisk(result.data.content)
-        setBase(openGeneration, result.data.content)
-        content = useEditorStore.getState().editorContent
-      } else {
-        content = merge(base, content, result.data.content)
-        setBase(openGeneration, result.data.content)
-      }
-    }
+      throw new Error('it kept changing on disk')
+    })
+    const content = written.body
+    const block = written.block
     entrySaved(path)
 
     // If a file was opened during the save (openFile saves the outgoing file),
@@ -316,6 +329,8 @@ async function saveCurrentFile(
     if (useEditorStore.getState().openGeneration === openGeneration) {
       useEditorStore.setState({ isDirty: true, dirtySince: Date.now() })
     }
+  } finally {
+    if (--entry.saves === 0) saving.delete(openGeneration)
   }
 }
 

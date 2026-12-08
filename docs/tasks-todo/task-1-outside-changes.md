@@ -194,6 +194,12 @@ The diff runs again on every keystroke, and throws the previous changes away. Co
   - A record held for an entry left with unsaved edits survived switching the feature off, and didn't follow a rename: it's forgotten and moved with the rest
   - Record reads waited for pruning, quitting didn't wait for record writes, and one failed write stopped the rest: fixed
   - Records no longer keep the accepted text, which is their text with the changes put back, so they're about half the size; `Editor.tsx` and `loadDocument` no longer know about the feature; the "already held" check in the merge is tighter; merges, retried saves, the git rule and a record put back too late are logged
+- [x] **CodeRabbit's second review of #425**, and fixes:
+  - An earlier save's retry after a change on disk could write after the save the writer's switch started, losing what they typed; that save could also write over the change on disk. Finding, merging and saving again is now one turn in the write queue, writing the newest text
+  - An empty entry opened after another kept its marks, since the load didn't change the text
+  - The merge took a change on disk that was the start of the writer's ("dog" against "dogma") as already made; only identical changes are now
+  - Redo of typing, after a change on disk, cleared the marks from disk; undo and redo whose saved changes no longer fit are followed as edits
+  - Editing a frontmatter field read the whole body each keystroke; the open file's text reading back was refused while a pull paused editing; a record read while a change on disk arrived was dropped; Next didn't reach a removed last paragraph's caret; record commands ran on Tauri's async threads
 - [ ] `bun run check:all`, CI, then `bun run prerelease` from the branch (see `releases.md`)
 
 ### Phase 6: Use it for real
@@ -217,9 +223,13 @@ After the phases above, these remain:
 
 - **Frontmatter and imports** changed on disk while the entry has unsaved edits are written over by the save (see Decisions).
 - **A save's check can read a file another program is halfway through writing** in place (truncating it first, as VS Code and shell redirects do). The watcher waits 500 ms after the last event, but the check doesn't, so the half-written body is merged as a deletion and the rest arrives as an insertion, leaving the writer's edits in that range as a pair side by side. Rare, since it needs a save and an outside write within milliseconds.
-- **A save that's retried after a change on disk** is queued behind anything that came meanwhile, so it can still write after an in-app delete (bringing the file back) or, with two outside changes during a rename, to the old path. Saves could already do this before the retry; the retry makes the window a little longer.
+- **A save under way when the file is deleted in AE** can still write it back, as saves could before; a retry after a change on disk makes that moment a little longer.
+- **Another program writing in the moment between a save's check and its write** is written over. AE can only order its own reads and writes.
 - **Hard-wrapped prose** reflowed on disk marks the rewrapped lines, and counts each line as a paragraph.
 - **Switching the feature off** forgets every record in one click, with no undo.
-- **An undo that reaches back past a change on disk** finds its saved changes no longer fit, and works them out with a diff, which joins letters typed directly against a changed word to it and marks them. While a tool is working on the entry this will happen. Following the undo as an edit instead would never mark the writer's words, but undoing typing over a changed word wouldn't mark it again.
+- **Undoing typing past a change on disk** is followed as an edit, since the changes saved with it no longer fit: it never marks the writer's text and keeps the marks from disk, but undoing typing over a changed word doesn't mark the word again. Undoing an Accept past a change on disk works the changes out with a diff, which can mark letters typed directly against a changed word.
+- **A change on disk with thousands of separate edits** (a find-and-replace across a long entry) takes a while to mark, since each edit is checked against the changes so far: about a second for ten thousand.
+- **Renaming an entry not open, while a project's records are being tidied as it opens,** can lose that entry's record if the tidying reaches it between the rename and the record moving.
+- **Switching the feature off and on again within moments**, before the setting has saved, keeps the records; and if forgetting them fails, it's logged and they stay, to be put back when it's switched on again.
 - **A conflict with the feature off** leaves both versions run together ("darkrain") with a toast that doesn't say where.
 - **A record still being read when the writer starts typing** in a just-opened entry isn't put back, and its marks are lost: putting it back would take the typing for a change on disk. Reading one is a single small file, started as the entry opens, so the writer would have to type within a few milliseconds.

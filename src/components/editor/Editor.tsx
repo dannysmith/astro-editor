@@ -12,7 +12,7 @@ import { useEditorSetup, useEditorHandlers } from '../../hooks/editor'
 import { useImageHover } from '../../hooks/editor/useImageHover'
 import { handleTauriFileDrop } from '../../lib/editor/dragdrop'
 import { setCurrentEditorView } from '../../lib/editor/editor-view-ref'
-import { loadDocument } from '../../lib/editor/load-document'
+import { loadDocument, readBack } from '../../lib/editor/load-document'
 import { diskChange } from '../../lib/editor/disk-sync'
 import { proseChanges } from '../../lib/editor/prose-diff'
 import { setEditorLanguage } from '../../lib/editor/syntax'
@@ -296,6 +296,8 @@ const EditorViewComponent: React.FC = () => {
       const opened =
         state.openGeneration !== prev.openGeneration ||
         state.isLoaded !== prev.isLoaded
+      // Most store updates (a frontmatter field, the dirty flag) leave the text
+      if (!opened && content === prev.editorContent) return
       const doc = view.state.doc.toString()
       if (!opened && doc === content) return
 
@@ -309,7 +311,7 @@ const EditorViewComponent: React.FC = () => {
       } else {
         view.dispatch({
           changes: proseChanges(doc, content),
-          annotations: Transaction.addToHistory.of(false),
+          annotations: [readBack.of(true), Transaction.addToHistory.of(false)],
         })
       }
       setTimeout(() => {

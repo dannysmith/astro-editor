@@ -54,9 +54,8 @@ function meet(a: Range, b: Range): boolean {
 /**
  * Merges what changed on disk into the writer's unsaved edits: the changes
  * that bring `disk`'s edits since `base` into `editor`, which is `base` with
- * the writer's edits. A change the writer's edits already hold (the same
- * change, or the start of what they typed in its place) is made once. Where
- * both changed
+ * the writer's edits. A change both made, the same in the same place, is
+ * made once. Where both changed
  * the same words differently, both versions are kept, the writer's first,
  * and `conflict` is set
  */
@@ -68,8 +67,9 @@ export function mergeChanges(
   const theirs = proseChanges(base, disk)
   if (editor === base) return { changes: theirs, conflict: false }
   const ours = proseChanges(base, editor)
-  // A change on disk the writer's already holds (the same typo fixed, or the
-  // start of what they typed, saved by an earlier save) is in the editor
+  // A change both made (the same typo fixed) is in the editor already. Only
+  // an identical one: text alone can't tell a tool's "dog" from the start of
+  // the writer's "dogma"
   const made: { from: number; to: number; insert: string }[] = []
   ours.iterChanges((from, to, _fromB, _toB, inserted) => {
     made.push({ from, to, insert: inserted.toString() })
@@ -79,9 +79,7 @@ export function mergeChanges(
     const insert = inserted.toString()
     const held = made.some(
       change =>
-        change.from === from &&
-        change.to === to &&
-        change.insert.startsWith(insert)
+        change.from === from && change.to === to && change.insert === insert
     )
     if (!held) specs.push({ from, to, insert })
   })
