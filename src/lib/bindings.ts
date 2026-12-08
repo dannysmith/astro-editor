@@ -43,10 +43,10 @@ export const commands = {
 	 *  read (`MarkdownContent::raw_frontmatter`), written back as it is unless
 	 *  `frontmatter` holds edited values, which are spliced into it, with the
 	 *  keys put in schema order if `reorder_frontmatter` (the project setting).
-	 *  Returns the frontmatter block written, so the frontend can tell its own
-	 *  writes from changes made outside the app
+	 *  `disk_content` is the body the editor last read from or wrote to the file:
+	 *  if the body there is anything else, nothing is written (see `write_entry`)
 	 */
-	saveMarkdownContent: (filePath: string, frontmatter: { [key in string]: Value } | null, rawFrontmatter: string, content: string, imports: string, schema: FrontmatterSchema, reorderFrontmatter: boolean, projectRoot: string) => typedError<string, string>(__TAURI_INVOKE("save_markdown_content", { filePath, frontmatter, rawFrontmatter, content, imports, schema, reorderFrontmatter, projectRoot })),
+	saveMarkdownContent: (filePath: string, frontmatter: { [key in string]: Value } | null, rawFrontmatter: string, content: string, diskContent: string, imports: string, schema: FrontmatterSchema, reorderFrontmatter: boolean, projectRoot: string) => typedError<Saved, string>(__TAURI_INVOKE("save_markdown_content", { filePath, frontmatter, rawFrontmatter, content, diskContent, imports, schema, reorderFrontmatter, projectRoot })),
 	saveRecoveryData: (data: Value) => typedError<null, string>(__TAURI_INVOKE("save_recovery_data", { data })),
 	saveCrashReport: (report: Value) => typedError<null, string>(__TAURI_INVOKE("save_crash_report", { report })),
 	/**
@@ -1076,6 +1076,16 @@ export type RustToast = {
 	message: string,
 	description: string | null,
 };
+
+/**  What saving a file did */
+export type Saved = 
+/**
+ *  Written. `frontmatter` is the frontmatter block written, so the
+ *  frontend can tell its own writes from changes made outside the app
+ */
+{ kind: "written"; frontmatter: string } | 
+/**  Not written, since the body changed on disk: this is the body there now */
+{ kind: "changedOnDisk"; content: string };
 
 export type SchemaChanged = null;
 

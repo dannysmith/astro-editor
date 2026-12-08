@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { useFileContentQuery } from './queries/useFileContentQuery'
+import { followDisk } from '../lib/editor/disk-sync'
 
 /**
  * Hook that bridges TanStack Query (server state) with Zustand (local editing state)
@@ -10,7 +11,8 @@ import { useFileContentQuery } from './queries/useFileContentQuery'
  * Responsibilities:
  * 1. Fetch file content when currentFile changes
  * 2. Sync query data to store ONLY when appropriate
- * 3. Respect isDirty state (don't overwrite user's edits)
+ * 3. Never overwrite the writer's unsaved edits: a change to the body on disk
+ *    is merged into them, and unsaved frontmatter and imports win over disk
  */
 export function useEditorFileContent() {
   // Object subscription needs shallow
@@ -25,22 +27,26 @@ export function useEditorFileContent() {
   useEffect(() => {
     if (!data || !currentFile) return
 
-    // CRITICAL: Don't overwrite user's unsaved edits
     const {
-      isDirty: currentIsDirty,
+      isDirty,
+      isLoaded,
       frontmatterBaseline,
       rawFrontmatter,
       lastSaveTimestamp,
     } = useEditorStore.getState()
-    if (currentIsDirty) {
-      return // User is editing - their version is authoritative
-    }
 
     // A read from before the last save holds older text than the editor. The
     // save's own reload brings what's on disk now
     if (lastSaveTimestamp !== null && dataUpdatedAt <= lastSaveTimestamp) {
       return
     }
+
+    // A change to the body on disk comes into the editor as edits, merged
+    // into any unsaved ones (see lib/editor/disk-sync.ts)
+    if (isLoaded) followDisk(data.content)
+
+    // Unsaved edits to the frontmatter or imports win over disk
+    if (isDirty) return
 
     // Safe to update - file is saved and matches disk. The first load after
     // opening becomes the baseline. So does a load whose frontmatter isn't
@@ -50,6 +56,7 @@ export function useEditorFileContent() {
     const changedOutside = data.raw_frontmatter !== rawFrontmatter
     useEditorStore.setState({
       editorContent: data.content,
+      diskContent: data.content,
       frontmatter: data.frontmatter,
       heldFrontmatter: null,
       rawFrontmatter: data.raw_frontmatter,

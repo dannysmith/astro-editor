@@ -22,6 +22,12 @@ interface EditorState {
 
   // Content state
   editorContent: string // Content without frontmatter and imports
+  /**
+   * The base: the body as AE last read it from or wrote it to the file. A
+   * body on disk that's anything else was changed outside AE, and is merged
+   * into the editor (`lib/editor/disk-sync.ts`); a save checks it first
+   */
+  diskContent: string
   frontmatter: Record<string, unknown> // Current frontmatter being edited
   /**
    * While a file loads, the previous file's frontmatter, for the panel to keep
@@ -136,6 +142,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   currentFile: null,
   openGeneration: 0,
   editorContent: '',
+  diskContent: '',
   frontmatter: {},
   heldFrontmatter: null,
   rawFrontmatter: '',
@@ -201,6 +208,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     // currentFile, so Editor.tsx never reads it against the new file
     set(state => ({
       editorContent: '',
+      diskContent: '',
       frontmatter: {},
       heldFrontmatter: shown?.collection === file.collection ? shown : null,
       rawFrontmatter: '',
@@ -246,6 +254,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       currentFile: null,
       openGeneration: state.openGeneration + 1,
       editorContent: '',
+      diskContent: '',
       frontmatter: {},
       heldFrontmatter: null,
       rawFrontmatter: '',

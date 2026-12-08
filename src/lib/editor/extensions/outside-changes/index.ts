@@ -3,8 +3,8 @@
  * the editor, since the writer last accepted it, so they can edit their way
  * through it, or accept or revert each change.
  *
- * `state.ts` holds the accepted text and the changes, and the commands,
- * `word-diff.ts` the prose diff, `tooltip.ts` a change's tooltip,
+ * `state.ts` holds the accepted text and the changes, and the commands
+ * (`lib/editor/prose-diff.ts` finds them), `tooltip.ts` a change's tooltip,
  * `records.ts` what's kept between sessions, and `settings.ts` the switch.
  * This file shows the changes in the editor, keeps the records, and publishes
  * the changes for the Copyedit panel. Switched off, all of it leaves the
@@ -30,7 +30,7 @@ import { useEditorStore } from '@/store/editorStore'
 import { useOutsideChangesStore } from '@/store/outsideChangesStore'
 import { useProjectStore } from '@/store/projectStore'
 import { clearUndoHistory, fileLoad } from '../../load-document'
-import { storedRecord, storeRecord } from './records'
+import { type EntryRecord, storedRecord, storeRecord } from './records'
 import { outsideChangesOn, readOutsideChanges } from './settings'
 import {
   type Accepted,
@@ -81,14 +81,29 @@ function decorations(state: EditorState): DecorationSet {
   return Decoration.set(ranges, true)
 }
 
-/** Keeps an entry's record, from what the editor holds */
-function keepRecord(path: string, state: EditorState) {
+/** An entry's record, from what the editor holds */
+function recordOf(state: EditorState): EntryRecord {
   const { accepted, mine } = state.field(changesField)
-  storeRecord(path, {
+  return {
     doc: state.doc.toString(),
     accepted: accepted?.toString() ?? null,
     mine,
-  })
+  }
+}
+
+/**
+ * Records of entries left with unsaved edits, kept once their save has
+ * written them (`entrySaved`), so text that's never saved is never recorded
+ * as what's on disk
+ */
+const leftUnsaved = new Map<string, EntryRecord>()
+
+/** Keeps the record of an entry left with unsaved edits, now they're saved */
+export function entrySaved(path: string) {
+  const record = leftUnsaved.get(path)
+  if (!record) return
+  leftUnsaved.delete(path)
+  storeRecord(path, record)
 }
 
 /**
@@ -96,7 +111,10 @@ function keepRecord(path: string, state: EditorState) {
  * `content`. If the text changed since AE last had it, the change shows
  */
 function restoredAccepted(path: string, content: string): Accepted {
-  const record = storedRecord(path)
+  // Opened again before its save finished: the save has written by the time
+  // the entry is read
+  const record = leftUnsaved.get(path) ?? storedRecord(path)
+  leftUnsaved.delete(path)
   if (!record) return { accepted: null, mine: [] }
   return {
     accepted: textOf(record.accepted ?? record.doc),
@@ -106,39 +124,45 @@ function restoredAccepted(path: string, content: string): Accepted {
 
 /**
  * Keeps each entry's record whenever the editor holds what's on disk: when
- * an entry loads, when it's saved, when the accepted text changes but the
- * document doesn't (accepting, or undoing it), and as another entry opens
- * (the entry left is kept with the editor's text, which AE saves as it
- * switches). Closing an entry keeps nothing: unsaved edits are saved first,
- * so they're kept then, or thrown away, as when the entry is deleted. Also
- * publishes the changes for the Copyedit panel.
+ * an entry loads, when that changes (a save, or a change on disk), and when
+ * the accepted text changes but the document doesn't (accepting, or undoing
+ * it). As another entry opens, the entry left is kept as the editor had it
+ * once AE has saved it. Closing an entry keeps nothing: unsaved edits are
+ * saved first, so they're kept then, or thrown away, as when the entry is
+ * deleted. Also publishes the changes for the Copyedit panel.
  */
 const changesPlugin = ViewPlugin.fromClass(
   class {
     /** The entry the editor holds, once it has loaded */
     private path: string | null = null
+    /** Its body as AE last read it from or wrote it to the file */
+    private disk = ''
     private unsubscribe: () => void
 
     constructor(private view: EditorView) {
-      const { currentFile, isLoaded } = useEditorStore.getState()
-      if (currentFile && isLoaded) this.path = currentFile.path
+      const { currentFile, isLoaded, diskContent } = useEditorStore.getState()
+      if (currentFile && isLoaded) {
+        this.path = currentFile.path
+        this.disk = diskContent
+      }
       this.publish(view.state)
       this.unsubscribe = useEditorStore.subscribe((state, previous) => {
         const path = state.isLoaded ? state.currentFile?.path : undefined
-        if (!path) return
-        const saved =
-          previous.isDirty &&
-          !state.isDirty &&
-          path === previous.currentFile?.path
-        if (saved) keepRecord(path, this.view.state)
-        // Follows a rename (`lib/files/rename.ts` moves the record), and an
-        // entry whose text was already in the editor, so nothing loaded
+        const sameEntry =
+          previous.isLoaded && state.openGeneration === previous.openGeneration
+        if (!path || !sameEntry) return
+        // Follows a rename (`lib/files/rename.ts` moves the record)
         this.path = path
+        if (state.diskContent === this.disk) return
+        this.disk = state.diskContent
+        if (this.holdsDisk(this.view.state)) {
+          storeRecord(path, recordOf(this.view.state))
+        }
       })
     }
 
     update(update: ViewUpdate) {
-      const { currentFile, isLoaded, isDirty } = useEditorStore.getState()
+      const { currentFile, isLoaded, diskContent } = useEditorStore.getState()
       const path = currentFile && isLoaded ? currentFile.path : null
       const loaded = update.transactions.some(tr => tr.annotation(fileLoad))
       if (
@@ -147,16 +171,27 @@ const changesPlugin = ViewPlugin.fromClass(
         this.path &&
         this.path !== currentFile.path
       ) {
-        keepRecord(this.path, update.startState)
+        const record = recordOf(update.startState)
+        if (record.doc === this.disk) storeRecord(this.path, record)
+        else leftUnsaved.set(this.path, record)
       }
       this.path = path
+      if (loaded) this.disk = diskContent
       const changed =
         update.startState.field(changesField) !==
         update.state.field(changesField)
-      if (path && !isDirty && (loaded || (changed && !update.docChanged))) {
-        keepRecord(path, update.state)
+      if (
+        path &&
+        (loaded || (changed && !update.docChanged)) &&
+        this.holdsDisk(update.state)
+      ) {
+        storeRecord(path, recordOf(update.state))
       }
       if (changed) this.publish(update.state)
+    }
+
+    private holdsDisk(state: EditorState) {
+      return state.doc.toString() === this.disk
     }
 
     private publish(state: EditorState) {
@@ -196,42 +231,27 @@ const switchPlugin = ViewPlugin.define(view => ({
       effects: outsideChanges.reconfigure(on ? changesExtensions : []),
     })
     clearUndoHistory(view)
-    const { currentFile, isLoaded, isDirty } = useEditorStore.getState()
-    if (!on || !currentFile || !isLoaded || isDirty) return
+    const { currentFile, isLoaded, diskContent } = useEditorStore.getState()
+    const content = view.state.doc.toString()
+    if (!on || !currentFile || !isLoaded || content !== diskContent) return
     const path = currentFile.path
-    view.dispatch({
-      effects: setAccepted.of(
-        restoredAccepted(path, view.state.doc.toString())
-      ),
-    })
-    keepRecord(path, view.state)
+    view.dispatch({ effects: setAccepted.of(restoredAccepted(path, content)) })
+    storeRecord(path, recordOf(view.state))
   }),
 }))
 
 /**
- * The accepted text to load with text from disk: `opened` when an entry has
- * just opened, which gets back what was kept for it; `changed` when the open
- * entry changed on disk, which keeps the text from before the change as the
- * accepted text, or the accepted text it already has; `other` for anything
- * else. Nothing while outside changes are off.
+ * The accepted text to load with an entry that has just opened, whose text
+ * on disk is `content`: what was kept for it, with any change since marked.
+ * Nothing while outside changes are off
  */
 export function changesOnLoad(
   state: EditorState,
-  load: 'opened' | 'changed' | 'other',
-  path: string | undefined,
+  path: string,
   content: string
 ): StateEffect<unknown>[] {
-  const value = state.field(changesField, false)
-  if (!value || !path || load === 'other') return []
-  if (load === 'opened') {
-    return [setAccepted.of(restoredAccepted(path, content))]
-  }
-  return [
-    setAccepted.of({
-      accepted: value.accepted ?? state.doc,
-      mine: carryMine(value.mine, state.doc.toString(), content),
-    }),
-  ]
+  if (!state.field(changesField, false)) return []
+  return [setAccepted.of(restoredAccepted(path, content))]
 }
 
 export function outsideChangesExtension(): Extension {

@@ -13,7 +13,7 @@ Product principles (from `website/src/content/docs/getting-started/philosophy.md
 - **It's an interface for content files on disk,** like a terminal or VS Code is. It reads and writes the same files.
 - **Writer mode only.** Every feature has to make writing and editing easier. Coder-mode work (syntax-highlighted code blocks, building, deploying, previewing the site, managing a repository) is out of scope. A feature may touch it only to solve a problem a writer hits while writing: the Git tab commits and pushes the entry being worked on, and leaves branches, merges and conflicts to a git tool.
 - **Simplicity.** The UI is opinionated; settings exist mainly to make it work with a project's structure, not to customise its look. It's meant to become finished software.
-- **Native, instant, and it never loses work.** Auto-save and data safety come before features (see `docs/developer/editor.md`).
+- **Native, instant, and it never loses work.** Auto-save and data safety come before features (see `docs/developer/saving-and-loading.md`).
 
 `website/` is a separate project (the docs and marketing site) with its own `website/AGENTS.md`. It's not part of the app's dependency tree.
 
@@ -49,7 +49,7 @@ Breaking any of these causes bugs or wasted work. The reasons are in the archite
 - **Keep `@babel/core` on 7.** `babel-plugin-react-compiler` is built against Babel 7, and nothing else pins it, so dependency updates will offer 8.
 - **Test in the app, not Chrome.** macOS runs WebKit, so CSS and behaviour that work in Chrome DevTools can fail. For example, `field-sizing: content` isn't supported (use `AutoExpandingTextarea`).
 - **Read YAML only through `src-tauri/src/yaml.rs`,** which reads it as Astro does, and upgrade serde-saphyr only after the frontmatter corpus tests and the comparison with Astro pass. Its defaults change between versions, which would change how writers' frontmatter reads. See the architecture guide. *(Clippy)*
-- **Unsaved edits are never overwritten** by a reload from disk, and reading a saved file back must give exactly the text the editor holds, or the view jumps. See `editor.md` before touching saving, file loading or the Rust parser.
+- **Unsaved edits are never overwritten** by a reload from disk: a change to the body on disk is merged into them, and a save never writes over one. Reading a saved file back must give exactly the text the editor holds, or it's taken for a change on disk. See `saving-and-loading.md` before touching saving, file loading or the Rust parser.
 
 ## Where things live
 
@@ -116,7 +116,8 @@ Project skills in `.claude/skills/`:
 In `docs/developer/`. Read the ones for the area you're working in.
 
 - `architecture-guide.md`: how the app fits together and why: state, the Zustand rules, boundaries, events, logging, deliberate choices
-- `editor.md`: CodeMirror integration, highlighting, auto-save and data safety
+- `editor.md`: CodeMirror integration, scrolling and focus, highlighting, the Copyedit checks
+- `saving-and-loading.md`: auto-save and data safety, following the file on disk and merging changes there into unsaved edits, and reading and writing frontmatter and imports
 - `schema-system.md`: how collection schemas are found, parsed and merged, what Astro generates, and why fields go missing
 - `mdx-components.md`: how the MDX component builder reads props, Starlight's bundled components, and the test fixtures
 - `commands-and-shortcuts.md`: the editor and palette command systems, native menus, keyboard shortcuts

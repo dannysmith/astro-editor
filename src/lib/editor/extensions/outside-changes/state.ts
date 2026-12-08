@@ -31,8 +31,9 @@ import {
   type TransactionSpec,
 } from '@codemirror/state'
 import { closeHoverTooltips, type EditorView } from '@codemirror/view'
+import { diskChange } from '../../disk-sync'
 import { fileLoad } from '../../load-document'
-import { type DiffPart, proseDiff, WORD_CHAR } from './word-diff'
+import { type DiffPart, proseDiff, WORD_CHAR } from '../../prose-diff'
 
 export interface Span {
   from: number
@@ -67,7 +68,7 @@ export interface OutsideChanges extends Accepted {
   paragraphs: Span[]
 }
 
-/** Sets the accepted text: when an entry loads, on accepting, and on undo */
+/** Sets the accepted text: when an entry opens, on accepting, and on undo */
 export const setAccepted = StateEffect.define<Accepted>({
   map: ({ accepted, mine }, mapping) => ({
     accepted,
@@ -308,6 +309,20 @@ export const changesField = StateField.define<OutsideChanges>({
       if (effect.is(setAccepted)) set = effect.value
     }
     if (set) return findChanges(set.accepted, tr.state.doc, set.mine)
+    // A change on disk: the text from before it is the accepted text, unless
+    // there is one already, so changes in a row add up. The writer's spans
+    // follow it, without what it wrote over, which is marked
+    if (tr.annotation(diskChange)) {
+      const written: Span[] = []
+      tr.changes.iterChangedRanges((_fromA, _toA, from, to) => {
+        written.push({ from, to })
+      })
+      const mine = mapSpans(value.mine, tr.changes).flatMap(s =>
+        subtract(s, written)
+      )
+      const accepted = value.accepted ?? tr.startState.doc
+      return findChanges(accepted, tr.state.doc, mine)
+    }
     if (value.accepted === null || !tr.docChanged) return value
     // A load that brings no accepted text of its own
     if (tr.annotation(fileLoad)) return NONE
@@ -348,8 +363,8 @@ export const changesField = StateField.define<OutsideChanges>({
 })
 
 /**
- * The writer's spans carried from one text of an entry to the next, as it
- * changes outside the editor: mapped through the change, and cut where the
+ * The writer's spans carried from an entry's text as AE last had it to its
+ * text on disk when it opens: mapped through the change, and cut where the
  * outside change wrote, so its words are marked even inside the writer's
  */
 export function carryMine(mine: Span[], before: string, after: string): Span[] {
@@ -483,7 +498,10 @@ export const acceptedHistory = invertedEffects.of(tr => {
     (tr.isUserEvent('undo') || tr.isUserEvent('redo')) &&
     tr.effects.some(effect => effect.is(setAccepted))
   const edit =
-    tr.docChanged && !tr.annotation(fileLoad) && before.accepted !== null
+    tr.docChanged &&
+    !tr.annotation(fileLoad) &&
+    !tr.annotation(diskChange) &&
+    before.accepted !== null
   if (!edit && !fromHistory && !tr.annotation(changeAction)) return []
   return [setAccepted.of({ accepted: before.accepted, mine: before.mine })]
 })

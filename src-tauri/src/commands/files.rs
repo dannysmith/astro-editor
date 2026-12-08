@@ -27,10 +27,25 @@ fn read_entry(path: &Path) -> io::Result<String> {
     std::fs::read_to_string(path)
 }
 
-/// Writes the entry in place, so it keeps its inode (see `editor.md`)
-fn write_entry(path: &Path, text: &str) -> io::Result<()> {
+/// Writes the entry in place, so it keeps its inode (see
+/// `saving-and-loading.md`), unless its body on disk is no longer
+/// `disk_content`, the body the editor last had from it. Then it changed on
+/// disk, and writing would lose that change: nothing is written, and the body
+/// on disk is returned for the editor to merge. A file that's gone is written
+fn write_entry(path: &Path, text: &str, disk_content: &str) -> io::Result<Option<String>> {
     let _held = ENTRY_IO.lock().unwrap_or_else(PoisonError::into_inner);
-    std::fs::write(path, text)
+    match std::fs::read_to_string(path) {
+        Ok(current) => {
+            let body = parse_frontmatter(&current, is_mdx(path)).content;
+            if body != disk_content {
+                return Ok(Some(body));
+            }
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    std::fs::write(path, text)?;
+    Ok(None)
 }
 
 /// Calculates the relative path from the current file to an asset
@@ -493,12 +508,23 @@ pub async fn parse_markdown_content(
     Ok(parse_frontmatter(&content, is_mdx(&validated_path)))
 }
 
+/// What saving a file did
+#[derive(Debug, PartialEq, serde::Serialize, specta::Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Saved {
+    /// Written. `frontmatter` is the frontmatter block written, so the
+    /// frontend can tell its own writes from changes made outside the app
+    Written { frontmatter: String },
+    /// Not written, since the body changed on disk: this is the body there now
+    ChangedOnDisk { content: String },
+}
+
 /// Saves a file from its parts. `raw_frontmatter` is a frontmatter block as
 /// read (`MarkdownContent::raw_frontmatter`), written back as it is unless
 /// `frontmatter` holds edited values, which are spliced into it, with the
 /// keys put in schema order if `reorder_frontmatter` (the project setting).
-/// Returns the frontmatter block written, so the frontend can tell its own
-/// writes from changes made outside the app
+/// `disk_content` is the body the editor last read from or wrote to the file:
+/// if the body there is anything else, nothing is written (see `write_entry`)
 // A command's arguments are its IPC payload, so there's no struct to gather
 // them in that wouldn't just be this list
 #[allow(clippy::too_many_arguments)]
@@ -509,11 +535,12 @@ pub async fn save_markdown_content(
     frontmatter: Option<IndexMap<String, Value>>,
     raw_frontmatter: String,
     content: String,
+    disk_content: String,
     imports: String,
     schema: FrontmatterSchema,
     reorder_frontmatter: bool,
     project_root: String,
-) -> Result<String, String> {
+) -> Result<Saved, String> {
     let validated_path = validate_project_path(&file_path, &project_root)?;
 
     let block = match frontmatter {
@@ -521,9 +548,16 @@ pub async fn save_markdown_content(
         None => raw_frontmatter,
     };
 
-    write_entry(&validated_path, &assemble(&block, &imports, &content))
-        .map_err(|e| format!("Failed to write file: {e}"))?;
-    Ok(block)
+    let changed = write_entry(
+        &validated_path,
+        &assemble(&block, &imports, &content),
+        &disk_content,
+    )
+    .map_err(|e| format!("Failed to write file: {e}"))?;
+    Ok(match changed {
+        Some(content) => Saved::ChangedOnDisk { content },
+        None => Saved::Written { frontmatter: block },
+    })
 }
 
 #[tauri::command]
@@ -747,8 +781,10 @@ mod tests {
         fs::write(&path, &texts[0]).unwrap();
         std::thread::scope(|scope| {
             scope.spawn(|| {
+                // Each write over the text the last one wrote
                 for i in 0..50 {
-                    write_entry(&path, &texts[i % 2]).unwrap();
+                    let changed = write_entry(&path, &texts[(i + 1) % 2], &texts[i % 2]);
+                    assert_eq!(changed.unwrap(), None);
                 }
             });
             for _ in 0..200 {
@@ -1053,6 +1089,7 @@ mod tests {
                 string(&file),
                 Some(frontmatter.clone()),
                 parsed.raw_frontmatter,
+                parsed.content.clone(),
                 parsed.content,
                 parsed.imports,
                 FrontmatterSchema::default(),
@@ -1063,8 +1100,60 @@ mod tests {
             .unwrap();
 
             assert_eq!(fs::read_to_string(&file).unwrap(), saved, "{name}");
-            assert_eq!(written, block, "{name}");
+            assert_eq!(
+                written,
+                Saved::Written {
+                    frontmatter: block.to_string()
+                },
+                "{name}"
+            );
         }
+    }
+
+    #[tokio::test]
+    async fn saves_only_over_the_body_the_editor_last_had() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("post.md");
+        let save = |body: &str, disk_content: &str| {
+            save_markdown_content(
+                string(&file),
+                None,
+                "---\ntitle: Post\n---".to_string(),
+                body.to_string(),
+                disk_content.to_string(),
+                String::new(),
+                FrontmatterSchema::default(),
+                false,
+                string(dir.path()),
+            )
+        };
+
+        // A file that's gone is written
+        assert!(matches!(
+            save("Mine.\n", "Before.\n").await.unwrap(),
+            Saved::Written { .. }
+        ));
+
+        // Changed on disk since: nothing is written, and the body there comes back
+        fs::write(&file, "---\ntitle: Elsewhere\n---\n\nTheirs.\n").unwrap();
+        assert_eq!(
+            save("Mine again.\n", "Mine.\n").await.unwrap(),
+            Saved::ChangedOnDisk {
+                content: "Theirs.\n".to_string()
+            }
+        );
+        assert!(fs::read_to_string(&file).unwrap().ends_with("Theirs.\n"));
+
+        // Only the body counts: the frontmatter changed there too, and is
+        // written over, as the editor holds it
+        assert!(matches!(
+            save("Mine and theirs.\n", "Theirs.\n").await.unwrap(),
+            Saved::Written { .. }
+        ));
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            "---\ntitle: Post\n---\n\nMine and theirs.\n"
+        );
     }
 
     #[test]

@@ -135,22 +135,26 @@ describe('useEditorFileContent', () => {
     })
   })
 
-  it('keeps unsaved edits when the file changes on disk', async () => {
+  it('merges a change to the body on disk into unsaved edits, keeping their frontmatter', async () => {
+    onDisk = { ...fromDisk('title: Hello', 'Hello'), content: 'One two.\n' }
     await loadFile()
     const editing = {
       isDirty: true,
-      editorContent: 'Unsaved words',
       frontmatter: { title: 'Mine' },
       rawFrontmatter: 'title: Hello',
     }
-    useEditorStore.setState(editing)
+    useEditorStore.setState({ ...editing, editorContent: 'One two.\nMine.\n' })
 
     await readAgain({
       ...fromDisk('title: Theirs', 'Theirs'),
-      content: 'Theirs',
+      content: 'One three.\n',
     })
 
-    expect(useEditorStore.getState()).toMatchObject(editing)
+    expect(useEditorStore.getState()).toMatchObject({
+      ...editing,
+      editorContent: 'One three.\nMine.\n',
+      diskContent: 'One three.\n',
+    })
   })
 
   it('ignores a read from before the last save, then takes the next one', async () => {

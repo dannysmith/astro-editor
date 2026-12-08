@@ -21,6 +21,8 @@ import { isBackToBaseline } from '../../lib/files/frontmatter-baseline'
 import { openProjectForLink } from '../../lib/projects/actions'
 import { renameUnderWay } from '../../lib/files/rename'
 import { queueWrite } from '../../lib/files/write-queue'
+import { followDisk, merge } from '../../lib/editor/disk-sync'
+import { entrySaved } from '../../lib/editor/extensions/outside-changes'
 
 /**
  * Saves the open file: writes its body, imports and frontmatter (edited
@@ -39,6 +41,7 @@ async function saveCurrentFile(
   const {
     currentFile,
     editorContent,
+    diskContent,
     frontmatter,
     rawFrontmatter,
     frontmatterBaseline,
@@ -103,21 +106,43 @@ async function saveCurrentFile(
         ? frontmatterBaseline.raw
         : rawFrontmatter
 
-    const result = await queueWrite(() =>
-      commands.saveMarkdownContent(
-        path,
-        writeValues ? (frontmatter as Record<string, JsonValue>) : null,
-        text,
-        editorContent,
-        imports,
-        frontmatterSchema(fields ?? []),
-        reorderFrontmatter,
-        projectPath
+    // The body is written only over the base, the body the editor last had
+    // from the file. If the body there is anything else, it changed on disk:
+    // it's merged in (into the editor, if the file is still open) and the
+    // merge is written instead. Frontmatter and imports are written as held
+    let content = editorContent
+    let base = diskContent
+    let block: string | null = null
+    for (let attempt = 1; block === null; attempt++) {
+      if (attempt > 3) throw new Error('it kept changing on disk')
+      const result = await queueWrite(() =>
+        commands.saveMarkdownContent(
+          path,
+          writeValues ? (frontmatter as Record<string, JsonValue>) : null,
+          text,
+          content,
+          base,
+          imports,
+          frontmatterSchema(fields ?? []),
+          reorderFrontmatter,
+          projectPath
+        )
       )
-    )
-    if (result.status === 'error') {
-      throw new Error(result.error)
+      if (result.status === 'error') {
+        throw new Error(result.error)
+      }
+      if (result.data.kind === 'written') {
+        block = result.data.frontmatter
+      } else if (useEditorStore.getState().openGeneration === openGeneration) {
+        followDisk(result.data.content)
+        content = useEditorStore.getState().editorContent
+        base = result.data.content
+      } else {
+        content = merge(base, content, result.data.content)
+        base = result.data.content
+      }
     }
+    entrySaved(currentFile.path)
 
     // If a file was opened during the save (openFile saves the outgoing file),
     // the store now holds that file's state: leave it alone. That includes
@@ -132,7 +157,7 @@ async function saveCurrentFile(
       // Only mark as clean if content hasn't changed during save (race condition protection)
       // Check the body, imports and frontmatter to avoid dropping unsaved edits
       const contentUnchanged =
-        currentState.editorContent === editorContent &&
+        currentState.editorContent === content &&
         currentState.imports === imports
       const frontmatterUnchanged =
         JSON.stringify(currentState.frontmatter) === JSON.stringify(frontmatter)
@@ -146,7 +171,8 @@ async function saveCurrentFile(
         lastSaveTimestamp: Date.now(),
         // What's on disk now. A load that brings anything else is a change
         // made outside the app (see useEditorFileContent)
-        rawFrontmatter: result.data,
+        rawFrontmatter: block,
+        diskContent: content,
         // Edits made during the save start the clock again
         dirtySince: stillDirty ? Date.now() : null,
       })

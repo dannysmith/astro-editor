@@ -1,8 +1,13 @@
 import { history, redo, undo } from '@codemirror/commands'
-import { EditorState, type TransactionSpec } from '@codemirror/state'
+import {
+  EditorState,
+  Transaction,
+  type TransactionSpec,
+} from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { describe, expect, it } from 'vitest'
 import { makeEditor } from '@/test/editor'
+import { diskChange } from '../../disk-sync'
 import { forgetRecord, moveRecord, storedRecord, storeRecord } from './records'
 import {
   acceptAll,
@@ -18,7 +23,6 @@ import {
   textOf,
   type Span,
 } from './state'
-import { type DiffPart, proseDiff } from './word-diff'
 
 /** A state whose document is `doc`, with `accepted` as its accepted text */
 function changed(accepted: string, doc: string, mine: Span[] = []) {
@@ -371,6 +375,63 @@ describe('accepting, reverting and undo', () => {
   })
 })
 
+describe('changes on disk', () => {
+  /** A view of `doc` with nothing changed yet, with undo */
+  function view(doc: string) {
+    return makeEditor(doc, {
+      extensions: [history(), changesField, acceptedHistory],
+    })
+  }
+
+  /** Replaces the first `text` as a change on disk does */
+  function onDisk(view: EditorView, text: string, insert: string) {
+    const from = view.state.doc.toString().indexOf(text)
+    view.dispatch({
+      changes: { from, to: from + text.length, insert },
+      annotations: [diskChange.of(true), Transaction.addToHistory.of(false)],
+    })
+  }
+
+  it('marks a change against the text from before it, and adds up changes in a row', () => {
+    const editor = view('A cat sat. It was fine.\n')
+    onDisk(editor, 'cat', 'dog')
+    onDisk(editor, 'fine', 'good')
+    expect(marked(editor.state)).toEqual(['dog', 'good'])
+    expect(editor.state.field(changesField).accepted?.toString()).toBe(
+      'A cat sat. It was fine.\n'
+    )
+  })
+
+  it("never marks the writer's unsaved typing from before it", () => {
+    const editor = view('A cat sat.\n')
+    editor.dispatch({ changes: { from: 10, insert: ' Mine.' } })
+    onDisk(editor, 'cat', 'dog')
+    expect(marked(editor.state)).toEqual(['dog'])
+  })
+
+  it('marks what it writes inside the writer’s words', () => {
+    const editor = view('A cat sat.\n')
+    onDisk(editor, 'cat', 'dog')
+    const dog = editor.state.doc.toString().indexOf('dog')
+    editor.dispatch({ changes: { from: dog, to: dog + 3, insert: 'my own' } })
+    expect(marked(editor.state)).toEqual([])
+    onDisk(editor, 'own', 'new')
+    expect(marked(editor.state)).toEqual(['new'])
+  })
+
+  it('leaves it marked when undoing the writer’s edits from before it', () => {
+    const editor = view('A cat sat. It was fine.\n')
+    onDisk(editor, 'cat', 'dog')
+    acceptChange(editor, editor.state.field(changesField).changes[0]!)
+    onDisk(editor, 'fine', 'good')
+    expect(marked(editor.state)).toEqual(['good'])
+
+    undo(editor)
+    expect(marked(editor.state)).toEqual(['dog', 'good'])
+    expect(editor.state.doc.toString()).toBe('A dog sat. It was good.\n')
+  })
+})
+
 describe('outside changes over time', () => {
   it("carries the writer's words through a later change elsewhere", () => {
     const before = 'The hound sat.\n\nIt was fine.\n'
@@ -408,26 +469,5 @@ describe('outside changes over time', () => {
     expect(localStorage.getItem('outside-changes:/site/c.md')).toBeNull()
     forgetRecord('/site/b.md')
     expect(storedRecord('/site/b.md')).toBeNull()
-  })
-})
-
-describe('the prose diff', () => {
-  /** The texts a diff goes between, put back together from its parts */
-  const sides = (parts: DiffPart[]) => [
-    parts.map(p => (p.type === 'added' ? '' : p.text)).join(''),
-    parts.map(p => (p.type === 'removed' ? '' : p.text)).join(''),
-  ]
-
-  it('keeps every word when the texts have more distinct lines than it can tell apart', () => {
-    const lines = (word: string) =>
-      Array.from({ length: 70_000 }, (_, i) => `${word} ${i}\n`).join('')
-    const before = lines('old')
-    const after = lines('new')
-    expect(sides(proseDiff(before, after))).toEqual([before, after])
-  })
-
-  it('tells apart runs that would join into the same text', () => {
-    expect(sides(proseDiff('a', 'b\0c'))).toEqual(['a', 'b\0c'])
-    expect(sides(proseDiff('a\0b', 'c'))).toEqual(['a\0b', 'c'])
   })
 })
