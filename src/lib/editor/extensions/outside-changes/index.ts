@@ -35,9 +35,10 @@ import { outsideChangesOn, readOutsideChanges } from './settings'
 import {
   type Accepted,
   acceptedHistory,
-  carryMine,
+  carried,
   changesField,
   isCaret,
+  keptChanges,
   markedSpans,
   setAccepted,
   textOf,
@@ -83,11 +84,12 @@ function decorations(state: EditorState): DecorationSet {
 
 /** An entry's record, from what the editor holds */
 function recordOf(state: EditorState): EntryRecord {
-  const { accepted, mine } = state.field(changesField)
+  const value = state.field(changesField)
   return {
     doc: state.doc.toString(),
-    accepted: accepted?.toString() ?? null,
-    mine,
+    accepted: value.accepted?.toString() ?? null,
+    changes: keptChanges(value),
+    mine: value.mine,
   }
 }
 
@@ -116,10 +118,12 @@ function restoredAccepted(path: string, content: string): Accepted {
   const record = leftUnsaved.get(path) ?? storedRecord(path)
   leftUnsaved.delete(path)
   if (!record) return { accepted: null, mine: [] }
-  return {
+  const kept = {
     accepted: textOf(record.accepted ?? record.doc),
-    mine: carryMine(record.mine, record.doc, content),
+    mine: record.mine,
+    changes: record.changes,
   }
+  return carried(kept, record.doc, content)
 }
 
 /**

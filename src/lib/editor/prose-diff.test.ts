@@ -15,9 +15,4 @@ describe('the prose diff', () => {
     const after = lines('new')
     expect(sides(proseDiff(before, after))).toEqual([before, after])
   })
-
-  it('tells apart runs that would join into the same text', () => {
-    expect(sides(proseDiff('a', 'b\0c'))).toEqual(['a', 'b\0c'])
-    expect(sides(proseDiff('a\0b', 'c'))).toEqual(['a\0b', 'c'])
-  })
 })

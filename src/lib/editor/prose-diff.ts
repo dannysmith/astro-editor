@@ -1,3 +1,4 @@
+import { ChangeSet } from '@codemirror/state'
 import DiffMatchPatch from 'diff-match-patch'
 
 /** A stretch of the diff: text in both, only in `before`, or only in `after` */
@@ -6,16 +7,14 @@ export interface DiffPart {
   text: string
 }
 
-/** A character that's part of a word, as the word diff splits them */
-export const WORD_CHAR = /[\p{L}\p{N}’'_-]/u
-
 const lineDiff = new DiffMatchPatch()
 lineDiff.Diff_Timeout = 0
 
 const wordDiffer = new DiffMatchPatch()
-// A long rewritten paragraph can take dmp a second to diff minimally, and the
-// diff runs as the writer types. Past this it settles for a coarser diff,
-// which may mark a few unchanged words in a heavily rewritten paragraph
+// A long rewritten paragraph can take dmp a second to diff minimally, and a
+// change on disk can arrive while the writer types. Past this it settles for
+// a coarser diff, which may mark a few unchanged words in a heavily rewritten
+// paragraph
 wordDiffer.Diff_Timeout = 0.05
 
 // Lines and line breaks, for the paragraph pass
@@ -74,30 +73,12 @@ function tokenDiff(
 }
 
 /**
- * The word diffs of recent runs of changed lines. Typing changes one run, so
- * the rest of a heavily changed document comes from here
- */
-const runDiffs = new Map<string, Map<string, DiffPart[]>>()
-let cachedRuns = 0
-
-/**
  * Diffs two texts word by word, then merges small equalities with semantic
  * cleanup, so a rewritten sentence reads as one replacement rather than
  * dozens of fragments, while a fixed typo stays one word
  */
-function wordDiff(before: string, after: string): DiffPart[] {
-  const cached = runDiffs.get(before)?.get(after)
-  if (cached) return cached
-  const parts = tokenDiff(wordDiffer, before, after, WORD, true)
-  if (cachedRuns > 200) {
-    runDiffs.clear()
-    cachedRuns = 0
-  }
-  const afters = runDiffs.get(before) ?? new Map<string, DiffPart[]>()
-  runDiffs.set(before, afters.set(after, parts))
-  cachedRuns++
-  return parts
-}
+const wordDiff = (before: string, after: string) =>
+  tokenDiff(wordDiffer, before, after, WORD, true)
 
 /**
  * Diffs prose: lines (paragraphs) first, then word by word within each run of
@@ -125,4 +106,27 @@ export function proseDiff(before: string, after: string): DiffPart[] {
   }
   flush()
   return parts
+}
+
+/**
+ * The changes that turn `before` into `after`, word by word, as CodeMirror
+ * changes. Each run of the diff is one replacement, so where two sets of
+ * changes replaced the same words, mapping one over the other keeps them in
+ * order
+ */
+export function proseChanges(before: string, after: string): ChangeSet {
+  const specs: { from: number; to: number; insert: string }[] = []
+  let pos = 0
+  let run: (typeof specs)[number] | null = null
+  for (const { type, text } of proseDiff(before, after)) {
+    if (type === 'same') {
+      run = null
+      pos += text.length
+      continue
+    }
+    if (!run) specs.push((run = { from: pos, to: pos, insert: '' }))
+    if (type === 'added') run.insert += text
+    else run.to = pos += text.length
+  }
+  return ChangeSet.of(specs, before.length)
 }

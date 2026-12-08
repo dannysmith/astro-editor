@@ -51,24 +51,26 @@ The same words in this doc, the code and the UI:
 
 ## How it works now
 
-This is what phases 1 to 3 built. Phase 4 changes how marks follow typing; update this section as it lands.
+This is what phases 1 to 4 built.
 
-**Store text, not marks.** For each entry there's the accepted text, plus the writer's own spans. Every mark is worked out from a diff of the accepted text against the document, so marks never go into the file and can't drift.
+**Store text, not marks.** For each entry there are the changes: where the document differs from the accepted text, each kept with the accepted text it replaced. The accepted text is the document with those put back, and the marks are worked out from the changes, so marks never go into the file and can't drift.
 
-- **An outside change** to the open entry comes into the editor as edits, merged into any unsaved ones (`lib/editor/disk-sync.ts`, described in `docs/developer/saving-and-loading.md`). The text the editor held before it becomes the accepted text (unless there already is one, so several changes in a row add up), and the writer's spans follow it, without what it wrote over. It stays out of the undo history, so undo still reaches the writer's edits from before it.
-- **The writer's typing** is accepted as they type (mapped through the diff), so it's never marked.
-- **Typing over changed text**, typing a word directly against a changed word (a diff would join them), typing where the writer has just deleted changed text, and carrying on from any of those, is kept as the writer's own spans instead, since a diff can't say where those words would go in the accepted text. Retyped text comes out unmarked, as in iA.
-- **A change with nothing left marked** (every word retyped or deleted, or only whitespace changed) is accepted by itself.
-- **Accept** copies a change's text into the accepted text. **Revert** copies the accepted text back into the document, over the whole change, as a normal edit that saves. Both work on exact changes, never line ranges.
-- **Undo** keeps the accepted text in step, so undoing Accept, Revert, or typing over a changed word marks it again. The accepted text is a CodeMirror `Text`, so the versions in the undo history share their unchanged lines.
-- **Records:** for every entry the writer opens, AE keeps the text on disk as it last had it, and while there are changes not yet accepted, the accepted text and the writer's spans. A record is written only while the editor holds what's on disk (the document is the base): on load, when the base changes, and on accepting. An entry left with unsaved edits is recorded once its save has written them. Opening an entry whose file differs from its record marks the difference, so a change made while AE was closed, or while another entry was open, still shows. Records are in localStorage, kept to about a million characters. Renaming an entry in AE moves its record, and deleting or creating a file forgets it.
+**The changes follow what happens, rather than being diffed again.** CodeMirror says exactly what each edit did, so the diff is only needed for what AE can't see.
+
+- **An outside change** to the open entry comes into the editor as edits, merged into any unsaved ones (`lib/editor/disk-sync.ts`, described in `docs/developer/saving-and-loading.md`). What it changed is added as changes, merged with any change it touches. The text the editor held before it becomes the accepted text (unless there already is one, so several changes in a row add up), and the writer's spans follow it, without what it wrote over. It stays out of the undo history, so undo still reaches the writer's edits from before it.
+- **The writer's typing outside a change, including at its edge,** goes into the accepted text, so it's never marked, and Revert leaves it alone: "big" typed against "dog" isn't part of the change.
+- **An edit inside a change, or across its edge,** stays in it as the writer's own span, stretching the change over the edit. So does typing at a change's edge that carries on from the writer's own text there, so retyping "lay" as "hound" letter by letter stays one span. Retyped text comes out unmarked, as in iA.
+- **An edit that replaces or deletes the whole of a change accepts it**, and a change with nothing left marked (every word retyped, or only whitespace changed) is accepted by itself.
+- **Accept** drops a change, so its text stays. **Revert** puts its accepted text back in the document, over the whole change, as a normal edit that saves.
+- **Undo** puts the changes back as they were, so undoing Accept, Revert, or typing over a changed word marks it again. The accepted text is a CodeMirror `Text`, so the versions in the undo history share their unchanged lines. An undo that reaches past a change on disk finds its kept changes no longer fit, and diffs instead.
+- **Records:** for every entry the writer opens, AE keeps the text on disk as it last had it, and while there are changes not yet accepted, the accepted text, the changes and the writer's spans. A record is written only while the editor holds what's on disk (the document is the base): on load, when the base changes, and on accepting. An entry left with unsaved edits is recorded once its save has written them. An entry opens with its changes as they were; if its file differs from its record, the difference is added as a change on disk would be, so a change made while AE was closed, or while another entry was open, still shows. Records are in localStorage, kept to about a million characters. Renaming an entry in AE moves its record, and deleting or creating a file forgets it.
 - **Off, the feature leaves the editor entirely** (a CodeMirror compartment), and AE forgets every record, since they'd be out of date when it's switched back on.
 
 ### Diffing prose
 
 A character diff turned one rewritten sentence into 42 fragments. The diff (`lib/editor/prose-diff.ts`, which the merge uses too) runs diff-match-patch twice: over lines, then over words within each run of changed lines, with its semantic cleanup. A fixed typo comes out as one word and a rewritten sentence as one block. Diffing lines first stops the cleanup swallowing an untouched paragraph between two edits. Spaces are tokens of one character each, so a space typed next to a change never joins one in it, and text that was only added is split after each blank line, so each inserted paragraph is a change of its own.
 
-The diff runs on every keystroke while there are changes. Each run's word diff is cached, so typing re-diffs only the paragraph being edited: about 1.5 ms a key in a rewritten 8,000-word entry.
+The diff runs for each change on disk, when an entry opens with a changed file, and for an undo whose changes no longer fit; never per keystroke. Typing costs work in proportion to the number of changes: about 0.4 ms a key in a half-rewritten 8,000-word entry, and 0.06 ms in a single rewritten 25 KB paragraph.
 
 ### How it looks
 
@@ -136,7 +138,7 @@ The rest are dealt with where the code they're about changes:
 
 - Opening an entry whose body is empty doesn't restore its record, and an empty entry opened after another can inherit its marks, with Restore putting the other entry's text into it: fixed in phase 3, where opening an entry always resets the marks
 - A record is written for the entry being left before its save has succeeded: fixed in phase 3, where records follow the base
-- The writer's spans for deleted text are lost on reload, and the line diff runs on every keystroke: phase 4 removes both
+- The writer's spans for deleted text are lost on reload, and the line diff runs on every keystroke: gone in phase 4, which has no spans for deleted text and no diff per keystroke
 - An oversized record evicts every other one, a failed record move interrupts a rename, and switching off forgets records before the setting has saved: phase 5, when records move to app data
 - Changes can't be accepted or reverted from the keyboard, and the tooltip's buttons ignore Enter and Space: phase 5
 
@@ -165,16 +167,16 @@ This phase treats the file on disk like a collaborator, the way CodeMirror appli
 
 The diff runs again on every keystroke, and throws the previous changes away. CodeMirror already says exactly what the writer did; the diff is only needed for what AE can't see. Re-diffing is why the writer's spans need rules about words typed against a change, deleted changed text, and carrying on, and why Revert takes words typed directly against a change. It also lets an edit in one place move marks somewhere else: two rewritten sentences with an untouched one between them are two changes, but trim the middle sentence and the cleanup swallows it, marking the writer's own words and merging the two changes into one (`docs/tasks-todo/temporary/review3-approach.md`, not committed).
 
-- [ ] **Diff only when the accepted text is set as a whole:** opening an entry with a record, and undo or redo. Between those, the changes are kept and mapped through each transaction, like any CodeMirror range set
-- [ ] **A change on disk adds what it changed** as changes, merged with any they touch, from the diff phase 3 already made
-- [ ] **The writer's edits follow one set of rules.** Typing at a change's edge is outside it, so it goes into the accepted text and Revert leaves it alone. An edit inside a change stays in it, as the writer's own span. An edit across a change's edge stretches the change over it. A change whose text is all the writer's own, or the same as its accepted text, is accepted
-- [ ] **The writer's spans shrink to typing inside a change.** `joinsWord`, the empty spans for deleted text, and the carrying-on rule go
-- [ ] **Undo and redo restore the accepted text and the writer's spans as they were, and diff again.** A saved list of changes could miss changes on disk that arrived after it, but once there's accepted text, changes on disk don't touch it, so restoring it is safe. Edits made while there's no accepted text save nothing to restore: undoing one is an edit like any other
-- [ ] **Records stay as they are** (the accepted text and spans), since opening an entry diffs again
-- [ ] **Property tests** (fast-check) with random text, changes on disk and writer edits, checking that: text the writer typed is never marked; an edit outside a change leaves the other changes as they were; Accept all leaves the accepted text equal to the document; reverting everything leaves the document equal to the accepted text; undoing back to the load gives the load's marks; and storing a record and reopening the same text gives the same marks
-- [ ] **Performance:** work per keystroke in proportion to the number of changes, not the length of the entry. Drop the word diff cache if nothing needs it. Check typing in a rewritten 8,000-word entry and a single rewritten 25 KB paragraph
-- [ ] **If this ends up as more code and more rules than what it replaces, stop** and keep re-diffing, with the property tests
-- [ ] Update "How it works now" above
+- [x] **Diff only when the changes can't be known otherwise:** a change on disk, an entry opening whose file changed since its record, and an undo whose kept changes no longer fit. Between those, the changes are kept and follow each transaction
+- [x] **A change on disk adds what it changed** as changes, merged with any they touch, from the diff phase 3 already made
+- [x] **The writer's edits follow one set of rules.** Typing at a change's edge is outside it, so it goes into the accepted text and Revert leaves it alone. An edit inside a change stays in it, as the writer's own span. An edit across a change's edge stretches the change over it. A change whose text is all the writer's own, or the same as its accepted text, is accepted
+- [x] **The writer's spans shrink to typing inside a change.** `joinsWord`, the empty spans for deleted text and `carryMine` go. The carrying-on rule stays in a narrow form: typing at a change's edge stays in it only where the writer's own text in it ends there, or retyping the end of a change letter by letter would leave the letters after the first outside it, and Revert would leave them behind
+- [x] **Undo and redo put back the changes as they were,** kept with the accepted text in the history, rather than diffing again: a diff would join words typed against a change to it. They're used only if they still fit the document; an undo past a change on disk diffs instead. The history maps what it holds through each change on disk as if it were in the document then, so the effect isn't mapped at all, which also fixed undo past a change on disk throwing
+- [x] **Records keep the changes too,** for the same reason: an entry opens with its changes as they were, and a change on disk since its record is added as one would be (`carried`)
+- [x] **Property tests** (fast-check) with random text, changes on disk and writer edits, checking that: text the writer typed is never marked; an edit outside a change leaves the other changes as they were; Accept all leaves the accepted text equal to the document; reverting everything leaves the document equal to the accepted text; undoing back to the load gives the load's marks; and storing a record and reopening the same text gives the same marks
+- [x] **Performance:** work per keystroke in proportion to the number of changes, not the length of the entry. Drop the word diff cache if nothing needs it. Check typing in a rewritten 8,000-word entry and a single rewritten 25 KB paragraph
+- [x] **If this ends up as more code and more rules than what it replaces, stop** and keep re-diffing, with the property tests. It came out about 75 lines longer (with the diff cache gone), with fewer rules, each of which gives the same answer for the same edit; the property tests hold over 300 random runs each. Kept
+- [x] Update "How it works now" above
 
 ### Phase 5: Ready for a pre-release
 

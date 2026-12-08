@@ -12,8 +12,9 @@ import { forgetRecord, moveRecord, storedRecord, storeRecord } from './records'
 import {
   acceptAll,
   acceptChange,
+  type Accepted,
   acceptedHistory,
-  carryMine,
+  carried,
   changeAt,
   changesField,
   markedSpans,
@@ -147,20 +148,27 @@ describe("the writer's typing next to outside changes", () => {
     )
   })
 
-  it('marks only the changed word when a word is typed against it', () => {
+  it('keeps a word typed against a changed word out of the change', () => {
     let state = changed('A cat sat.\n', 'A dog sat.\n')
-    state = typeKeys(cursorAfter(state, 'A '), 'big ')
+    state = typeKeys(cursorAfter(state, 'A '), 'big')
     expect(marked(state)).toEqual(['dog'])
-    expect(state.field(changesField).accepted?.toString()).toBe('A cat sat.\n')
+    // So reverting the change keeps it
+    expect(state.field(changesField).accepted?.toString()).toBe(
+      'A bigcat sat.\n'
+    )
   })
 
-  it("merges the writer's spans as they type", () => {
+  it("carries on the writer's own text in a change as they type", () => {
     let state = changed(
       'The cat sat on the mat.\n',
       'The dog lay on the rug.\n'
     )
-    state = typeKeys(typeOver(state, 'dog lay', 'h'), 'ound sat')
+    state = typeKeys(typeOver(state, 'lay', 'h'), 'ound')
     expect(state.field(changesField).mine).toHaveLength(1)
+    expect(marked(state)).toEqual(['dog', 'rug'])
+    expect(state.field(changesField).accepted?.toString()).toBe(
+      'The cat sat on the mat.\n'
+    )
   })
 })
 
@@ -433,20 +441,32 @@ describe('changes on disk', () => {
 })
 
 describe('outside changes over time', () => {
+  /** The marks once `kept`, for an entry whose text was `before`, opens as `after` */
+  function opened(kept: Accepted, before: string, after: string) {
+    const state = EditorState.create({ doc: after, extensions: changesField })
+    return marked(
+      state.update({ effects: setAccepted.of(carried(kept, before, after)) })
+        .state
+    )
+  }
+
   it("carries the writer's words through a later change elsewhere", () => {
-    const before = 'The hound sat.\n\nIt was fine.\n'
-    const after = 'The hound sat.\n\nIt was good.\n'
-    const mine = [{ from: 4, to: 9 }]
-    expect(carryMine(mine, before, after)).toEqual(mine)
+    const kept = {
+      accepted: textOf('The cat sat.\n\nIt was fine.\n'),
+      mine: [{ from: 8, to: 13 }],
+    }
+    const before = 'The big hound sat.\n\nIt was fine.\n'
+    const after = 'The big hound sat.\n\nIt was good.\n'
+    expect(opened(kept, before, after)).toEqual(['big', 'good'])
   })
 
   it('marks what a later change writes inside the writer’s words', () => {
-    const mine = carryMine(
-      [{ from: 0, to: 13 }],
-      'My own words.\n',
-      'My new words.\n'
-    )
-    expect(marked(changed('Old text.\n', 'My new words.\n', mine))).toEqual([
+    const kept = {
+      accepted: textOf('Old text.\n'),
+      mine: [{ from: 4, to: 17 }],
+    }
+    expect(opened(kept, 'New my own words.\n', 'New my new words.\n')).toEqual([
+      'New',
       'new',
     ])
   })

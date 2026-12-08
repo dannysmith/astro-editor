@@ -1,18 +1,27 @@
 /**
- * An entry's outside changes. Everything is worked out from two things: the
- * accepted text (the entry's text as the writer last accepted it) and the
- * writer's own spans. The changes are a diff of the accepted text against
- * the document.
+ * An entry's outside changes: where the document differs from the accepted
+ * text (the entry as the writer last accepted it), each kept with the
+ * accepted text it replaced. The accepted text is the document with those
+ * put back.
  *
- * The writer's own typing is accepted as they type, so it's never marked.
- * Typing over changed text, against a changed word, where they deleted
- * changed text, or carrying on from any of those, is tracked as the writer's
- * own spans instead (a diff can't tell where in the accepted text those
- * words would go), so retyping changed text makes it the writer's. A change
- * with nothing left marked is accepted by itself. Accepting copies a
- * change's text into the accepted text; reverting copies the accepted text
- * back into the document. Undo takes back either, and keeps the accepted
- * text in step with the writer's own edits.
+ * The changes are found with a diff only when the accepted text is set as a
+ * whole without them: an entry opening with an old record, or an undo whose
+ * kept changes no longer fit. Otherwise they follow each transaction:
+ *
+ * - A change on disk adds what it changed, merged with any change it touches.
+ * - The writer's edits: typing at a change's edge, or anywhere else outside
+ *   one, goes into the accepted text, so it's never marked and Revert leaves
+ *   it alone, unless it carries on from the writer's own text at that edge.
+ *   An edit inside a change stays in it, as the writer's own
+ *   (`mine`), which isn't marked, and one across a change's edge stretches
+ *   the change over it. An edit that replaces or deletes the whole of a
+ *   change accepts it.
+ * - A change with nothing left marked (all the writer's own, or only
+ *   whitespace) is accepted, and one whose text is its accepted text again
+ *   goes.
+ *
+ * Accepting a change drops it, so its text stays; reverting puts its
+ * accepted text back. Undo puts back the changes as they were before.
  *
  * The accepted text is a CodeMirror `Text`, which shares unchanged lines
  * between versions: the undo history holds a version for every edit.
@@ -23,24 +32,24 @@ import {
   Annotation,
   type ChangeDesc,
   ChangeSet,
-  type ChangeSpec,
-  type EditorState,
+  EditorState,
   StateEffect,
   StateField,
   Text,
+  type Transaction,
   type TransactionSpec,
 } from '@codemirror/state'
 import { closeHoverTooltips, type EditorView } from '@codemirror/view'
 import { diskChange } from '../../disk-sync'
 import { fileLoad } from '../../load-document'
-import { type DiffPart, proseDiff, WORD_CHAR } from '../../prose-diff'
+import { type DiffPart, proseChanges, proseDiff } from '../../prose-diff'
 
 export interface Span {
   from: number
   to: number
 }
 
-/** A run of the diff that isn't the same in both texts */
+/** A change as it's shown: where it is in the document and the accepted text */
 export interface Change {
   /** Where it is in the document. Empty for text that was only removed */
   from: number
@@ -50,34 +59,34 @@ export interface Change {
   acceptedTo: number
 }
 
-/** What everything else is worked out from */
+/** A change as it's kept: where it is in the document, and what it replaced */
+export interface KeptChange {
+  from: number
+  to: number
+  /** The accepted text it replaced */
+  removed: string
+}
+
+/** What the changes are worked out from when the accepted text is set */
 export interface Accepted {
   /** The text as the writer last accepted it, or null when nothing changed */
   accepted: Text | null
-  /**
-   * What the writer typed in changed text, in document positions. An empty
-   * span marks where they deleted changed text, so typing there is the
-   * writer's too
-   */
+  /** What the writer typed in changed text, in document positions */
   mine: Span[]
+  /**
+   * The changes, when they're known: used while they still turn the
+   * document back into the accepted text, and found with a diff otherwise
+   */
+  changes?: KeptChange[]
 }
 
-export interface OutsideChanges extends Accepted {
+export interface OutsideChanges {
+  accepted: Text | null
+  mine: Span[]
   changes: Change[]
   /** Paragraphs (lines) with changes not yet accepted, in document order */
   paragraphs: Span[]
 }
-
-/** Sets the accepted text: when an entry opens, on accepting, and on undo */
-export const setAccepted = StateEffect.define<Accepted>({
-  map: ({ accepted, mine }, mapping) => ({
-    accepted,
-    mine: mapSpans(mine, mapping),
-  }),
-})
-
-/** Marks accepting or reverting a change */
-const changeAction = Annotation.define<boolean>()
 
 const NONE: OutsideChanges = {
   accepted: null,
@@ -95,8 +104,38 @@ function mapSpans(spans: Span[], mapping: ChangeDesc): Span[] {
       from: mapping.mapPos(s.from, 1),
       to: mapping.mapPos(s.to, -1),
     }))
-    .filter(s => s.to >= s.from)
+    .filter(s => s.to > s.from)
 }
+
+/**
+ * Kept changes mapped through `mapping`. Text inserted at a change's edges
+ * stays outside it, and where text was only removed, after it
+ */
+function mapKept(changes: KeptChange[], mapping: ChangeDesc): KeptChange[] {
+  return changes.map(c => {
+    if (c.from === c.to) {
+      const at = mapping.mapPos(c.from, -1)
+      return { ...c, from: at, to: at }
+    }
+    const from = mapping.mapPos(c.from, 1)
+    return { ...c, from, to: Math.max(from, mapping.mapPos(c.to, -1)) }
+  })
+}
+
+/**
+ * Sets the accepted text: when an entry opens, on accepting all, and on
+ * undo. Its positions are in the document it's set on, so it isn't mapped:
+ * the undo history would map one it holds through every change on disk
+ * since, as if its positions were in the document then. One whose changes
+ * no longer fit is worked out again (see `restore`)
+ */
+export const setAccepted = StateEffect.define<Accepted>()
+
+/** Accepts or reverts the change at a span: it goes */
+const settle = StateEffect.define<Span>()
+
+/** Marks accepting or reverting a change */
+const changeAction = Annotation.define<boolean>()
 
 /** Spans in order, with any that overlap or touch made one */
 function mergeSpans(spans: Span[]): Span[] {
@@ -124,10 +163,11 @@ function subtract(span: Span, holes: Span[]): Span[] {
   return out
 }
 
-/**
- * The changes in a diff. Text that was only added is split after each blank
- * line, so each inserted paragraph can be accepted or removed on its own
- */
+/** Changes in document order */
+const sorted = <T extends Span>(changes: T[]) =>
+  [...changes].sort((a, b) => a.from - b.from || a.to - b.to)
+
+/** The changes in a diff */
 function changesOf(parts: DiffPart[]): Change[] {
   const changes: Change[] = []
   let current: Change | null = null
@@ -155,39 +195,77 @@ function changesOf(parts: DiffPart[]): Change[] {
   return changes
 }
 
-function splitInserted(changes: Change[], doc: Text): Change[] {
+/**
+ * Text that was only added split after each blank line, so each inserted
+ * paragraph can be accepted or removed on its own
+ */
+function splitInserted(changes: KeptChange[], doc: Text): KeptChange[] {
   return changes.flatMap(c => {
-    if (c.acceptedFrom !== c.acceptedTo) return [c]
-    const pieces: Change[] = []
+    if (c.removed !== '') return [c]
+    const pieces: KeptChange[] = []
     let from = c.from
     for (const blank of doc.sliceString(c.from, c.to).matchAll(/\n{2,}/g)) {
       const end = c.from + blank.index + blank[0].length
       if (end === c.to) break
-      pieces.push({ ...c, from, to: end })
+      pieces.push({ from, to: end, removed: '' })
       from = end
     }
-    pieces.push({ ...c, from, to: c.to })
+    pieces.push({ from, to: c.to, removed: '' })
     return pieces
   })
 }
 
-/** The changes that turn the document back into the accepted text */
-function toAccepted(changes: Change[], accepted: Text, docLength: number) {
-  return ChangeSet.of(
-    changes.map(c => ({
-      from: c.from,
-      to: c.to,
-      insert: accepted.sliceString(c.acceptedFrom, c.acceptedTo),
-    })),
-    docLength
-  )
+/** The changes from `accepted` to `doc`, by a diff */
+function diffed(accepted: Text, doc: Text): KeptChange[] {
+  const before = accepted.toString()
+  const after = doc.toString()
+  if (before === after) return []
+  const changes = changesOf(proseDiff(before, after)).map(c => ({
+    from: c.from,
+    to: c.to,
+    removed: before.slice(c.acceptedFrom, c.acceptedTo),
+  }))
+  return splitInserted(changes, doc)
+}
+
+/** `doc` with the accepted text of `changes` (in order) put back */
+const putBack = (changes: KeptChange[], doc: Text) =>
+  ChangeSet.of(
+    changes.map(c => ({ from: c.from, to: c.to, insert: c.removed })),
+    doc.length
+  ).apply(doc)
+
+/** Whether `changes` are in order, in `doc`, and turn it into `accepted` */
+function fits(changes: KeptChange[], doc: Text, accepted: Text): boolean {
+  let pos = 0
+  for (const c of changes) {
+    if (c.from < pos || c.to < c.from || c.to > doc.length) return false
+    pos = c.to
+  }
+  return putBack(changes, doc).eq(accepted)
+}
+
+/** The accepted text from `from` to `to`, with `changes` (in order) in it */
+function acceptedBetween(
+  doc: Text,
+  from: number,
+  to: number,
+  changes: KeptChange[]
+): string {
+  let text = ''
+  let pos = from
+  for (const c of changes) {
+    text += doc.sliceString(pos, c.from) + c.removed
+    pos = c.to
+  }
+  return text + doc.sliceString(pos, to)
 }
 
 /**
  * A change's text to mark: without the writer's own spans, split at line
  * breaks, and without whitespace at either end
  */
-export function markedSpans(doc: Text, change: Change, mine: Span[]): Span[] {
+export function markedSpans(doc: Text, change: Span, mine: Span[]): Span[] {
   const out: Span[] = []
   for (const piece of subtract(change, mine)) {
     let start = piece.from
@@ -201,20 +279,15 @@ export function markedSpans(doc: Text, change: Change, mine: Span[]): Span[] {
   return out
 }
 
-/**
- * Text that was removed, or replaced only by whitespace, shows as a caret,
- * unless it was whitespace itself
- */
-export function isCaret(change: Change, accepted: Text, doc: Text): boolean {
-  return (
-    doc.sliceString(change.from, change.to).trim() === '' &&
-    accepted.sliceString(change.acceptedFrom, change.acceptedTo).trim() !== ''
-  )
-}
+/** Text removed, or replaced only by whitespace, unless it was whitespace */
+const removal = (text: string, removed: string) =>
+  text.trim() === '' && removed.trim() !== ''
 
-function hasMarks(change: Change, accepted: Text, doc: Text, mine: Span[]) {
-  return (
-    isCaret(change, accepted, doc) || markedSpans(doc, change, mine).length > 0
+/** Whether a change shows as a caret: text was removed there */
+export function isCaret(change: Change, accepted: Text, doc: Text): boolean {
+  return removal(
+    doc.sliceString(change.from, change.to),
+    accepted.sliceString(change.acceptedFrom, change.acceptedTo)
   )
 }
 
@@ -250,136 +323,207 @@ function markedParagraphs(
 }
 
 /**
- * The outside changes in `doc` since `accepted`. Changes with nothing left
- * marked are accepted by themselves: the writer has retyped or deleted every
- * changed word in them, or they're only whitespace.
+ * The outside changes in `doc` from its kept changes, without those whose
+ * text is their accepted text again, and accepting those with nothing left
+ * marked: the writer has retyped or deleted every changed word in them, or
+ * they're only whitespace.
  */
-function findChanges(
-  given: Text | null,
-  doc: Text,
-  mine: Span[]
-): OutsideChanges {
-  if (given === null) return NONE
-  const text = doc.toString()
-  const diff = (from: Text) => {
-    const fromText = from.toString()
-    if (fromText === text) return null
-    return splitInserted(changesOf(proseDiff(fromText, text)), doc)
-  }
-  let accepted = given
-  let changes = diff(accepted)
-  if (!changes) return NONE
-  const done = changes.filter(c => !hasMarks(c, given, doc, mine))
-  if (done.length > 0) {
-    // From the end, so earlier positions in the accepted text stay valid
-    for (const c of done.reverse()) {
-      accepted = accepted.replace(
-        c.acceptedFrom,
-        c.acceptedTo,
-        doc.slice(c.from, c.to)
-      )
+function build(doc: Text, kept: KeptChange[], mine: Span[]): OutsideChanges {
+  const spans = mergeSpans(mine)
+  const live = sorted(kept).filter(c => {
+    const text = doc.sliceString(c.from, c.to)
+    if (text === c.removed) return false
+    return removal(text, c.removed) || markedSpans(doc, c, spans).length > 0
+  })
+  if (live.length === 0) return NONE
+  const accepted = putBack(live, doc)
+  let offset = 0
+  const changes = live.map(c => {
+    const acceptedFrom = c.from + offset
+    offset += c.removed.length - (c.to - c.from)
+    return {
+      from: c.from,
+      to: c.to,
+      acceptedFrom,
+      acceptedTo: acceptedFrom + c.removed.length,
     }
-    changes = diff(accepted)
-    if (!changes) return NONE
+  })
+  const own = spans.filter(s =>
+    changes.some(c => s.from < c.to && c.from < s.to)
+  )
+  return {
+    accepted,
+    mine: own,
+    changes,
+    paragraphs: markedParagraphs(doc, accepted, changes, own),
   }
-  const paragraphs = markedParagraphs(doc, accepted, changes, mine)
-  return { accepted, mine, changes, paragraphs }
 }
 
-/** Whether `text` typed at `pos`, against a change, joins a word of it */
-function joinsWord(doc: Text, change: Change, pos: number, text: string) {
-  if (pos === change.from) {
-    return (
-      WORD_CHAR.test(text.slice(-1)) &&
-      WORD_CHAR.test(doc.sliceString(pos, pos + 1))
-    )
-  }
-  return (
-    pos === change.to &&
-    WORD_CHAR.test(text.slice(0, 1)) &&
-    WORD_CHAR.test(doc.sliceString(pos - 1, pos))
+/** The changes as they're kept, for undo and the records */
+export function keptChanges({ accepted, changes }: OutsideChanges) {
+  if (accepted === null) return []
+  return changes.map(c => ({
+    from: c.from,
+    to: c.to,
+    removed: accepted.sliceString(c.acceptedFrom, c.acceptedTo),
+  }))
+}
+
+/**
+ * The changes in `doc` once the accepted text is set as a whole: the kept
+ * changes if they still fit, else a diff. Kept changes that don't fit were
+ * for another document (an undo past a change on disk), and so are the
+ * writer's spans with them
+ */
+function restore({ accepted, mine, changes }: Accepted, doc: Text) {
+  if (accepted === null) return NONE
+  if (!changes) return build(doc, diffed(accepted, doc), mine)
+  if (fits(sorted(changes), doc, accepted)) return build(doc, changes, mine)
+  return build(doc, diffed(accepted, doc), [])
+}
+
+/**
+ * A change on disk: it adds what it changed, merged with the changes it
+ * touches. The text from before it is the accepted text, unless there is
+ * one already, so changes in a row add up. The writer's spans follow it,
+ * without what it wrote over, which is marked
+ */
+function fromDisk(value: OutsideChanges, tr: Transaction): OutsideChanges {
+  const before = tr.startState.doc
+  let groups = keptChanges(value).map(c => ({ ...c, disk: false }))
+  const written: Span[] = []
+  tr.changes.iterChanges((fromA, toA, fromB, toB) => {
+    const touched = groups.filter(g => fromA <= g.to && g.from <= toA)
+    const from = Math.min(fromA, ...touched.map(g => g.from))
+    const to = Math.max(toA, ...touched.map(g => g.to))
+    const removed = acceptedBetween(before, from, to, sorted(touched))
+    groups = [
+      ...groups.filter(g => !touched.includes(g)),
+      { from, to, removed, disk: true },
+    ]
+    if (toB > fromB) written.push({ from: fromB, to: toB })
+  })
+  const changes = groups.map(({ disk, ...c }) =>
+    disk
+      ? {
+          ...c,
+          from: tr.changes.mapPos(c.from, -1),
+          to: tr.changes.mapPos(c.to, 1),
+        }
+      : mapKept([c], tr.changes)[0]!
   )
+  const mine = mapSpans(value.mine, tr.changes).flatMap(s =>
+    subtract(s, written)
+  )
+  return build(tr.state.doc, splitInserted(changes, tr.state.doc), mine)
+}
+
+/**
+ * The writer's edits (`settled` names the change being accepted or
+ * reverted, which goes first). An edit that replaces or deletes the whole of
+ * a change accepts it. An edit inside a change, or across its edge, stays in
+ * it as the writer's own, stretching it over the edit, and so does typing at
+ * its edge that carries on from their own text there. Anything else,
+ * including other typing at a change's edge, goes into the accepted text.
+ */
+function edited(
+  value: OutsideChanges,
+  tr: Transaction,
+  settled: Span[]
+): OutsideChanges {
+  const before = tr.startState.doc
+  let groups = keptChanges(value)
+    .filter(c => !settled.some(s => s.from === c.from && s.to === c.to))
+    .map(c => ({ ...c, startIn: false, endIn: false }))
+  const mine = mapSpans(value.mine, tr.changes)
+  // Typing at an edge of a change where the writer's own text in it ends
+  // carries that on
+  const carriesOn = (g: Span, at: number) =>
+    (at === g.from || at === g.to) &&
+    value.mine.some(s => s.from === at || s.to === at)
+  tr.changes.iterChanges((fromA, toA, fromB, toB) => {
+    groups = groups.filter(g =>
+      g.from < g.to
+        ? !(fromA < toA && fromA <= g.from && g.to <= toA)
+        : !(fromA < g.from && g.from < toA)
+    )
+    const inside = sorted(
+      groups.filter(
+        g =>
+          g.from < g.to &&
+          (fromA === toA
+            ? (g.from < fromA && fromA < g.to) || carriesOn(g, fromA)
+            : fromA < g.to && g.from < toA)
+      )
+    )
+    const first = inside[0]
+    const last = inside.at(-1)
+    if (!first || !last) return
+    const from = Math.min(fromA, first.from)
+    const to = Math.max(toA, last.to)
+    groups = [
+      ...groups.filter(g => !inside.includes(g)),
+      {
+        from,
+        to,
+        removed: acceptedBetween(before, from, to, inside),
+        // Whether what's inserted at its edges, now, is inside it
+        startIn: from === fromA || first.startIn,
+        endIn: to === toA || last.endIn,
+      },
+    ]
+    if (toB > fromB) mine.push({ from: fromB, to: toB })
+  })
+  const changes = groups.map(({ startIn, endIn, ...c }) =>
+    c.from === c.to
+      ? mapKept([c], tr.changes)[0]!
+      : {
+          ...c,
+          from: tr.changes.mapPos(c.from, startIn ? -1 : 1),
+          to: tr.changes.mapPos(c.to, endIn ? 1 : -1),
+        }
+  )
+  return build(tr.state.doc, changes, mine)
 }
 
 export const changesField = StateField.define<OutsideChanges>({
   create: () => NONE,
   update(value, tr) {
     let set: Accepted | undefined
+    const settled: Span[] = []
     for (const effect of tr.effects) {
       if (effect.is(setAccepted)) set = effect.value
+      if (effect.is(settle)) settled.push(effect.value)
     }
-    if (set) return findChanges(set.accepted, tr.state.doc, set.mine)
-    // A change on disk: the text from before it is the accepted text, unless
-    // there is one already, so changes in a row add up. The writer's spans
-    // follow it, without what it wrote over, which is marked
-    if (tr.annotation(diskChange)) {
-      const written: Span[] = []
-      tr.changes.iterChangedRanges((_fromA, _toA, from, to) => {
-        written.push({ from, to })
-      })
-      const mine = mapSpans(value.mine, tr.changes).flatMap(s =>
-        subtract(s, written)
-      )
-      const accepted = value.accepted ?? tr.startState.doc
-      return findChanges(accepted, tr.state.doc, mine)
-    }
-    if (value.accepted === null || !tr.docChanged) return value
+    if (set) return restore(set, tr.state.doc)
+    if (tr.annotation(diskChange)) return fromDisk(value, tr)
+    if (value.accepted === null) return value
+    if (!tr.docChanged && settled.length === 0) return value
     // A load that brings no accepted text of its own
     if (tr.annotation(fileLoad)) return NONE
-
-    const mine = mapSpans(value.mine, tr.changes)
-    let { accepted } = value
-    if (!tr.annotation(changeAction)) {
-      // An edit that deletes or replaces changed text, types against a
-      // changed word, or carries on from the writer's own, makes the new
-      // words the writer's, and only its deletion of text the accepted text
-      // shares reaches it. Everything else is accepted, so it's never marked
-      const startDoc = tr.startState.doc
-      const toApply: ChangeSpec[] = []
-      tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
-        const typed = inserted.toString()
-        const becomesMine =
-          value.changes.some(
-            c =>
-              (fromA < c.to && toA > c.from) ||
-              (fromA === toA &&
-                c.to > c.from &&
-                joinsWord(startDoc, c, fromA, typed))
-          ) || value.mine.some(s => fromA <= s.to && toA >= s.from)
-        if (becomesMine) {
-          mine.push({ from: fromB, to: toB })
-          if (toA > fromA) toApply.push({ from: fromA, to: toA })
-        } else {
-          toApply.push({ from: fromA, to: toA, insert: inserted })
-        }
-      })
-      const length = startDoc.length
-      accepted = ChangeSet.of(toApply, length)
-        .map(toAccepted(value.changes, accepted, length))
-        .apply(accepted)
-    }
-    return findChanges(accepted, tr.state.doc, mergeSpans(mine))
+    return edited(value, tr, settled)
   },
 })
 
 /**
- * The writer's spans carried from an entry's text as AE last had it to its
- * text on disk when it opens: mapped through the change, and cut where the
- * outside change wrote, so its words are marked even inside the writer's
+ * What `kept`, for an entry whose text was `before`, becomes now its text on
+ * disk is `after`: the difference added as a change on disk would add it.
+ * For an entry opening, from its record
  */
-export function carryMine(mine: Span[], before: string, after: string): Span[] {
-  if (mine.length === 0 || before === after) return mine
-  const changes = changesOf(proseDiff(before, after))
-  const mapping = ChangeSet.of(
-    changes.map(c => ({
-      from: c.acceptedFrom,
-      to: c.acceptedTo,
-      insert: after.slice(c.from, c.to),
-    })),
-    before.length
-  )
-  const written = changes.filter(c => c.to > c.from)
-  return mapSpans(mine, mapping).flatMap(s => subtract(s, written))
+export function carried(kept: Accepted, before: string, after: string) {
+  if (before === after) return kept
+  const state = EditorState.create({ doc: before, extensions: changesField })
+    .update({ effects: setAccepted.of(kept) })
+    .state.update({
+      changes: proseChanges(before, after),
+      annotations: diskChange.of(true),
+    }).state
+  const value = state.field(changesField)
+  return {
+    accepted: value.accepted,
+    mine: value.mine,
+    changes: keptChanges(value),
+  }
 }
 
 /**
@@ -415,27 +559,24 @@ export function changeAt(
  * Dispatches accepting or reverting: its own step in the undo history,
  * closing the change's tooltip
  */
-function act(view: EditorView, spec: TransactionSpec) {
-  view.dispatch(spec, {
+function act(
+  view: EditorView,
+  effect: StateEffect<unknown>,
+  spec: TransactionSpec = {}
+) {
+  view.dispatch({
+    ...spec,
     annotations: [changeAction.of(true), isolateHistory.of('full')],
-    effects: closeHoverTooltips,
+    effects: [effect, closeHoverTooltips],
   })
 }
 
-/** Accepts a change: its text goes into the accepted text */
+const settled = (change: Change) =>
+  settle.of({ from: change.from, to: change.to })
+
+/** Accepts a change: it goes, and its text stays */
 export function acceptChange(view: EditorView, change: Change) {
-  const { accepted, mine } = view.state.field(changesField)
-  if (accepted === null) return
-  act(view, {
-    effects: setAccepted.of({
-      accepted: accepted.replace(
-        change.acceptedFrom,
-        change.acceptedTo,
-        view.state.doc.slice(change.from, change.to)
-      ),
-      mine,
-    }),
-  })
+  act(view, settled(change))
 }
 
 /**
@@ -445,7 +586,7 @@ export function acceptChange(view: EditorView, change: Change) {
 export function revertChange(view: EditorView, change: Change) {
   const { accepted } = view.state.field(changesField)
   if (accepted === null) return
-  act(view, {
+  act(view, settled(change), {
     changes: {
       from: change.from,
       to: change.to,
@@ -481,16 +622,16 @@ export function nextParagraph(view: EditorView): boolean {
 /** Accepts every change */
 export function acceptAll(view: EditorView): boolean {
   if (view.state.field(changesField).accepted === null) return false
-  act(view, { effects: setAccepted.of({ accepted: null, mine: [] }) })
+  act(view, setAccepted.of({ accepted: null, mine: [] }))
   view.focus()
   return true
 }
 
 /**
- * Keeps the accepted text in step with undo: undoing an edit, accepting or
- * reverting puts it back as it was before, and redo as it was before the
- * undo. Without this, undoing typing over a changed word would bring the
- * word back as the writer's
+ * Keeps the changes in step with undo: undoing an edit, accepting or
+ * reverting puts them back as they were before, and redo as they were
+ * before the undo. Without this, undoing typing over a changed word would
+ * bring the word back as the writer's
  */
 export const acceptedHistory = invertedEffects.of(tr => {
   const before = tr.startState.field(changesField)
@@ -503,5 +644,11 @@ export const acceptedHistory = invertedEffects.of(tr => {
     !tr.annotation(diskChange) &&
     before.accepted !== null
   if (!edit && !fromHistory && !tr.annotation(changeAction)) return []
-  return [setAccepted.of({ accepted: before.accepted, mine: before.mine })]
+  return [
+    setAccepted.of({
+      accepted: before.accepted,
+      mine: before.mine,
+      changes: keptChanges(before),
+    }),
+  ]
 })

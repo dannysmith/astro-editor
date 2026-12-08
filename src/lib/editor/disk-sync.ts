@@ -22,7 +22,7 @@ import {
 import { useEditorStore } from '@/store/editorStore'
 import { toast } from '@/lib/toast'
 import { getCurrentEditorView } from './editor-view-ref'
-import { proseDiff } from './prose-diff'
+import { proseChanges } from './prose-diff'
 
 /** Marks the transaction that brings a change on disk into the editor */
 export const diskChange = Annotation.define<boolean>()
@@ -30,28 +30,6 @@ export const diskChange = Annotation.define<boolean>()
 interface Range {
   from: number
   to: number
-}
-
-/**
- * The changes that turn `before` into `after`, word by word. Each run of the
- * diff is one replacement, so where both sides replaced the same words,
- * mapping keeps them in order
- */
-function diffChanges(before: string, after: string): ChangeSet {
-  const specs: { from: number; to: number; insert: string }[] = []
-  let pos = 0
-  let run: (typeof specs)[number] | null = null
-  for (const { type, text } of proseDiff(before, after)) {
-    if (type === 'same') {
-      run = null
-      pos += text.length
-      continue
-    }
-    if (!run) specs.push((run = { from: pos, to: pos, insert: '' }))
-    if (type === 'added') run.insert += text
-    else run.to = pos += text.length
-  }
-  return ChangeSet.of(specs, before.length)
 }
 
 const rangesOf = (changes: ChangeSet) => {
@@ -84,9 +62,9 @@ export function mergeChanges(
   editor: string,
   disk: string
 ): { changes: ChangeSet; conflict: boolean } {
-  const theirs = diffChanges(base, disk)
+  const theirs = proseChanges(base, disk)
   if (editor === base) return { changes: theirs, conflict: false }
-  const ours = diffChanges(base, editor)
+  const ours = proseChanges(base, editor)
   // A change on disk the writer's already holds (the same typo fixed, or
   // some of what they typed, saved by an earlier save) is in the editor
   const made: { from: number; to: number; insert: string }[] = []

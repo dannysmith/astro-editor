@@ -10,19 +10,22 @@
  */
 
 import { warn } from '@tauri-apps/plugin-log'
-import type { Span } from './state'
+import type { KeptChange, Span } from './state'
 
 export interface EntryRecord {
   /** The text on disk, as the editor last had it */
   doc: string
   /** The accepted text, or null when there are no changes to accept */
   accepted: string | null
+  /** The changes in `doc`, so they open as they were rather than diffed */
+  changes?: KeptChange[]
   mine: Span[]
 }
 
 interface StoredRecord {
   doc: string
   accepted?: string
+  changes?: KeptChange[]
   mine?: Span[]
   /** When it was written, to drop the oldest first */
   at: number
@@ -43,7 +46,8 @@ function parse(item: string): StoredRecord | null {
       typeof stored.doc === 'string' &&
       typeof stored.at === 'number' &&
       (stored.accepted === undefined || typeof stored.accepted === 'string') &&
-      (stored.mine === undefined || Array.isArray(stored.mine))
+      (stored.mine === undefined || Array.isArray(stored.mine)) &&
+      (stored.changes === undefined || Array.isArray(stored.changes))
     return valid ? (stored as StoredRecord) : null
   } catch {
     return null
@@ -80,13 +84,13 @@ function write(key: string, record: StoredRecord) {
 /** Keeps an entry's record */
 export function storeRecord(
   path: string,
-  { doc, accepted, mine }: EntryRecord
+  { doc, accepted, changes, mine }: EntryRecord
 ) {
   write(
     PREFIX + path,
     accepted === null
       ? { doc, at: Date.now() }
-      : { doc, accepted, mine, at: Date.now() }
+      : { doc, accepted, changes, mine, at: Date.now() }
   )
 }
 
@@ -102,6 +106,7 @@ export function storedRecord(path: string): EntryRecord | null {
   return {
     doc: stored.doc,
     accepted: stored.accepted ?? null,
+    changes: stored.changes,
     mine: stored.mine ?? [],
   }
 }
