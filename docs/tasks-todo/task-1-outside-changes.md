@@ -159,6 +159,7 @@ This phase treats the file on disk like a collaborator, the way CodeMirror appli
 - [x] **Tests:** the merge cases (different places, the same words, the writer deleted what the file changed, the file deleted what the writer is editing), the race where a save starts before the watcher event, a clean entry keeping its cursor and scroll, undo after a change on disk undoing the writer's last edit and leaving the change, and undoing an Accept after a change on disk. Check what undoing an edit in text the file has since rewritten does, and that it can't lose text
 - [x] **A developer doc for files on disk:** move "Auto-save and data safety" out of `editor.md` into `docs/developer/saving-and-loading.md`, add the base and the merge, and point to it from `editor.md`, `architecture-guide.md` and `AGENTS.md` (whose rule "Unsaved edits are never overwritten" gains "changes on disk are merged into them"). This goes in now, not with the feature's docs, since it changes how AE behaves for everyone
 - [x] Update "How it works now" above
+- [x] An adversarial review of the save and merge path (`temporary/review-phase3-bugs.md`, not committed), and fixes: the base is taken as a write runs, it's the body as it reads back, a failed write is undone, reads are ordered by when they started, and a change on disk the writer's edits already hold is made once
 
 ### Phase 4: Marks that follow the writer's edits
 
@@ -206,5 +207,7 @@ Only once we've decided to:
 After the phases above, these remain:
 
 - **Frontmatter and imports** changed on disk while the entry has unsaved edits are written over by the save (see Decisions).
+- **A save's check can read a file another program is halfway through writing** in place (truncating it first, as VS Code and shell redirects do). The watcher waits 500 ms after the last event, but the check doesn't, so the half-written body is merged as a deletion and the rest arrives as an insertion, leaving the writer's edits in that range as a pair side by side. Rare, since it needs a save and an outside write within milliseconds.
+- **A save that's retried after a change on disk** is queued behind anything that came meanwhile, so it can still write after an in-app delete (bringing the file back) or, with two outside changes during a rename, to the old path. Saves could already do this before the retry; the retry makes the window a little longer.
 - **Hard-wrapped prose** reflowed on disk marks the rewrapped lines, and counts each line as a paragraph.
 - **Switching the feature off** forgets every record in one click, with no undo.

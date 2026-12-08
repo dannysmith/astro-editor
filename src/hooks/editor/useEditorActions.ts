@@ -25,6 +25,37 @@ import { followDisk, merge } from '../../lib/editor/disk-sync'
 import { entrySaved } from '../../lib/editor/extensions/outside-changes'
 
 /**
+ * The base of an entry left while its saves were still under way: what the
+ * last of them wrote or merged. The open entry's base is the store's
+ * `diskContent`, but once it's left, the store holds another entry's
+ */
+let leftBase: { generation: number; body: string } | null = null
+
+/**
+ * The base for a write to the entry opened as `generation`, taken as the
+ * write runs: `fallback`, the base when its save started, only if nothing
+ * has written it since
+ */
+function baseOf(generation: number, fallback: string): string {
+  const state = useEditorStore.getState()
+  if (state.openGeneration === generation) return state.diskContent
+  return leftBase?.generation === generation ? leftBase.body : fallback
+}
+
+/**
+ * Sets the base of the entry opened as `generation`, as a save wrote it (the
+ * body as it reads back) or merged it. Reads of the open entry that started
+ * before then are ignored (see useEditorFileContent)
+ */
+function setBase(generation: number, body: string) {
+  if (useEditorStore.getState().openGeneration === generation) {
+    useEditorStore.setState({ diskContent: body, savedBaseAt: Date.now() })
+  } else {
+    leftBase = { generation, body }
+  }
+}
+
+/**
  * Saves the open file: writes its body, imports and frontmatter (edited
  * values spliced into the frontmatter's text, see below), marks it clean if
  * nothing changed meanwhile, and refreshes the queries that show it. On
@@ -106,17 +137,18 @@ async function saveCurrentFile(
         ? frontmatterBaseline.raw
         : rawFrontmatter
 
-    // The body is written only over the base, the body the editor last had
-    // from the file. If the body there is anything else, it changed on disk:
-    // it's merged in (into the editor, if the file is still open) and the
-    // merge is written instead. Frontmatter and imports are written as held
+    // The body is written only over the base, the body AE last read from or
+    // wrote to the file, taken as the write runs, after any earlier save has
+    // landed. If the body there is anything else, it changed on disk: it's
+    // merged in (into the editor, if the file is still open) and the merge
+    // is written instead. Frontmatter and imports are written as held
     let content = editorContent
-    let base = diskContent
     let block: string | null = null
     for (let attempt = 1; block === null; attempt++) {
       if (attempt > 3) throw new Error('it kept changing on disk')
-      const result = await queueWrite(() =>
-        commands.saveMarkdownContent(
+      const { result, base } = await queueWrite(async () => {
+        const base = baseOf(openGeneration, diskContent)
+        const result = await commands.saveMarkdownContent(
           path,
           writeValues ? (frontmatter as Record<string, JsonValue>) : null,
           text,
@@ -127,7 +159,11 @@ async function saveCurrentFile(
           reorderFrontmatter,
           projectPath
         )
-      )
+        if (result.status === 'ok' && result.data.kind === 'written') {
+          setBase(openGeneration, result.data.content)
+        }
+        return { result, base }
+      })
       if (result.status === 'error') {
         throw new Error(result.error)
       }
@@ -135,11 +171,11 @@ async function saveCurrentFile(
         block = result.data.frontmatter
       } else if (useEditorStore.getState().openGeneration === openGeneration) {
         followDisk(result.data.content)
+        setBase(openGeneration, result.data.content)
         content = useEditorStore.getState().editorContent
-        base = result.data.content
       } else {
         content = merge(base, content, result.data.content)
-        base = result.data.content
+        setBase(openGeneration, result.data.content)
       }
     }
     entrySaved(currentFile.path)
@@ -172,7 +208,6 @@ async function saveCurrentFile(
         // What's on disk now. A load that brings anything else is a change
         // made outside the app (see useEditorFileContent)
         rawFrontmatter: block,
-        diskContent: content,
         // Edits made during the save start the clock again
         dirtySince: stillDirty ? Date.now() : null,
       })

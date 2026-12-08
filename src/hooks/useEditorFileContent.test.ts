@@ -157,7 +157,7 @@ describe('useEditorFileContent', () => {
     })
   })
 
-  it('ignores a read from before the last save, then takes the next one', async () => {
+  it('ignores a read that started before a save set the base, then takes the next one', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     onTestFinished(() => {
       vi.useRealTimers()
@@ -165,7 +165,8 @@ describe('useEditorFileContent', () => {
     useEditorStore.setState({
       isLoaded: true,
       editorContent: 'Newer text',
-      lastSaveTimestamp: 2000,
+      diskContent: 'Newer text',
+      savedBaseAt: 2000,
     })
 
     vi.setSystemTime(1000)

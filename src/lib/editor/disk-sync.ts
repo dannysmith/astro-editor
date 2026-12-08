@@ -74,7 +74,8 @@ function meet(a: Range, b: Range): boolean {
 /**
  * Merges what changed on disk into the writer's unsaved edits: the changes
  * that bring `disk`'s edits since `base` into `editor`, which is `base` with
- * the writer's edits. A change both made is made once. Where both changed
+ * the writer's edits. A change the writer's edits already hold (inside one
+ * of theirs, with its text in it) is made once. Where both changed
  * the same words differently, both versions are kept, the writer's first,
  * and `conflict` is set
  */
@@ -86,16 +87,20 @@ export function mergeChanges(
   const theirs = diffChanges(base, disk)
   if (editor === base) return { changes: theirs, conflict: false }
   const ours = diffChanges(base, editor)
-  // A change both made (the same typo fixed) is already in the editor
-  const made = new Set<string>()
+  // A change on disk the writer's already holds (the same typo fixed, or
+  // some of what they typed, saved by an earlier save) is in the editor
+  const made: { from: number; to: number; insert: string }[] = []
   ours.iterChanges((from, to, _fromB, _toB, inserted) => {
-    made.add(`${from}:${to}:${inserted.toString()}`)
+    made.push({ from, to, insert: inserted.toString() })
   })
   const specs: ChangeSpec[] = []
-  theirs.iterChanges((from, to, _fromB, _toB, insert) => {
-    if (!made.has(`${from}:${to}:${insert.toString()}`)) {
-      specs.push({ from, to, insert })
-    }
+  theirs.iterChanges((from, to, _fromB, _toB, inserted) => {
+    const insert = inserted.toString()
+    const held = made.some(
+      change =>
+        change.from <= from && to <= change.to && change.insert.includes(insert)
+    )
+    if (!held) specs.push({ from, to, insert })
   })
   const unmade = ChangeSet.of(specs, base.length)
   const ourRanges = rangesOf(ours)

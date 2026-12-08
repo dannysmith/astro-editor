@@ -1081,9 +1081,12 @@ export type RustToast = {
 export type Saved = 
 /**
  *  Written. `frontmatter` is the frontmatter block written, so the
- *  frontend can tell its own writes from changes made outside the app
+ *  frontend can tell its own writes from changes made outside the app,
+ *  and `content` is the body as it reads back. That isn't the body
+ *  written when it starts with what reads as an MDX import or a
+ *  frontmatter block
  */
-{ kind: "written"; frontmatter: string } | 
+{ kind: "written"; frontmatter: string; content: string } | 
 /**  Not written, since the body changed on disk: this is the body there now */
 { kind: "changedOnDisk"; content: string };
 

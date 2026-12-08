@@ -31,20 +31,28 @@ fn read_entry(path: &Path) -> io::Result<String> {
 /// `saving-and-loading.md`), unless its body on disk is no longer
 /// `disk_content`, the body the editor last had from it. Then it changed on
 /// disk, and writing would lose that change: nothing is written, and the body
-/// on disk is returned for the editor to merge. A file that's gone is written
+/// on disk is returned for the editor to merge. A file that's gone is written.
+/// A write that fails partway is undone where it can be, since writing in
+/// place empties the file first, and what's left would read as a change on
+/// disk that deleted the writer's text
 fn write_entry(path: &Path, text: &str, disk_content: &str) -> io::Result<Option<String>> {
     let _held = ENTRY_IO.lock().unwrap_or_else(PoisonError::into_inner);
-    match std::fs::read_to_string(path) {
-        Ok(current) => {
-            let body = parse_frontmatter(&current, is_mdx(path)).content;
-            if body != disk_content {
-                return Ok(Some(body));
-            }
-        }
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+    let current = match std::fs::read_to_string(path) {
+        Ok(current) => Some(current),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
         Err(e) => return Err(e),
+    };
+    if let Some(current) = &current {
+        let body = parse_frontmatter(current, is_mdx(path)).content;
+        if body != disk_content {
+            return Ok(Some(body));
+        }
     }
-    std::fs::write(path, text)?;
+    std::fs::write(path, text).inspect_err(|_| {
+        if let Some(current) = &current {
+            let _ = std::fs::write(path, current);
+        }
+    })?;
     Ok(None)
 }
 
@@ -513,8 +521,14 @@ pub async fn parse_markdown_content(
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Saved {
     /// Written. `frontmatter` is the frontmatter block written, so the
-    /// frontend can tell its own writes from changes made outside the app
-    Written { frontmatter: String },
+    /// frontend can tell its own writes from changes made outside the app,
+    /// and `content` is the body as it reads back. That isn't the body
+    /// written when it starts with what reads as an MDX import or a
+    /// frontmatter block
+    Written {
+        frontmatter: String,
+        content: String,
+    },
     /// Not written, since the body changed on disk: this is the body there now
     ChangedOnDisk { content: String },
 }
@@ -548,15 +562,15 @@ pub async fn save_markdown_content(
         None => raw_frontmatter,
     };
 
-    let changed = write_entry(
-        &validated_path,
-        &assemble(&block, &imports, &content),
-        &disk_content,
-    )
-    .map_err(|e| format!("Failed to write file: {e}"))?;
+    let text = assemble(&block, &imports, &content);
+    let changed = write_entry(&validated_path, &text, &disk_content)
+        .map_err(|e| format!("Failed to write file: {e}"))?;
     Ok(match changed {
         Some(content) => Saved::ChangedOnDisk { content },
-        None => Saved::Written { frontmatter: block },
+        None => Saved::Written {
+            content: parse_frontmatter(&text, is_mdx(&validated_path)).content,
+            frontmatter: block,
+        },
     })
 }
 
@@ -1103,7 +1117,8 @@ mod tests {
             assert_eq!(
                 written,
                 Saved::Written {
-                    frontmatter: block.to_string()
+                    frontmatter: block.to_string(),
+                    content: parse_frontmatter(saved, is_mdx(&file)).content,
                 },
                 "{name}"
             );
@@ -1153,6 +1168,33 @@ mod tests {
         assert_eq!(
             fs::read_to_string(&file).unwrap(),
             "---\ntitle: Post\n---\n\nMine and theirs.\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn returns_the_body_as_it_reads_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("post.mdx");
+        // An import typed at the top of the body reads back as an import
+        let saved = save_markdown_content(
+            string(&file),
+            None,
+            "---\ntitle: Post\n---".to_string(),
+            "import A from './A.astro'\n\nWords.\n".to_string(),
+            String::new(),
+            String::new(),
+            FrontmatterSchema::default(),
+            false,
+            string(dir.path()),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            saved,
+            Saved::Written {
+                frontmatter: "---\ntitle: Post\n---".to_string(),
+                content: "Words.\n".to_string(),
+            }
         );
     }
 

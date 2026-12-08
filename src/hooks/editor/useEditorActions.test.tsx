@@ -22,8 +22,12 @@ function renderActions(queryClient = new QueryClient()) {
 
 type Save = NonNullable<CommandHandlers['saveMarkdownContent']>
 
-/** A save that wrote the file, with `frontmatter` as its block */
-const written = (frontmatter = ''): Saved => ({ kind: 'written', frontmatter })
+/** A save that wrote the file, with `frontmatter` as its block and `content` as the body it reads back */
+const written = (frontmatter = '', content = ''): Saved => ({
+  kind: 'written',
+  frontmatter,
+  content,
+})
 
 /** Answers saves with `save`, and lets a failed save write its recovery data */
 function stubSave(save: Save) {
@@ -241,7 +245,7 @@ describe('useEditorActions.saveFile when the body changed on disk', () => {
   it('merges the change into the open file and writes the merge', async () => {
     saves
       .mockReturnValueOnce(changedOnDisk('Zero.\n'))
-      .mockReturnValueOnce(written())
+      .mockReturnValueOnce(written('', 'Zero.\nMine.\n'))
 
     await renderActions().saveFile(false)
 
@@ -268,6 +272,43 @@ describe('useEditorActions.saveFile when the body changed on disk', () => {
 
     expect(bodies()[1]).toEqual(['Zero.\nMine.\n', 'Zero.\n'])
     expect(useEditorStore.getState().editorContent).toBe('Second file')
+  })
+
+  it('writes over an earlier save still under way when the file is left, as its base', async () => {
+    // A file whose save writes only over the body it was given as the base
+    let disk = 'One.\n'
+    let release = () => {}
+    saves.mockImplementation((_path, _fm, _raw, content, diskContent) => {
+      const write = (): Saved => {
+        if (diskContent !== disk) return changedOnDisk(disk)
+        disk = content
+        return written('', content)
+      }
+      if (saves.mock.calls.length > 1) return write()
+      return new Promise(resolve => (release = () => resolve(write())))
+    })
+    useEditorStore.setState({ editorContent: 'One. Two.\n' })
+    const { saveFile } = renderActions()
+
+    const first = saveFile(false)
+    // The writer deletes what the first save is writing, and types more
+    useEditorStore.setState({ editorContent: 'One. Three.\n' })
+    const second = saveFile(false)
+    switchToSecondFile()
+    release()
+    await Promise.all([first, second])
+
+    expect(disk).toBe('One. Three.\n')
+  })
+
+  it('takes the body as it reads back as the base', async () => {
+    saves.mockReturnValue(written('', 'Moved into the imports.\n'))
+
+    await renderActions().saveFile(false)
+
+    expect(useEditorStore.getState().diskContent).toBe(
+      'Moved into the imports.\n'
+    )
   })
 
   it('gives up, keeping the file dirty, when the body keeps changing', async () => {

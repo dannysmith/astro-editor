@@ -28,6 +28,11 @@ interface EditorState {
    * into the editor (`lib/editor/disk-sync.ts`); a save checks it first
    */
   diskContent: string
+  /**
+   * When a save last set the base, by writing the file or merging a change
+   * it found there. A read that started before then holds an older body
+   */
+  savedBaseAt: number | null
   frontmatter: Record<string, unknown> // Current frontmatter being edited
   /**
    * While a file loads, the previous file's frontmatter, for the panel to keep
@@ -143,6 +148,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   openGeneration: 0,
   editorContent: '',
   diskContent: '',
+  savedBaseAt: null,
   frontmatter: {},
   heldFrontmatter: null,
   rawFrontmatter: '',
@@ -209,6 +215,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     set(state => ({
       editorContent: '',
       diskContent: '',
+      savedBaseAt: null,
       frontmatter: {},
       heldFrontmatter: shown?.collection === file.collection ? shown : null,
       rawFrontmatter: '',
@@ -255,6 +262,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       openGeneration: state.openGeneration + 1,
       editorContent: '',
       diskContent: '',
+      savedBaseAt: null,
       frontmatter: {},
       heldFrontmatter: null,
       rawFrontmatter: '',

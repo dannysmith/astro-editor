@@ -5,10 +5,13 @@ import { commands, type MarkdownContent } from '@/types'
 import { queryKeys } from '@/lib/query-keys'
 import { writesFinished } from '@/lib/files/write-queue'
 
+/** A file's content, and when it was read: a read that started before a save set the base holds an older body */
+export type FileContent = MarkdownContent & { readAt: number }
+
 const fetchFileContent = async (
   filePath: string,
   projectPath: string
-): Promise<MarkdownContent> => {
+): Promise<FileContent> => {
   if (!filePath) {
     throw new Error('File path is required to fetch content.')
   }
@@ -17,12 +20,13 @@ const fetchFileContent = async (
   }
   // A read that overtakes a queued save would bring back the older text
   await writesFinished()
+  const readAt = Date.now()
   // Note: filePath must be absolute path for Rust command
   const result = await commands.parseMarkdownContent(filePath, projectPath)
   if (result.status === 'error') {
     throw new Error(result.error)
   }
-  return result.data
+  return { ...result.data, readAt }
 }
 
 export const useFileContentQuery = (

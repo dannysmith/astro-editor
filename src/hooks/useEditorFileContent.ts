@@ -32,14 +32,13 @@ export function useEditorFileContent() {
       isLoaded,
       frontmatterBaseline,
       rawFrontmatter,
-      lastSaveTimestamp,
+      savedBaseAt,
     } = useEditorStore.getState()
 
-    // A read from before the last save holds older text than the editor. The
+    // A read that started before a save set the base holds older text than
+    // the editor, which would look like a change on disk undoing it. The
     // save's own reload brings what's on disk now
-    if (lastSaveTimestamp !== null && dataUpdatedAt <= lastSaveTimestamp) {
-      return
-    }
+    if (savedBaseAt !== null && data.readAt < savedBaseAt) return
 
     // A change to the body on disk comes into the editor as edits, merged
     // into any unsaved ones (see lib/editor/disk-sync.ts)
