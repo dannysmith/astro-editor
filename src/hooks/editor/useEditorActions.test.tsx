@@ -338,6 +338,23 @@ describe('useEditorActions.saveFile when the body changed on disk', () => {
     )
   })
 
+  it('keeps the merge as recovery data when a left file’s save fails after merging', async () => {
+    const saveRecoveryData = vi.fn(() => null)
+    mockCommands({ saveRecoveryData })
+    saves
+      .mockImplementationOnce(() => {
+        switchToSecondFile()
+        return changedOnDisk('Zero.\n')
+      })
+      .mockImplementationOnce(() => commandError('disk full'))
+
+    await renderActions().saveFile(false)
+
+    expect(saveRecoveryData).toHaveBeenCalledWith(
+      expect.objectContaining({ editorContent: 'Zero.\nMine.\n' })
+    )
+  })
+
   it('gives up, keeping the file dirty, when the body keeps changing', async () => {
     let n = 0
     saves.mockImplementation(() => changedOnDisk(`Change ${++n}.\n`))

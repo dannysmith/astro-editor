@@ -127,6 +127,8 @@ const changesPlugin = ViewPlugin.fromClass(
     private restored = false
     /** Whether anything but a change on disk has edited it since it loaded */
     private typed = false
+    /** Its text as it loaded */
+    private loadedText = ''
     /** Counts loads and changes on disk, so git's answer about an older one is dropped */
     private seen = 0
     private destroyed = false
@@ -191,6 +193,7 @@ const changesPlugin = ViewPlugin.fromClass(
         this.disk = diskContent
         this.restored = false
         this.typed = false
+        this.loadedText = update.state.doc.toString()
         if (path) this.restore(path)
       } else if (
         update.transactions.some(
@@ -216,7 +219,8 @@ const changesPlugin = ViewPlugin.fromClass(
       void fetchRecord(path).then(() => {
         if (this.destroyed || this.path !== path || this.restored) return
         this.restored = true
-        if (this.typed) {
+        // Typing all undone leaves the text as it loaded
+        if (this.typed && this.view.state.doc.toString() !== this.loadedText) {
           void info(
             `Outside changes: ${path} was typed in before its record was read, so its marks weren't put back`
           )

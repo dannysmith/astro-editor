@@ -320,7 +320,13 @@ async function saveCurrentFile(
             editorContent: state.editorContent,
             frontmatter: state.frontmatter,
           }
-        : { currentFile, projectPath, editorContent, frontmatter }
+        : {
+            currentFile,
+            projectPath,
+            // The newest body this entry's saves had, with anything merged
+            editorContent: entry.body,
+            frontmatter,
+          }
     )
 
     const reason =
