@@ -8,7 +8,12 @@ import HeroDownload from '../components/HeroDownload.astro'
 import FeatureSection from '../components/FeatureSection.astro'
 import Screenshot from '../components/Screenshot.astro'
 import ThemeCompareSlider from '../components/ThemeCompareSlider.astro'
-import { BLUESKY_URL, DOWNLOADS, GITHUB_REPO } from '../consts'
+import {
+  BLUESKY_URL,
+  BUY_ME_A_COFFEE_URL,
+  DOWNLOADS,
+  GITHUB_REPO,
+} from '../consts'
 import vscodeShot from '../assets/main-demo-image-vscode.screenshot.png'
 import aeLight from '../assets/main-demo-image.screenshot.png'
 import aeDark from '../assets/main-demo-image.screenshot.dark.png'
@@ -443,6 +448,43 @@ const structuredData = {
         </div>
       </div>
     </section>
+
+    <section id="support" class="section">
+      <div class="container support-section">
+        <h2>Support Astro Editor</h2>
+        <p class="lede">
+          Astro Editor is free and open source. If it's made writing for your
+          site a bit nicer and you'd like to say thanks, a coffee would be
+          lovely.
+        </p>
+        <a
+          class="coffee-btn"
+          href={BUY_ME_A_COFFEE_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 2v2"></path>
+            <path d="M14 2v2"></path>
+            <path
+              d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"
+            ></path>
+            <path d="M6 2v2"></path>
+          </svg>
+          Buy me a coffee
+        </a>
+      </div>
+    </section>
   </main>
 
   <SiteFooter />
@@ -631,8 +673,32 @@ const structuredData = {
     }
   }
 
-  .download-section {
+  .download-section,
+  .support-section {
     text-align: center;
+  }
+
+  .support-section .lede {
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+
+  /* Outlined, so it sits below the Download buttons in weight. */
+  .coffee-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.15rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+    font-weight: 500;
+
+    &:hover {
+      border-color: var(--color-accent);
+      color: var(--color-accent);
+      text-decoration: none;
+    }
   }
 
   .lede {
