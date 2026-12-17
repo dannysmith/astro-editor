@@ -1,6 +1,7 @@
 import { useShallow } from 'zustand/react/shallow'
 import { useEditorStore } from '../../store/editorStore'
 import { useProjectStore } from '../../store/projectStore'
+import { useOutsideChangesStore } from '../../store/outsideChangesStore'
 import { useCollectionsQuery } from '../queries/useCollectionsQuery'
 import { CommandContext } from '../../lib/commands/types'
 import { queryClient } from '../../lib/query-client'
@@ -26,6 +27,9 @@ export function useCommandContext(): CommandContext {
     state => state.setSelectedCollection
   )
   const setProject = useProjectStore(state => state.setProject)
+  const outsideChangedParagraphs = useOutsideChangesStore(
+    state => state.paragraphs
+  )
 
   // Get collections data from TanStack Query
   const { data: collections = [] } = useCollectionsQuery(projectPath)
@@ -36,6 +40,7 @@ export function useCommandContext(): CommandContext {
     collections,
     projectPath,
     globalSettings,
+    outsideChangedParagraphs,
     createNewFile: () => {
       // Dispatch a custom event that Layout can listen to
       window.dispatchEvent(new CustomEvent('create-new-file'))

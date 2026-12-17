@@ -43,10 +43,10 @@ export const commands = {
 	 *  read (`MarkdownContent::raw_frontmatter`), written back as it is unless
 	 *  `frontmatter` holds edited values, which are spliced into it, with the
 	 *  keys put in schema order if `reorder_frontmatter` (the project setting).
-	 *  Returns the frontmatter block written, so the frontend can tell its own
-	 *  writes from changes made outside the app
+	 *  `disk_content` is the body the editor last read from or wrote to the file:
+	 *  if the body there is anything else, nothing is written (see `write_entry`)
 	 */
-	saveMarkdownContent: (filePath: string, frontmatter: { [key in string]: Value } | null, rawFrontmatter: string, content: string, imports: string, schema: FrontmatterSchema, reorderFrontmatter: boolean, projectRoot: string) => typedError<string, string>(__TAURI_INVOKE("save_markdown_content", { filePath, frontmatter, rawFrontmatter, content, imports, schema, reorderFrontmatter, projectRoot })),
+	saveMarkdownContent: (filePath: string, frontmatter: { [key in string]: Value } | null, rawFrontmatter: string, content: string, diskContent: string, imports: string, schema: FrontmatterSchema, reorderFrontmatter: boolean, projectRoot: string) => typedError<Saved, string>(__TAURI_INVOKE("save_markdown_content", { filePath, frontmatter, rawFrontmatter, content, diskContent, imports, schema, reorderFrontmatter, projectRoot })),
 	saveRecoveryData: (data: Value) => typedError<null, string>(__TAURI_INVOKE("save_recovery_data", { data })),
 	saveCrashReport: (report: Value) => typedError<null, string>(__TAURI_INVOKE("save_crash_report", { report })),
 	/**
@@ -210,6 +210,21 @@ export const commands = {
 	 *  or a quick switch reached it first) is already stopped, so that's fine.
 	 */
 	stopWatchingProject: (projectPath: string) => typedError<null, string>(__TAURI_INVOKE("stop_watching_project", { projectPath })),
+	/**  The record of the entry at `path`, if there is one */
+	readOutsideChanges: (projectId: string, path: string) => typedError<EntryRecord | null, string>(__TAURI_INVOKE("read_outside_changes", { projectId, path })),
+	/**  Keeps the record of the entry at `path` */
+	keepOutsideChanges: (projectId: string, path: string, record: EntryRecord) => typedError<null, string>(__TAURI_INVOKE("keep_outside_changes", { projectId, path, record })),
+	/**  Moves a record when AE renames its entry */
+	moveOutsideChanges: (projectId: string, from: string, to: string) => typedError<null, string>(__TAURI_INVOKE("move_outside_changes", { projectId, from, to })),
+	/**  Forgets the record of the entry at `path` */
+	forgetOutsideChanges: (projectId: string, path: string) => typedError<null, string>(__TAURI_INVOKE("forget_outside_changes", { projectId, path })),
+	/**  Forgets every record, of every project */
+	forgetAllOutsideChanges: () => typedError<null, string>(__TAURI_INVOKE("forget_all_outside_changes")),
+	/**
+	 *  Forgets the records of entries gone from the project at `project_path`,
+	 *  and old ones with nothing to accept
+	 */
+	pruneOutsideChanges: (projectId: string, projectPath: string) => typedError<null, string>(__TAURI_INVOKE("prune_outside_changes", { projectId, projectPath })),
 	/**  Opens the preferences folder in the system's default file manager */
 	openPreferencesFolder: () => typedError<null, string>(__TAURI_INVOKE("open_preferences_folder")),
 	/**
@@ -506,6 +521,15 @@ export type EntryImport = {
 	id: string,
 };
 
+/**  An entry's record. The accepted text is `doc` with `changes` put back */
+export type EntryRecord = {
+	/**  The body on disk, as the editor last had it */
+	doc: string,
+	/**  The changes not yet accepted, in `doc` */
+	changes: KeptChange[],
+	mine: Span[],
+};
+
 /**  A Markdown or MDX file in a watched folder changed on disk */
 export type FileChanged = {
 	/**  With `/` separators */
@@ -556,6 +580,8 @@ export type GeneralSettings = {
 	defaultFileType: FileType,
 	/**  Deleting a file removes it for good, instead of moving it to the Trash */
 	permanentlyDeleteFiles: boolean,
+	/**  Marks text that changed on disk outside AE since the writer last accepted it */
+	outsideChanges: boolean,
 };
 
 /**  One changed, new or conflicted file */
@@ -783,6 +809,13 @@ export type ImportPlan = {
 	 *  prop it was picked for
 	 */
 	names: { [key in string]: string },
+};
+
+/**  Where the document differs from the accepted text, and what it replaced */
+export type KeptChange = {
+	from: number,
+	to: number,
+	removed: string,
 };
 
 /**  A registered project, as the project list shows it */
@@ -1075,6 +1108,19 @@ export type RustToast = {
 	description: string | null,
 };
 
+/**  What saving a file did */
+export type Saved = 
+/**
+ *  Written. `frontmatter` is the frontmatter block written, so the
+ *  frontend can tell its own writes from changes made outside the app,
+ *  and `content` is the body as it reads back. That isn't the body
+ *  written when it starts with what reads as an MDX import or a
+ *  frontmatter block
+ */
+{ kind: "written"; frontmatter: string; content: string } | 
+/**  Not written, since the body changed on disk: this is the body there now */
+{ kind: "changedOnDisk"; content: string };
+
 export type SchemaChanged = null;
 
 export type SchemaStatus = 
@@ -1116,6 +1162,12 @@ export type SettingSource =
 export type SkippedFiles = "hide" | "dim";
 
 export type SortDirection = "asc" | "desc";
+
+/**  A stretch of an entry's body, in UTF-16 code units, as the editor counts */
+export type Span = {
+	from: number,
+	to: number,
+};
 
 /**  Global settings and the project registry */
 export type StoredPreferences = {

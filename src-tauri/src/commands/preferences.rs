@@ -87,6 +87,9 @@ pub async fn reset_all_preferences(
         std::fs::remove_file(&window_state)
             .map_err(|e| format!("Failed to delete the window state: {e}"))?;
     }
+    // The Outside changes switch goes back to off, which forgets its records
+    crate::outside_changes::Records::new(app_data_dir.join(crate::outside_changes::FOLDER))
+        .forget_all()?;
     info!("Astro Editor [PREFERENCES] All preferences deleted successfully");
 
     // Restart the application

@@ -21,6 +21,48 @@ import { isBackToBaseline } from '../../lib/files/frontmatter-baseline'
 import { openProjectForLink } from '../../lib/projects/actions'
 import { renameUnderWay } from '../../lib/files/rename'
 import { queueWrite } from '../../lib/files/write-queue'
+import {
+  applyChanges,
+  followDisk,
+  mergeChanges,
+} from '../../lib/editor/disk-sync'
+import { entrySaved } from '../../lib/editor/extensions/outside-changes/records'
+
+/**
+ * The entries with saves under way or queued, by the generation they were
+ * opened as: how many, and the newest body any of them took with the base it
+ * was taken over. The open entry's body and base are the store's, but once
+ * it's left, the store holds another entry's, so its saves take them from
+ * here
+ */
+const saving = new Map<number, { saves: number; body: string; base: string }>()
+
+/** The body to write and the base to write it over, as a write runs */
+function draftOf(generation: number) {
+  const state = useEditorStore.getState()
+  if (state.openGeneration === generation) {
+    return { body: state.editorContent, base: state.diskContent }
+  }
+  const { body, base } = saving.get(generation)!
+  return { body, base }
+}
+
+/**
+ * Sets the base of the entry opened as `generation`, as a save wrote it (the
+ * body as it reads back). Reads of the open entry that started before then
+ * are ignored (see useEditorFileContent)
+ */
+function setBase(generation: number, base: string) {
+  const state = useEditorStore.getState()
+  if (state.openGeneration === generation) {
+    useEditorStore.setState({
+      diskContent: base,
+      baseSaves: state.baseSaves + 1,
+    })
+  } else {
+    saving.get(generation)!.base = base
+  }
+}
 
 /**
  * Saves the open file: writes its body, imports and frontmatter (edited
@@ -39,6 +81,7 @@ async function saveCurrentFile(
   const {
     currentFile,
     editorContent,
+    diskContent,
     frontmatter,
     rawFrontmatter,
     frontmatterBaseline,
@@ -57,6 +100,17 @@ async function saveCurrentFile(
   if (!projectPath) {
     throw new Error('No project path available')
   }
+
+  // The newest body of this entry, for its saves still to write if it's left
+  const entry = saving.get(openGeneration) ?? {
+    saves: 0,
+    body: editorContent,
+    base: diskContent,
+  }
+  entry.saves++
+  entry.body = editorContent
+  entry.base = diskContent
+  saving.set(openGeneration, entry)
 
   try {
     // The collection's schema fields, from the query cache, for their order,
@@ -82,9 +136,10 @@ async function saveCurrentFile(
       void logWarn(`Could not get schema fields: ${String(error)}`)
     }
 
-    // If the file is being renamed, save to its new path, not the old one
+    // If the file is being renamed, save to its new path, not the old one,
+    // waiting for it in the write queue (below), so this save still writes
+    // in the order it was asked for. The rename never waits on the queue
     const rename = renameUnderWay(currentFile.path)
-    const path = rename ? await rename : currentFile.path
 
     // Unedited frontmatter is written back as it is on disk. Edited, its
     // values are spliced into the baseline's text (the frontmatter as the
@@ -103,21 +158,61 @@ async function saveCurrentFile(
         ? frontmatterBaseline.raw
         : rawFrontmatter
 
-    const result = await queueWrite(() =>
-      commands.saveMarkdownContent(
-        path,
-        writeValues ? (frontmatter as Record<string, JsonValue>) : null,
-        text,
-        editorContent,
-        imports,
-        frontmatterSchema(fields ?? []),
-        reorderFrontmatter,
-        projectPath
-      )
-    )
-    if (result.status === 'error') {
-      throw new Error(result.error)
-    }
+    // The body is written only over the base, the body AE last read from or
+    // wrote to the file. If the body there is anything else, it changed on
+    // disk: it's merged in (into the editor, if the file is still open) and
+    // the merge is written instead. All of that happens in one turn in the
+    // write queue, and each try writes the newest body over the newest base
+    // (`draftOf`), so no other save can land between finding a change and
+    // writing it, and no save writes an older body over a newer one.
+    // Frontmatter and imports are written as held
+    const written = await queueWrite(async () => {
+      const path = rename ? await rename : currentFile.path
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { body, base } = draftOf(openGeneration)
+        const result = await commands.saveMarkdownContent(
+          path,
+          writeValues ? (frontmatter as Record<string, JsonValue>) : null,
+          text,
+          body,
+          base,
+          imports,
+          frontmatterSchema(fields ?? []),
+          reorderFrontmatter,
+          projectPath
+        )
+        if (result.status === 'error') throw new Error(result.error)
+        if (result.data.kind === 'written') {
+          setBase(openGeneration, result.data.content)
+          return { path, body, block: result.data.frontmatter }
+        }
+        void info(
+          `Save of ${path} found the body changed on disk; merging and saving again`
+        )
+        const disk = result.data.content
+        if (useEditorStore.getState().openGeneration === openGeneration) {
+          followDisk(disk)
+          setBase(openGeneration, disk)
+        } else {
+          // The newest body, which a save that started since may have taken
+          const entry = saving.get(openGeneration)!
+          const merged = mergeChanges(entry.base, entry.body, disk)
+          entry.body = applyChanges(merged.changes, entry.body)
+          entry.base = disk
+          if (merged.conflict) {
+            toast.warning(`${currentFile.name} changed on disk as it saved`, {
+              description:
+                'Where you both changed the same words, both versions are kept.',
+            })
+          }
+        }
+      }
+      throw new Error('it kept changing on disk')
+    })
+    const { path } = written
+    const content = written.body
+    const block = written.block
+    entrySaved(path)
 
     // If a file was opened during the save (openFile saves the outgoing file),
     // the store now holds that file's state: leave it alone. That includes
@@ -132,7 +227,7 @@ async function saveCurrentFile(
       // Only mark as clean if content hasn't changed during save (race condition protection)
       // Check the body, imports and frontmatter to avoid dropping unsaved edits
       const contentUnchanged =
-        currentState.editorContent === editorContent &&
+        currentState.editorContent === content &&
         currentState.imports === imports
       const frontmatterUnchanged =
         JSON.stringify(currentState.frontmatter) === JSON.stringify(frontmatter)
@@ -146,7 +241,7 @@ async function saveCurrentFile(
         lastSaveTimestamp: Date.now(),
         // What's on disk now. A load that brings anything else is a change
         // made outside the app (see useEditorFileContent)
-        rawFrontmatter: result.data,
+        rawFrontmatter: block,
         // Edits made during the save start the clock again
         dirtySince: stillDirty ? Date.now() : null,
       })
@@ -225,7 +320,13 @@ async function saveCurrentFile(
             editorContent: state.editorContent,
             frontmatter: state.frontmatter,
           }
-        : { currentFile, projectPath, editorContent, frontmatter }
+        : {
+            currentFile,
+            projectPath,
+            // The newest body this entry's saves had, with anything merged
+            editorContent: entry.body,
+            frontmatter,
+          }
     )
 
     const reason =
@@ -250,6 +351,8 @@ async function saveCurrentFile(
     if (useEditorStore.getState().openGeneration === openGeneration) {
       useEditorStore.setState({ isDirty: true, dirtySince: Date.now() })
     }
+  } finally {
+    if (--entry.saves === 0) saving.delete(openGeneration)
   }
 }
 

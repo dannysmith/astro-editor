@@ -12,6 +12,7 @@ mod heic;
 mod mdx_components;
 mod mdx_esm;
 mod models;
+mod outside_changes;
 mod parser;
 mod preferences;
 mod process;

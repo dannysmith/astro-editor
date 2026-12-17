@@ -1,5 +1,4 @@
 import React from 'react'
-import { useEditorStore } from '../../store/editorStore'
 import { useWordCountStore } from '../../store/wordCountStore'
 
 /** Reading speed for the reading time, in words a minute */
@@ -15,14 +14,11 @@ const plural = (count: number, word: string) =>
 export const WordCount: React.FC = () => {
   const words = useWordCountStore(state => state.words)
   const selected = useWordCountStore(state => state.selectedWords)
-  const hasFile = useEditorStore(state => state.currentFile !== null)
-
-  if (!hasFile) return null
 
   const minutes = Math.max(1, Math.round(words / WORDS_PER_MINUTE))
 
   return (
-    <p className="border-t px-4 py-2 text-xs text-muted-foreground tabular-nums">
+    <p className="tabular-nums">
       {selected > 0
         ? `${selected.toLocaleString()} of ${plural(words, 'word')}`
         : plural(words, 'word')}

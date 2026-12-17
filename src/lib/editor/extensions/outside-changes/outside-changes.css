@@ -1,0 +1,71 @@
+/* Outside changes: added text tinted, removed text a caret, and a bar in the
+   margin beside each paragraph with changes */
+
+:root {
+  --outside-changes-accent: var(--editor-color-blue);
+}
+
+.cm-outside-changed {
+  background: light-dark(
+    color-mix(in oklch, var(--outside-changes-accent) 14%, transparent),
+    color-mix(in oklch, var(--outside-changes-accent) 24%, transparent)
+  );
+  border-radius: 2px;
+}
+
+.cm-outside-line {
+  position: relative;
+}
+.cm-outside-line::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 0.35em;
+  bottom: 0.35em;
+  width: 2px;
+  border-radius: 1px;
+  background: color-mix(
+    in oklch,
+    var(--outside-changes-accent) 55%,
+    transparent
+  );
+}
+
+/* Headings hang their hash marks in the margin, so their bar sits further out */
+@container editor (min-width: 875px) {
+  .cm-hanging-header-1.cm-outside-line::before {
+    left: calc(-14px - 1.2em);
+  }
+  .cm-hanging-header-2.cm-outside-line::before {
+    left: calc(-14px - 1.8em);
+  }
+  .cm-hanging-header-3.cm-outside-line::before {
+    left: calc(-14px - 2.4em);
+  }
+  .cm-hanging-header-4.cm-outside-line::before {
+    left: calc(-14px - 3em);
+  }
+  .cm-hanging-header-5.cm-outside-line::before {
+    left: calc(-14px - 3.6em);
+  }
+  .cm-hanging-header-6.cm-outside-line::before {
+    left: calc(-14px - 4.2em);
+  }
+}
+
+/* A proofreader's caret below the line, where text was removed */
+.cm-outside-removed {
+  display: inline-block;
+  position: relative;
+  width: 0;
+}
+.cm-outside-removed::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  bottom: -0.1em;
+  border-left: 3px solid transparent;
+  border-right: 3px solid transparent;
+  border-bottom: 5px solid var(--editor-color-red);
+  opacity: 0.8;
+}

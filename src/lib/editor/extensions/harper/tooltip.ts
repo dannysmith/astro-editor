@@ -10,6 +10,7 @@
  */
 
 import { EditorView, activateHover, hoverTooltip } from '@codemirror/view'
+import { action, element, tooltipTheme as sharedTheme } from '../tooltips'
 import { CHECK_COLOURS } from './checks'
 import { addWord } from './settings'
 import { applyFix, ignore, issuesAt, type Issue } from './issues'
@@ -20,32 +21,10 @@ const HOVER_TIME = 100
 /** Kinds whose message only repeats the word, so it's left out */
 const WORD_KINDS = new Set(['Spelling'])
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag)
-  node.className = className
-  node.append(...children)
-  return node
-}
-
-/** A text button that acts on mousedown, so the editor keeps its selection */
-function action(className: string, label: string, run: () => void) {
-  const button = element('button', className, label)
-  button.type = 'button'
-  button.addEventListener('mousedown', event => {
-    event.preventDefault()
-    run()
-  })
-  return button
-}
-
 function renderIssue(view: EditorView, { diagnostic, details }: Issue) {
   const issue = element('div', 'cm-harper-issue')
   issue.style.setProperty('--harper-colour', CHECK_COLOURS[details.check])
-  issue.append(element('div', 'cm-harper-issue-kind', details.kind))
+  issue.append(element('div', 'cm-tooltip-kind', details.kind))
 
   if (!WORD_KINDS.has(details.kind) || details.fixes.length === 0) {
     issue.append(
@@ -75,11 +54,15 @@ function renderIssue(view: EditorView, { diagnostic, details }: Issue) {
   issue.append(
     element(
       'div',
-      'cm-harper-issue-actions',
+      'cm-tooltip-actions',
       ...(word
-        ? [action('cm-harper-action', 'Add to Dictionary', () => addWord(word))]
+        ? [
+            action('cm-tooltip-action', 'Add to Dictionary', () =>
+              addWord(word)
+            ),
+          ]
         : []),
-      action('cm-harper-action', 'Ignore', () => ignore(view, details))
+      action('cm-tooltip-action', 'Ignore', () => ignore(view, details))
     )
   )
   return issue
@@ -116,22 +99,7 @@ export function showIssueTooltip(view: EditorView, pos: number) {
   })
 }
 
-export const tooltipTheme = EditorView.theme({
-  // The hover tooltip holding the issue. Harper's are the editor's only
-  // hover tooltips
-  '.cm-tooltip.cm-tooltip-hover': {
-    backgroundColor: 'var(--popover)',
-    color: 'var(--popover-foreground)',
-    border: '1px solid var(--border)',
-    borderRadius: '6px',
-    boxShadow: '0 4px 16px var(--editor-color-tooltip-shadow)',
-    fontFamily: 'var(--font-ui, -apple-system, sans-serif)',
-    fontSize: '13px',
-    lineHeight: '1.4',
-    width: 'max-content',
-    maxWidth: '20rem',
-    overflow: 'hidden',
-  },
+const harperTheme = EditorView.theme({
   // The lint package's tooltip still adds an empty section after its own
   // delay. Hidden, it still makes ours the second section, which CodeMirror
   // gives a top border
@@ -139,11 +107,6 @@ export const tooltipTheme = EditorView.theme({
   '.cm-tooltip-section.cm-harper-tooltip': { borderTop: 'none !important' },
   '.cm-harper-issue + .cm-harper-issue': {
     borderTop: '1px solid var(--border)',
-  },
-  '.cm-harper-issue-kind': {
-    padding: '9px 12px 0',
-    fontSize: '11px',
-    color: 'var(--muted-foreground)',
   },
   '.cm-harper-issue-message': { padding: '4px 12px 0' },
   // Harper's HTML wraps the message in a paragraph and quotes words as code
@@ -175,22 +138,6 @@ export const tooltipTheme = EditorView.theme({
     textUnderlineOffset: '4px',
   },
   '.cm-harper-fix:hover': { color: 'var(--harper-colour)' },
-  // Adding to the dictionary and ignoring, quieter and set apart
-  '.cm-harper-issue-actions': {
-    display: 'flex',
-    gap: '14px',
-    marginTop: '10px',
-    padding: '6px 12px 7px',
-    borderTop: '1px solid var(--border)',
-  },
-  '.cm-harper-action': {
-    font: 'inherit',
-    fontSize: '12px',
-    color: 'var(--muted-foreground)',
-    background: 'none',
-    border: 'none',
-    padding: '0',
-    cursor: 'pointer',
-  },
-  '.cm-harper-action:hover': { color: 'var(--popover-foreground)' },
 })
+
+export const tooltipTheme = [sharedTheme, harperTheme]

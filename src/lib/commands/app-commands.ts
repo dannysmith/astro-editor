@@ -18,7 +18,11 @@ import {
   BookOpen,
   Keyboard,
   PenLine,
+  ArrowDownToLine,
+  CheckCheck,
+  MessageSquareText,
 } from 'lucide-react'
+import type { EditorView } from '@codemirror/view'
 import { openPath } from '@tauri-apps/plugin-opener'
 import { AppCommand, CommandContext } from './types'
 import type { Collection } from '@/types'
@@ -27,6 +31,12 @@ import { openInIde } from '../ide'
 import { showProjectList } from '../projects/actions'
 import { showProjectSettings } from '../project-settings/actions'
 import { renameOpenFileFromPattern } from '../files/rename'
+import { getCurrentEditorView } from '../editor/editor-view-ref'
+import { acceptAll } from '../editor/extensions/outside-changes/state'
+import {
+  showChangeTooltip,
+  showNextChange,
+} from '../editor/extensions/outside-changes/tooltip'
 import { DOCS_URLS } from '../docs-urls'
 import { useContentLinkerStore } from '@/store/contentLinkerStore'
 import { useUIStore } from '@/store/uiStore'
@@ -228,9 +238,19 @@ export const viewModeCommands: AppCommand[] = [
   },
 ]
 
+/** Runs an outside changes command in the editor */
+function inEditor(run: (view: EditorView) => unknown) {
+  const view = getCurrentEditorView()
+  if (view) run(view)
+}
+
+const hasOutsideChanges = (context: CommandContext) =>
+  context.outsideChangedParagraphs > 0
+
 /**
  * Copyedit commands: the part-of-speech highlights, with labels that say what
- * they'll do
+ * they'll do, and stepping through and accepting outside changes, which the
+ * Copyedit panel's footer also offers
  */
 export function getCopyeditCommands(context: CommandContext): AppCommand[] {
   // Labels read the context, so the palette updates when a highlight changes
@@ -259,6 +279,34 @@ export function getCopyeditCommands(context: CommandContext): AppCommand[] {
         toggleAllHighlights()
       },
       isAvailable: () => true,
+    },
+    {
+      id: 'next-outside-change',
+      label: 'Next Outside Change',
+      description: 'Go to the next paragraph that changed on disk',
+      icon: ArrowDownToLine,
+      group: 'copyedit',
+      execute: () => inEditor(showNextChange),
+      isAvailable: hasOutsideChanges,
+    },
+    {
+      id: 'show-outside-change',
+      label: 'Show Outside Change',
+      description:
+        'Show what the change at the cursor was, to accept or revert it',
+      icon: MessageSquareText,
+      group: 'copyedit',
+      execute: () => inEditor(view => showChangeTooltip(view, true)),
+      isAvailable: hasOutsideChanges,
+    },
+    {
+      id: 'accept-all-outside-changes',
+      label: 'Accept All Outside Changes',
+      description: 'Accept every change made on disk to the open file',
+      icon: CheckCheck,
+      group: 'copyedit',
+      execute: () => inEditor(acceptAll),
+      isAvailable: hasOutsideChanges,
     },
   ]
 }

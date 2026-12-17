@@ -12,6 +12,8 @@ export interface CommandContext {
   collections: Collection[]
   projectPath: string | null
   globalSettings: GlobalSettings | null
+  /** Paragraphs in the open file with outside changes not yet accepted */
+  outsideChangedParagraphs: number
 
   // Store actions
   createNewFile: () => void

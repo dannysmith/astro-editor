@@ -60,6 +60,8 @@ pub struct GeneralSettings {
     pub default_file_type: FileType,
     /// Deleting a file removes it for good, instead of moving it to the Trash
     pub permanently_delete_files: bool,
+    /// Marks text that changed on disk outside AE since the writer last accepted it
+    pub outside_changes: bool,
 }
 
 impl Default for GeneralSettings {
@@ -71,6 +73,7 @@ impl Default for GeneralSettings {
             auto_save_delay: 2,
             default_file_type: FileType::Md,
             permanently_delete_files: false,
+            outside_changes: false,
         }
     }
 }

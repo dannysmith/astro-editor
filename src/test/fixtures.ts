@@ -117,6 +117,7 @@ export function makeGlobalSettings(
       autoSaveDelay: 2,
       defaultFileType: 'md',
       permanentlyDeleteFiles: false,
+      outsideChanges: false,
       ...general,
     },
     appearance: { headingColor: {} },
