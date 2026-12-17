@@ -1,28 +1,28 @@
 ---
-title: 'How the Git Tab Works'
-description: 'Which git the Git tab runs, exactly what each button does, and how to fix common problems'
+title: 'How the Git Panel Works'
+description: 'Which git the Git panel runs, exactly what each button does, and how to fix common problems'
 ---
 
 <Aside type="caution" title="This feature is experimental">
-The Git tab is newer than the rest of Astro Editor and may have more bugs. If you find one, please [report it](https://github.com/dannysmith/astro-editor/issues).
+The Git panel is newer than the rest of Astro Editor and may have more bugs. If you find one, please [report it](https://github.com/dannysmith/astro-editor/issues).
 </Aside>
 
-This page is for when something isn't working, or you want to know exactly what the [Git tab](/git/) does to your repository.
+This page is for when something isn't working, or you want to know exactly what the [Git panel](/git/) does to your repository.
 
 ## Which Git It Runs
 
-Astro Editor runs the `git` installed on your computer as a separate program. It has no git implementation of its own, and it stores nothing about git except whether the tab is switched on. [Project Settings](/project-settings/#git) shows which `git` it found and its version, which must be 2.31 or later.
+Astro Editor runs the `git` installed on your computer as a separate program. It has no git implementation of its own, and it stores nothing about git except whether the panel is switched on. [Project Settings](/project-settings/#git) shows which `git` it found and its version, which must be 2.31 or later.
 
 An app opened from the Dock doesn't get the environment your terminal has, so Astro Editor asks your login shell for it the first time it needs git. That gives it your `PATH`, and things like `SSH_AUTH_SOCK`, `GIT_SSH_COMMAND`, `GNUPGHOME` and proxy settings. It remembers the answer until it quits, so **restart Astro Editor after changing your shell setup**.
 
-While the tab is switched off for a project, Astro Editor runs no git for it.
+While the panel is switched off for a project, Astro Editor runs no git for it.
 
 ## Credentials, Hooks and Signing
 
 Because it's your own `git`, these work as they do in your terminal:
 
 - **Credentials:** the macOS keychain, `gh auth`, SSH agents such as 1Password's, and any other credential helper.
-- **Hooks:** they run when you commit or push, and Project Settings lists them. If a hook refuses, the tab shows its message.
+- **Hooks:** they run when you commit or push, and Project Settings lists them. If a hook refuses, the panel shows its message.
 - **Signing:** commits are signed if your git config says so.
 - **Config:** `includeIf`, LFS, worktrees and the rest.
 
@@ -32,7 +32,7 @@ If a command hangs, it's stopped, along with any hooks it started: after 2 minut
 
 ## Which Files Go With an Entry
 
-The tab compares git's list of changed files with what the entry refers to, in its text as the editor has it, including frontmatter, imports and component props.
+The panel compares git's list of changed files with what the entry refers to, in its text as the editor has it, including frontmatter, imports and component props.
 
 - **A relative reference**, like `./cover.jpg` or `../../assets/map.png`, counts only for the file it resolves to from the entry's folder, so another entry's `cover.jpg` isn't ticked.
 - **Any other reference**, like an alias (`@assets/map.png`) or a path from the root (`/src/assets/map.png`), counts for any changed file with that exact name, since resolving it would mean reading your project's config.
@@ -92,26 +92,26 @@ Unless it says otherwise, nothing has been changed.
 | Your uncommitted changes clash with the remote's | This should be rare. The pull worked, but git left conflict markers in the files named and kept your changes in its stash. Sort it out in your git tool. |
 | The pull stopped part way and couldn't be undone | Finish or abort the rebase in your git tool. |
 
-## When the Tab Won't Commit
+## When the Panel Won't Commit
 
-The tab won't commit or push, and says why, when:
+The panel won't commit or push, and says why, when:
 
 - Git is in the middle of a merge, rebase, cherry-pick or revert
 - HEAD is detached
 - Files have conflicts
 
-Finish in your git tool and the tab carries on. It also can't commit an entry that git ignores, or one in a different repository from the project.
+Finish in your git tool and the panel carries on. It also can't commit an entry that git ignores, or one in a different repository from the project.
 
 ## Monorepos, Submodules and Ignored Folders
 
 - **A site in a folder of a bigger repository** works normally. Only your site's changes are listed, but a commit takes everything staged in the repository, which is why the commit card shows anything staged elsewhere.
 - **A project in a folder its repository ignores** is treated as not being in a repository, since anything committed from it would land in what may be a different project.
 - **A site that's a submodule** commits and pushes to the submodule's own repository. Pushing doesn't update the parent repository's pointer to it.
-- **An entry in another repository**, through a symlinked folder or a nested repository or submodule, can't be committed from the tab.
+- **An entry in another repository**, through a symlinked folder or a nested repository or submodule, can't be committed from the panel.
 
 ## Keeping Up to Date
 
-While it's showing, the tab reads git again when git's own folder changes (commits, staging, branch switches, pushes and fetches, from any app), when a content file changes, and when you come back to the window.
+While it's showing, the panel reads git again when git's own folder changes (commits, staging, branch switches, pushes and fetches, from any app), when a content file changes, and when you come back to the window.
 
 It won't notice an image or other non-content file changed by another app while Astro Editor stays focused. The refresh button covers that.
 
@@ -125,6 +125,6 @@ It won't notice an image or other non-content file changed by another app while 
 
 **`index.lock` exists.** Another git process is running, or one crashed. If nothing else is using the repository, delete `.git/index.lock`.
 
-**A hook failed.** The tab shows the hook's own output. Fix what it's complaining about, or commit from your terminal if you need to get past it.
+**A hook failed.** The panel shows the hook's own output. Fix what it's complaining about, or commit from your terminal if you need to get past it.
 
 **Changes to your shell setup aren't picked up.** Restart Astro Editor, which only asks your shell once.

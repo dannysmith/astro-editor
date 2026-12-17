@@ -11,11 +11,11 @@ Each setting lives in one place: the collection or the project. The image settin
 
 | Setting | When it's not set |
 | --- | --- |
-| [**Folder**](/project-settings/#files) | Read from the collection's `glob()` loader. If Astro Editor can't read the loader or its `base`, `<content folder>/<collection name>` |
+| [**Folder**](/project-settings/#files) | Read from the collection's `glob()` loader. See [How a collection's folder is found](#how-a-collections-folder-is-found) |
 | [**Show files Astro skips**](/project-settings/#files) | Off: files the loader's pattern leaves out aren't shown |
 | [**Sort**](/project-settings/#files) | Published date, newest first, with undated files at the top. Without a published date field, title. Starlight's docs: `sidebar.order`, then file name |
 | [**Type**](/project-settings/#new-files) (new files) | The **New file type** preference. If the collection's pattern only includes `.md` or only `.mdx` files, that type, and the setting is ignored |
-| [**Name**](/project-settings/#file-names) (new files) | `{YYYY-MM-DD}`: today's date |
+| [**Name**](/project-settings/#file-names) (new files) | `{YYYY-MM-DD}`: today's date. See [File name patterns](#file-name-patterns) |
 | [**Title**](/frontmatter/special-fields/#title) | A text field named `title` |
 | [**Description**](/frontmatter/special-fields/#description) | A text field named `description` |
 | [**Published date**](/frontmatter/special-fields/#date) | The first date field in the schema named `pubDate`, `date` or `publishedDate` |
@@ -36,4 +36,44 @@ The field settings look in the collection's generated schema. Without one, Astro
 | [**Image paths**](/project-settings/#images) | Relative to the file |
 | [**Content folder**](/project-settings/#content) | `src/content` |
 | [**Reorder frontmatter**](/project-settings/#content) | Off: editing frontmatter leaves fields where they are |
-| [**Git panel**](/project-settings/#git) (experimental) | Off: no Git tab, and Astro Editor runs no git for the project |
+| [**Git panel**](/project-settings/#git) (experimental) | Off: no Git panel, and Astro Editor runs no git for the project |
+
+## How a collection's folder is found
+
+A collection's folder and file pattern come from its `glob()` loader's `base` and `pattern`. Astro Editor can read them when they're plain strings, or template literals and `+` joining strings defined in the config, like `` `./${BLOG_PATH}` ``. If one is built any other way, like with a function call:
+
+- **An unreadable `base`** means the folder is assumed to be the one named after the collection in the content folder.
+- **An unreadable `pattern`** means every Markdown file in the folder not starting with `_` is listed.
+
+If Astro Editor can't follow a collection's loader at all, it looks at where Astro last loaded the collection's entries from, which Astro records each time it runs. That covers custom loaders, loaders written in the config itself, collections imported from another file, and collections spread into the config, as in `{ blog, ...moreCollections }`.
+
+- **If the entries came from Markdown or MDX files**, the folder holding them is used.
+- **If they all came from JSON or YAML files**, it's a data collection.
+- **If Astro hasn't loaded the collection**, or its entries didn't come from files, Astro Editor looks for a folder named after it in the content folder.
+
+A collection with no folder is listed under **Other Collections**, where you can choose one. Its page in [Project Settings](/project-settings/#collections) says where its folder came from.
+
+## File name patterns
+
+A collection's [**Name**](/project-settings/#file-names) pattern can use these placeholders:
+
+- `{slug}` is the title as a slug: lowercase, without accents or punctuation, so "My Trip to the Lake" becomes `my-trip-to-the-lake`.
+- `{shortSlug}` is a shorter slug, as **Copy as slug** makes it, without small words like "the" and cut to about 50 characters, so "My Trip to the Lake" becomes `trip-lake`.
+- `{index}` numbers files: one more than the highest number already in the folder. `{index:2}` pads it to two digits, so `{index:2}-{slug}` gives `01-welcome`, `02-installation`… and `10` still sorts after `09`.
+- Any other placeholder is a date and time, written with [Moment's tokens](https://momentjs.com/docs/#/displaying/format/), such as `{YYYY-MM-DD}` or `{YYYYMMDDHHmm}`.
+
+Everything outside the braces is kept as written, so `{YYYY}-{MM}-{DD}-{slug}` and `notes-{slug}` work too.
+
+| Token       | Gives                                      |
+| ----------- | ------------------------------------------ |
+| `YYYY` `YY` | Year: `2026`, `26`                         |
+| `MM` `M`    | Month: `03`, `3`                           |
+| `DD` `D`    | Day: `07`, `7`                             |
+| `HH` `H`    | Hour, 24-hour: `09`, `9`                   |
+| `mm` `m`    | Minute: `05`, `5`                          |
+| `ss` `s`    | Second: `05`, `5`                          |
+| `X` `x`     | Unix timestamp, in seconds or milliseconds |
+
+Tokens are case-sensitive: `MM` is the month and `mm` is minutes. The date is the file's published date, or today. The time is when the file was created.
+
+Renaming a file by the pattern keeps the time and number already in its name, so a timestamp ID like `202611122158` never changes.

@@ -3,9 +3,9 @@ title: 'Copyediting, Spelling & Grammar'
 description: 'Highlight parts of speech, and check spelling, grammar and style as you edit'
 ---
 
-Where [Focus and Typewriter modes](/editor/focus-and-typewriter/) are designed to help with writing, the **copyedit** features help with editing and tweaking your work. They live in the **Copyedit** tab of the right sidebar, which you can open with <Kbd mac="Cmd+3" windows="Ctrl+3" />.
+Where [Focus and Typewriter modes](/editor/focus-and-typewriter/) are designed to help with writing, the **copyedit** features help with editing and tweaking your work. They live in the **Copyedit** panel in the right sidebar, which you can open with <Kbd mac="Cmd+3" windows="Ctrl+3" />.
 
-![The Copyedit tab beside an article, with noun and verb highlights on and the spelling, grammar and style switches below them](../../../assets/copyedit-panel.screenshot.png)
+![The Copyedit panel beside an article, with noun and verb highlights on and the spelling, grammar and style switches below them](../../../assets/copyedit-panel.screenshot.png)
 
 The bottom of the panel shows the file's word count and reading time, at 230 words a minute. It counts the same text the spelling and grammar checks read, so frontmatter, code and component tags aren't counted. While you have text selected, it also shows how many of those words are selected.
 
@@ -45,18 +45,9 @@ Hover over an underline, or click an issue in the panel, to see what Harper sugg
 
 ### What Gets Checked
 
-Harper checks your prose, including the text of links and the text inside components. It doesn't check:
+Harper checks your prose, including the text of links and the text inside components. It skips your frontmatter, code, URLs and images, HTML and component tags, MDX imports and `{expressions}`, and paths and file names.
 
-- Your frontmatter
-- Code, inline or in blocks
-- URLs and images
-- HTML and component tags
-- MDX imports and `{expressions}`
-- Paths and file names
-
-### What It Leaves Alone
-
-The checks are deliberately quiet, so they'll miss some mistakes rather than nag you about things that are fine. They don't flag:
+The checks would rather miss a mistake than nag you about something that's fine, so they don't flag:
 
 - **Names and acronyms:** capitalised words inside a sentence, and things like `MDX` or `APIs`.
 - **Words that look like code**, like `pubDate`, `v1` or `max_width`.
