@@ -81,7 +81,43 @@ Every token, with its default value, is in the `:root` block at the top of [`App
 | `--muted`, `--secondary`, `--accent` | Subtle fills, and hovered and selected rows |
 | `--editor-color-background`, `--editor-color-text` | The writing area and its text |
 | `--editor-color-mdtag` | Markdown syntax, like `#` and `**` |
-| `--editor-color-red`, `-blue`, `-green` and the rest | Copyedit highlights, and the spelling, grammar and style underlines |
+| `--editor-color-red`, `-blue`, `-green` and the rest | Copyedit highlights, the spelling, grammar and style underlines, and code unless you set its own tokens |
+| `--editor-color-code-*` | [Highlighted code](#code-colours) |
+
+### Code colours
+
+Code is highlighted in a few quiet colours by default. Each kind of code has its own token, so a theme can make it as colourful as you like without changing anything else:
+
+```css
+:root {
+  --editor-color-code-keyword: light-dark(#8250df, #c792ea);
+  --editor-color-code-function: light-dark(#0550ae, #82aaff);
+  --editor-color-code-string: light-dark(#0a7d33, #c3e88d);
+  --editor-color-code-number: light-dark(#b35900, #f78c6c);
+}
+```
+
+| Token | What it colours |
+| --- | --- |
+| `--editor-color-code-keyword` | Keywords, like `import` and `return` |
+| `--editor-color-code-function` | Function and method names |
+| `--editor-color-code-macro` | Macros, like Rust's `println!` |
+| `--editor-color-code-variable` | Variables |
+| `--editor-color-code-property` | Properties, and keys in JSON, YAML and CSS |
+| `--editor-color-code-type` | Types, classes and namespaces, and colours in CSS |
+| `--editor-color-code-string` | Strings and attribute values |
+| `--editor-color-code-regexp` | Regular expressions |
+| `--editor-color-code-number` | Numbers and units, true, false and null |
+| `--editor-color-code-comment` | Comments |
+| `--editor-color-code-operator` | Operators, like `=` and `+` |
+| `--editor-color-code-punctuation` | Brackets, commas and other punctuation |
+| `--editor-color-code-tag` | HTML and component tags |
+| `--editor-color-code-attribute` | Attribute names in tags |
+| `--editor-color-code-meta` | Decorators, doctypes and the like |
+
+HTML and component tags in your writing use these colours too, not only the ones in code blocks. How much a token affects depends on the language, since some grammars tell more kinds of code apart than others.
+
+### Limits
 
 Headings are the text colour unless you pick a heading colour in Preferences. A theme can't set it.
 
