@@ -86,7 +86,7 @@ Every token, with its default value, is in the `:root` block at the top of [`App
 
 ### Code colours
 
-Code is highlighted in a few quiet colours by default. Each kind of code has its own token, so a theme can make it as colourful as you like without changing anything else:
+By default, highlighted code only uses a few of the editor's colours. Each kind of code has its own token, so a theme can give code more colours without changing anything else:
 
 ```css
 :root {
@@ -100,7 +100,7 @@ Code is highlighted in a few quiet colours by default. Each kind of code has its
 | Token | What it colours |
 | --- | --- |
 | `--editor-color-code-keyword` | Keywords, like `import` and `return` |
-| `--editor-color-code-function` | Function and method names |
+| `--editor-color-code-function` | Function names, and methods where they're called |
 | `--editor-color-code-macro` | Macros, like Rust's `println!` |
 | `--editor-color-code-variable` | Variables |
 | `--editor-color-code-property` | Properties, and keys in JSON, YAML and CSS |
@@ -113,11 +113,13 @@ Code is highlighted in a few quiet colours by default. Each kind of code has its
 | `--editor-color-code-punctuation` | Brackets, commas and other punctuation |
 | `--editor-color-code-tag` | HTML and component tags |
 | `--editor-color-code-attribute` | Attribute names in tags |
-| `--editor-color-code-meta` | Decorators, doctypes and the like |
+| `--editor-color-code-meta` | Decorators and doctypes |
 
-HTML and component tags in your writing use these colours too, not only the ones in code blocks. How much a token affects depends on the language, since some grammars tell more kinds of code apart than others.
+Only the code block your cursor is in is highlighted, so click into one to see your colours. HTML and component tags outside code blocks use these tokens too.
 
-### Limits
+Some languages are highlighted in less detail than others, so a token may have no effect in some of them.
+
+### How themes are read
 
 Headings are the text colour unless you pick a heading colour in Preferences. A theme can't set it.
 
