@@ -10,9 +10,10 @@
  *    to every transaction that moves the selection or changes the document. This
  *    works WITH CM6's scroll system rather than fighting it.
  * 2. A ViewPlugin toggles a CSS class on .cm-scroller that applies 50vh padding
- *    to .cm-content via CSS. Using vh units avoids JS calculation feedback loops
- *    and automatically responds to viewport changes. It scrolls by however much
- *    the padding changes, so toggling the mode doesn't move the text by itself.
+ *    above the text via CSS. The editor always has as much below (theme.ts).
+ *    Using vh units avoids JS calculation feedback loops and automatically
+ *    responds to viewport changes. It scrolls by however much the padding
+ *    changes, so toggling the mode doesn't move the text by itself.
  *    Mouse selections are centred half a second after mouseup, so the scroll
  *    never turns a click into a drag or disturbs a double-click.
  * 3. State is toggled via the `toggleTypewriterMode` effect.

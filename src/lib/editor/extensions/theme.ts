@@ -58,7 +58,8 @@ export const createEditorTheme = () => {
       minHeight: '100%',
       maxWidth: 'var(--editor-content-max-width)',
       margin: '0 auto',
-      padding: '40px 0',
+      // Room below the text to scroll its end up to the middle of the window
+      padding: '40px 0 50vh',
     },
     '.cm-scroller': {
       fontVariantLigatures: 'none', // Disable ligatures to fix cursor positioning with iA Writer Duo
