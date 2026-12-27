@@ -28,11 +28,11 @@
 }
 
 /* Typewriter Mode Styling */
-/* 50vh padding lets first/last lines reach the vertical centre.
+/* 50vh padding lets the first line reach the vertical centre, as the editor's
+   own bottom padding does the last (extensions/theme.ts).
    Using vh units avoids JS feedback loops and auto-responds to resizes. */
 .cm-typewriter-active .cm-content {
   padding-top: 50vh !important;
-  padding-bottom: 50vh !important;
 }
 
 /* Typewriter mode hides the scrollbar, since it scrolls on every keystroke */
