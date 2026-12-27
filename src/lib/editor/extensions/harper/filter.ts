@@ -29,10 +29,18 @@ const BLOCK_START = /(?:^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|\|\s*)$/
  */
 const CAPITALS_RULE = 'OrthographicConsistency'
 
-/** Whether adding the word to the dictionary settles an issue */
-export function isDictionaryIssue(rule: string, kind: string): boolean {
+/**
+ * The word to add to the dictionary to settle an issue on `problem`, without
+ * its possessive "'s", or null if a word wouldn't settle it
+ */
+export function dictionaryWord(
+  rule: string,
+  kind: string,
+  problem: string
+): string | null {
   // Typos are words run together, like "isnow", so not dictionary words
-  return kind === 'Spelling' || rule === CAPITALS_RULE
+  if (kind !== 'Spelling' && rule !== CAPITALS_RULE) return null
+  return problem.replace(/['’]s$/, '')
 }
 
 /**
@@ -51,8 +59,10 @@ export function shouldShow(
   // Runs of spaces, or words joined across code
   if (!problem.trim() || problem.includes(MASK)) return false
 
-  // Harper is given the dictionary, but this rule only looks at its own
-  if (rule === CAPITALS_RULE && dictionary.includes(problem)) return false
+  // Harper is given the dictionary too, but its capitals rule doesn't use it,
+  // and its spelling rule doesn't accept a word's possessive
+  const word = dictionaryWord(rule, kind, problem)
+  if (word !== null && dictionary.includes(word)) return false
 
   if (WORD_KINDS.has(kind)) {
     // Names: an acronym, or a capitalised word inside a sentence

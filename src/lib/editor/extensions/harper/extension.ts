@@ -17,7 +17,7 @@ import { useHarperStore, type HarperIssue } from '@/store/harperStore'
 import { useProjectStore } from '@/store/projectStore'
 import { getCurrentEditorView } from '../../editor-view-ref'
 import { CHECK_COLOURS, checkForKind } from './checks'
-import { isDictionaryIssue, shouldShow } from './filter'
+import { dictionaryWord, shouldShow } from './filter'
 import {
   addIssue,
   applyFix,
@@ -105,7 +105,7 @@ async function checkDocument(state: EditorState): Promise<Diagnostic[]> {
       kind: lint.kindLabel,
       text: doc.slice(start, end),
       fixes: lint.suggestions.slice(0, MAX_SUGGESTIONS).map(toFix),
-      word: isDictionaryIssue(rule, kind) ? lint.problem : null,
+      word: dictionaryWord(rule, kind, lint.problem),
       ignore: () => ignoreLint(text, rule, start, end),
     })
     diagnostics.push(diagnostic)
