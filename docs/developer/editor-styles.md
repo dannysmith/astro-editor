@@ -74,5 +74,5 @@ The editor pane's width picks the font size and how wide the text runs. Font siz
 - **Links and images:** the `[]`, `()`, `![]` and `<>` marks, link text and URLs are `--color-mdtag`; URLs are underlined in `--color-underline`.
 - **Footnotes:** the `[^]:` marks are `--color-mdtag`.
 - **Lists:** checklist `- [ ]`, bullet `-` or `*` and ordered `1.` markers are `--color-mdtag`.
-- **Code:** inline code and fenced blocks have a `--color-codeblock-background` background, with backticks in `--color-mdtag`. Code inside a fenced block is `--color-text`, except in the block holding the cursor, which is highlighted in its language.
+- **Code:** inline code and fenced blocks have a `--color-codeblock-background` background, with backticks in `--color-mdtag`. Code inside a fenced block is `--color-text`, except in the block holding the cursor, which is highlighted in its language with the `--editor-color-code-*` tokens. They default to this palette, and stay quiet: keywords, functions, properties and numbers are `--color-blue`, types `--color-pink`, strings `--color-green`, tags `--color-red`, attributes and decorators `--color-brown`, comments `--color-mdtag`, and the rest `--color-text`.
 - **Caret and selection:** `--color-caret`, and `--color-selectedtext-background` behind selected text.

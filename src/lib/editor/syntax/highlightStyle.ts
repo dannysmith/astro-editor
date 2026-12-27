@@ -144,95 +144,112 @@ export const comprehensiveHighlightStyle = HighlightStyle.define([
   { tag: markdownTags.footnoteMark, color: 'var(--editor-color-mdtag)' },
 
   // === STANDARD LANGUAGE TAGS (HTML, CSS, JS, etc.) ===
-  // HTML Tags - Red/Orange/Green as per spec
-  { tag: tags.tagName, color: 'var(--editor-color-red)' },
-  { tag: tags.angleBracket, color: 'var(--editor-color-red)' },
-  { tag: tags.attributeName, color: 'var(--editor-color-brown)' },
-  { tag: tags.attributeValue, color: 'var(--editor-color-green)' },
+  // Coloured by the --editor-color-code-* tokens. Tags in Markdown and MDX
+  // use these too, and so do HTML comments, entities and link titles.
+  // `tags.escape` has no colour because Markdown's own `\*` has that tag
+  { tag: tags.tagName, color: 'var(--editor-color-code-tag)' },
+  { tag: tags.angleBracket, color: 'var(--editor-color-code-tag)' },
+  { tag: tags.attributeName, color: 'var(--editor-color-code-attribute)' },
+  { tag: tags.attributeValue, color: 'var(--editor-color-code-string)' },
 
-  // JavaScript/Programming - Use iA Writer colors
+  // Keywords and names
   {
     tag: tags.keyword,
-    color: 'var(--editor-color-blue)',
+    color: 'var(--editor-color-code-keyword)',
     fontWeight: 'var(--editor-font-weight-bold)',
   },
-  { tag: tags.function(tags.variableName), color: 'var(--editor-color-blue)' },
-  { tag: tags.variableName, color: 'var(--editor-color-text)' },
+  {
+    tag: tags.function(tags.variableName),
+    color: 'var(--editor-color-code-function)',
+  },
+  {
+    tag: tags.definition(tags.function(tags.variableName)),
+    color: 'var(--editor-color-code-function)',
+    fontWeight: 'var(--editor-font-weight-bold)',
+  },
+  // Methods
+  {
+    tag: tags.function(tags.propertyName),
+    color: 'var(--editor-color-code-function)',
+    fontWeight: 'var(--editor-font-weight-bold)',
+  },
+  { tag: tags.macroName, color: 'var(--editor-color-code-macro)' },
+  { tag: tags.variableName, color: 'var(--editor-color-code-variable)' },
+  {
+    tag: tags.definition(tags.variableName),
+    color: 'var(--editor-color-code-variable)',
+    fontWeight: 'var(--editor-font-weight-bold)',
+  },
+  {
+    tag: tags.propertyName,
+    color: 'var(--editor-color-code-property)',
+    fontWeight: 'var(--editor-font-weight-bold)',
+  },
   {
     tag: tags.className,
-    color: 'var(--editor-color-pink)',
+    color: 'var(--editor-color-code-type)',
     fontWeight: 'var(--editor-font-weight-bold)',
   },
-  { tag: tags.namespace, color: 'var(--editor-color-pink)' },
-  { tag: tags.typeName, color: 'var(--editor-color-pink)' },
+  { tag: tags.namespace, color: 'var(--editor-color-code-type)' },
+  { tag: tags.typeName, color: 'var(--editor-color-code-type)' },
 
   // Literals
-  { tag: tags.string, color: 'var(--editor-color-green)' },
-  { tag: tags.character, color: 'var(--editor-color-green)' },
-  { tag: tags.number, color: 'var(--editor-color-blue)' },
+  { tag: tags.string, color: 'var(--editor-color-code-string)' },
+  { tag: tags.character, color: 'var(--editor-color-code-string)' },
+  { tag: tags.regexp, color: 'var(--editor-color-code-regexp)' },
+  { tag: tags.number, color: 'var(--editor-color-code-number)' },
+  { tag: tags.unit, color: 'var(--editor-color-code-number)' },
   {
     tag: tags.bool,
-    color: 'var(--editor-color-blue)',
+    color: 'var(--editor-color-code-number)',
     fontWeight: 'var(--editor-font-weight-bold)',
   },
-  { tag: tags.null, color: 'var(--editor-color-blue)', fontStyle: 'italic' },
+  {
+    tag: tags.null,
+    color: 'var(--editor-color-code-number)',
+    fontStyle: 'italic',
+  },
+  // A colour in CSS, like #fff
+  {
+    tag: tags.color,
+    color: 'var(--editor-color-code-type)',
+    fontWeight: 'var(--editor-font-weight-bold)',
+  },
 
-  // Comments - Use mdtag color
+  // Comments
   {
     tag: tags.comment,
-    color: 'var(--editor-color-mdtag)',
+    color: 'var(--editor-color-code-comment)',
     fontStyle: 'italic',
   },
   {
     tag: tags.blockComment,
-    color: 'var(--editor-color-mdtag)',
+    color: 'var(--editor-color-code-comment)',
     fontStyle: 'italic',
   },
   {
     tag: tags.lineComment,
-    color: 'var(--editor-color-mdtag)',
+    color: 'var(--editor-color-code-comment)',
     fontStyle: 'italic',
   },
   {
     tag: tags.docComment,
-    color: 'var(--editor-color-mdtag)',
+    color: 'var(--editor-color-code-comment)',
     fontStyle: 'italic',
     fontWeight: 'var(--editor-font-weight-bold)',
   },
 
-  // Operators and Punctuation
-  { tag: tags.operator, color: 'var(--editor-color-text)' },
-  { tag: tags.punctuation, color: 'var(--editor-color-text)' },
-  { tag: tags.bracket, color: 'var(--editor-color-text)' },
-  { tag: tags.paren, color: 'var(--editor-color-text)' },
-  { tag: tags.squareBracket, color: 'var(--editor-color-text)' },
+  // Operators and punctuation
+  { tag: tags.operator, color: 'var(--editor-color-code-operator)' },
+  { tag: tags.punctuation, color: 'var(--editor-color-code-punctuation)' },
+  { tag: tags.bracket, color: 'var(--editor-color-code-punctuation)' },
+  { tag: tags.paren, color: 'var(--editor-color-code-punctuation)' },
+  { tag: tags.squareBracket, color: 'var(--editor-color-code-punctuation)' },
 
-  // CSS
-  {
-    tag: tags.propertyName,
-    color: 'var(--editor-color-blue)',
-    fontWeight: 'var(--editor-font-weight-bold)',
-  },
-  { tag: tags.unit, color: 'var(--editor-color-blue)' },
-  {
-    tag: tags.color,
-    color: 'var(--editor-color-pink)',
-    fontWeight: 'var(--editor-font-weight-bold)',
-  },
-
-  // Special/Meta
-  { tag: tags.meta, color: 'var(--editor-color-brown)' },
+  // Decorators, doctypes and other meta
+  { tag: tags.meta, color: 'var(--editor-color-code-meta)' },
+  // Markdown's own marks have this tag, so it isn't a code colour
   { tag: tags.processingInstruction, color: 'var(--editor-color-mdtag)' },
-  {
-    tag: tags.definition(tags.variableName),
-    color: 'var(--editor-color-text)',
-    fontWeight: 'var(--editor-font-weight-bold)',
-  },
-  {
-    tag: tags.definition(tags.function(tags.variableName)),
-    color: 'var(--editor-color-blue)',
-    fontWeight: 'var(--editor-font-weight-bold)',
-  },
 
   // Invalid/Error
   {

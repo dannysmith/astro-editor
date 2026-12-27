@@ -12,7 +12,10 @@ function findUnlisted(): string[] {
       }
       for (const property of rule.style) {
         const value = rule.style.getPropertyValue(property)
-        if (property.startsWith('--') && /light-dark\(|oklch\(/.test(value)) {
+        if (
+          property.startsWith('--') &&
+          /light-dark\(|oklch\(|var\(--editor-color-/.test(value)
+        ) {
           found.add(property.slice(2))
         }
       }
