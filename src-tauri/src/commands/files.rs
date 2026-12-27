@@ -3,13 +3,13 @@ use indexmap::IndexMap;
 use pathdiff::diff_paths;
 use serde_json::Value;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::{path::BaseDirectory, Manager};
 
 use crate::collections::ASSETS_DIR;
 use crate::commands::run_blocking;
-use crate::content_config::{normalize, pattern::MARKDOWN_EXTENSIONS};
+use crate::content_config::normalize;
 use crate::frontmatter::{
     assemble, is_mdx, parse_frontmatter, write_block, FrontmatterSchema, MarkdownContent,
 };
@@ -356,17 +356,18 @@ pub struct AssetDestination {
 }
 
 /// Whether an assets folder is relative to the entry, like `./` or `../images`,
-/// rather than to the project. The frontend's `isRelativeToEntry` matches it.
+/// rather than to the project. `.` alone is the project's root, which the folder
+/// picker gives. The frontend's `isRelativeToEntry` matches it.
 fn is_relative_to_entry(assets_directory: &str) -> bool {
-    matches!(
-        Path::new(assets_directory).components().next(),
-        Some(Component::CurDir | Component::ParentDir)
-    )
+    assets_directory.starts_with("./") || assets_directory.starts_with("../")
 }
+
+/// File types a loader could read as entries. Starlight's reads all of these
+const ENTRY_EXTENSIONS: [&str; 7] = ["md", "mdx", "markdown", "mdown", "mkdn", "mkd", "mdwn"];
 
 fn is_markdown(file_name: &str) -> bool {
     Path::new(file_name).extension().is_some_and(|ext| {
-        MARKDOWN_EXTENSIONS
+        ENTRY_EXTENSIONS
             .iter()
             .any(|markdown| ext.eq_ignore_ascii_case(markdown))
     })
@@ -1321,8 +1322,9 @@ mod tests {
         let date = Local::now().format("%Y-%m-%d");
         let blog = "src/content/blog";
         let cases = [
-            (".", "photo.png", "./", format!("{blog}/trip")),
-            ("./", "photo2.png", "./", format!("{blog}/trip")),
+            // The project's root, as the folder picker gives it
+            (".", "photo.png", "../../../../blog/", "blog".to_string()),
+            ("./", "photo.png", "./", format!("{blog}/trip")),
             (
                 "./images",
                 "photo.png",
@@ -1335,10 +1337,16 @@ mod tests {
                 "../images/",
                 format!("{blog}/images"),
             ),
-            // Would be an entry of its own there
+            // Would be entries of their own there
             (
                 "./",
                 "notes.MD",
+                "../../../assets/blog/",
+                "src/assets/blog".to_string(),
+            ),
+            (
+                "./",
+                "notes.markdown",
                 "../../../assets/blog/",
                 "src/assets/blog".to_string(),
             ),

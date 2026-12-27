@@ -8,7 +8,10 @@ import { DOCS_URLS } from '../../lib/docs-urls'
 import { isRelativeToEntry } from '../../lib/project-scan'
 import { projectName } from '../../lib/projects/display'
 import { clearSavedSettings } from '../../lib/project-settings/actions'
-import { resetTarget } from '../../lib/project-settings/describe'
+import {
+  describeImageFolder,
+  resetTarget,
+} from '../../lib/project-settings/describe'
 import {
   isUnreadLoader,
   PROJECT_FILE,
@@ -66,6 +69,7 @@ export function ProjectPage({
   const { data: dependencies = [] } = useProjectDependenciesQuery(projectPath)
   const usesAutoImport = dependencies.includes('astro-auto-import')
   const config = describeConfig(scan)
+  const relativeImages = isRelativeToEntry(resolved.assetsDirectory.value)
 
   // With the folder fallback, the config's collections aren't known, so
   // nothing saved for them is offered for clearing
@@ -173,7 +177,13 @@ export function ProjectPage({
         <Setting
           label="Folder"
           help={
-            <WithCode text="Each collection's images go in a folder named after it. For images beside each file, use `./`." />
+            <WithCode
+              text={
+                relativeImages
+                  ? describeImageFolder(resolved.assetsDirectory.value, '')
+                  : "Each collection's images go in a folder named after it. For images beside each file, use `./`."
+              }
+            />
           }
           source={resolved.assetsDirectory.source}
           onReset={reset('assetsDirectory')}
@@ -185,7 +195,7 @@ export function ProjectPage({
               value={stored.assetsDirectory ?? ''}
               placeholder={resolved.assetsDirectory.value}
               start={
-                isRelativeToEntry(resolved.assetsDirectory.value)
+                relativeImages
                   ? projectPath
                   : `${projectPath}/${resolved.assetsDirectory.value}`
               }

@@ -61,10 +61,11 @@ export function assetSettings(collectionName: string | undefined): {
 
 /**
  * Whether an assets folder is relative to the entry, like `./` or `../images`,
- * rather than to the project. Rust's `is_relative_to_entry` matches it.
+ * rather than to the project. `.` alone is the project's root, which the folder
+ * picker gives. Rust's `is_relative_to_entry` matches it.
  */
 export function isRelativeToEntry(assetsDirectory: string): boolean {
-  return /^\.\.?(\/|$)/.test(assetsDirectory)
+  return /^\.\.?\//.test(assetsDirectory)
 }
 
 /**

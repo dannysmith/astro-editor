@@ -48,11 +48,11 @@ describe('canImportImages', () => {
 })
 
 describe('isRelativeToEntry', () => {
-  it.each(['.', './', './images', '..', '../images'])('%s is', folder => {
+  it.each(['./', './images', '../', '../images'])('%s is', folder => {
     expect(isRelativeToEntry(folder)).toBe(true)
   })
 
-  it.each(['src/assets', 'images', '.images', '..images', ''])(
+  it.each(['.', 'src/assets', 'images', '.images', '..images', ''])(
     '"%s" is not',
     folder => {
       expect(isRelativeToEntry(folder)).toBe(false)

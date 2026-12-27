@@ -73,7 +73,7 @@ export function describeImageFolder(
   if (!isRelativeToEntry(assets)) {
     return `Images go in \`${assets}/${collection}\`.`
   }
-  return /^\.\/?$/.test(assets)
+  return assets === './'
     ? 'Images go beside each file.'
     : `Images go in \`${assets}\`, relative to each file.`
 }
