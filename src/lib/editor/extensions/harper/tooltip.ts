@@ -9,7 +9,12 @@
  * one takes its place.
  */
 
-import { EditorView, activateHover, hoverTooltip } from '@codemirror/view'
+import {
+  EditorView,
+  activateHover,
+  closeHoverTooltips,
+  hoverTooltip,
+} from '@codemirror/view'
 import { CHECK_COLOURS } from './checks'
 import { addWord } from './settings'
 import { applyFix, ignore, issuesAt, type Issue } from './issues'
@@ -77,7 +82,12 @@ function renderIssue(view: EditorView, { diagnostic, details }: Issue) {
       'div',
       'cm-harper-issue-actions',
       ...(word
-        ? [action('cm-harper-action', 'Add to Dictionary', () => addWord(word))]
+        ? [
+            action('cm-harper-action', 'Add to Dictionary', () => {
+              addWord(word)
+              view.dispatch({ effects: closeHoverTooltips })
+            }),
+          ]
         : []),
       action('cm-harper-action', 'Ignore', () => ignore(view, details))
     )

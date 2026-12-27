@@ -98,8 +98,9 @@ export function recheck(view: EditorView) {
   forceLinting(view)
 }
 
-/** Ignores an issue, then re-checks so it goes */
+/** Ignores an issue and closes its tooltip, then re-checks so it goes */
 export function ignore(view: EditorView, details: IssueDetails) {
+  view.dispatch({ effects: closeHoverTooltips })
   void details.ignore().then(
     () => recheck(view),
     () => undefined
