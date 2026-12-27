@@ -15,7 +15,10 @@ describe('codeLanguage', () => {
     expect(codeLanguage(code)?.name).toBe(name)
   })
 
-  it.each(['1', 'b', 'nonsense'])('finds no language for %s', code => {
-    expect(codeLanguage(code)).toBeNull()
-  })
+  it.each(['1', 'b', 'text', 'plaintext', 'nonsense'])(
+    'finds no language for %s',
+    code => {
+      expect(codeLanguage(code)).toBeNull()
+    }
+  )
 })
