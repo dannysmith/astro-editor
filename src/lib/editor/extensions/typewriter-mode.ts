@@ -99,6 +99,20 @@ const typewriterScrollExtender = EditorState.transactionExtender.of(tr => {
 })
 
 /**
+ * Centres again after an edit that leaves the selection past the old end of the
+ * document, like Enter on the last line. CodeMirror limits a scroll target to
+ * the document as it was before the edit, so the extender's stops at the old
+ * end, a line short.
+ */
+const centrePastOldEnd = EditorView.updateListener.of(update => {
+  if (!update.state.field(typewriterModeState).enabled) return
+  const { main } = update.state.selection
+  if (main.to > update.startState.doc.length) {
+    update.view.dispatch({ effects: centreSelection(main) })
+  }
+})
+
+/**
  * ViewPlugin that:
  * 1. Toggles a CSS class on .cm-scroller for the 50vh padding
  * 2. Centres a mouse selection once it's done: after mouseup, then a short
@@ -192,5 +206,10 @@ const typewriterPlugin = ViewPlugin.fromClass(
 
 /** Creates the combined typewriter mode extension. */
 export function createTypewriterModeExtension() {
-  return [typewriterModeState, typewriterScrollExtender, typewriterPlugin]
+  return [
+    typewriterModeState,
+    typewriterScrollExtender,
+    centrePastOldEnd,
+    typewriterPlugin,
+  ]
 }
