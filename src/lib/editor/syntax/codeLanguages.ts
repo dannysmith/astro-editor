@@ -35,6 +35,8 @@ const codeLanguages = [
  * languages: `1` is Troff and `b` is Brainfuck.
  */
 export function codeLanguage(code: string): LanguageDescription | null {
+  // Both would match LaTeX, by its `text` extension and the "tex" in the name
+  if (code === 'text' || code === 'plaintext') return null
   return (
     LanguageDescription.matchLanguageName(codeLanguages, code) ??
     (code.length > 1
