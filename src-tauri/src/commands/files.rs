@@ -3,11 +3,13 @@ use indexmap::IndexMap;
 use pathdiff::diff_paths;
 use serde_json::Value;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::{path::BaseDirectory, Manager};
 
+use crate::collections::ASSETS_DIR;
 use crate::commands::run_blocking;
+use crate::content_config::{normalize, pattern::MARKDOWN_EXTENSIONS};
 use crate::frontmatter::{
     assemble, is_mdx, parse_frontmatter, write_block, FrontmatterSchema, MarkdownContent,
 };
@@ -260,9 +262,9 @@ pub struct CopiedAsset {
     pub path: String,
 }
 
-/// Copies a file into `<assets_directory>/<collection>/` (the folder relative to
-/// the project, as the collection's settings resolve it), named after the date
-/// and the file. A HEIC photo is converted to JPEG on the way (see `heic`).
+/// Copies a file into the collection's assets folder (see `add_to_assets`),
+/// named after the date and the file. A HEIC photo is converted to JPEG on the
+/// way (see `heic`).
 #[tauri::command]
 #[specta::specta]
 pub async fn copy_file_to_assets(
@@ -344,7 +346,8 @@ pub async fn save_image_to_assets(
 pub struct AssetDestination {
     project_path: String,
     collection: String,
-    /// The collection's assets folder, relative to the project
+    /// The collection's assets folder, relative to the project, or to the entry
+    /// if it starts with `./` or `../`
     assets_directory: String,
     /// The entry it's for
     current_file_path: String,
@@ -352,7 +355,25 @@ pub struct AssetDestination {
     use_relative_paths: bool,
 }
 
-/// Adds a file named after `file_name` to the collection's assets folder:
+/// Whether an assets folder is relative to the entry, like `./` or `../images`,
+/// rather than to the project. The frontend's `isRelativeToEntry` matches it.
+fn is_relative_to_entry(assets_directory: &str) -> bool {
+    matches!(
+        Path::new(assets_directory).components().next(),
+        Some(Component::CurDir | Component::ParentDir)
+    )
+}
+
+fn is_markdown(file_name: &str) -> bool {
+    Path::new(file_name).extension().is_some_and(|ext| {
+        MARKDOWN_EXTENSIONS
+            .iter()
+            .any(|markdown| ext.eq_ignore_ascii_case(markdown))
+    })
+}
+
+/// Adds a file named after `file_name` to `<assets>/<collection>/` in the
+/// project, or to the assets folder itself when that's relative to the entry:
 /// `YYYY-MM-DD-<kebab-case name>.<ext>`, with `-1`, `-2`… if that's taken.
 /// The name is claimed by creating the file empty, then `fill` writes it; if
 /// that fails, the empty file is removed again.
@@ -375,14 +396,26 @@ fn add_to_assets(
     let validated_project_root =
         dunce::canonicalize(project_path).map_err(|_| "Invalid project root".to_string())?;
 
-    // Checked before it's created, so an assets setting like `../shared`
+    let assets_dir = if !is_relative_to_entry(assets_directory) {
+        validated_project_root
+            .join(assets_directory)
+            .join(collection)
+    } else if is_markdown(file_name) {
+        // Beside the entry it could become an entry itself
+        validated_project_root.join(ASSETS_DIR).join(collection)
+    } else {
+        let entry_dir = Path::new(current_file_path)
+            .parent()
+            .ok_or("Invalid current file path")?;
+        dunce::canonicalize(entry_dir)
+            .map_err(|_| "Invalid current file path".to_string())?
+            .join(assets_directory)
+    };
+
+    // Checked before it's created, so an assets setting like `../../../shared`
     // can't create folders outside the project. It may not exist yet, so
     // `validate_project_path` can't check it
-    let assets_dir = crate::content_config::normalize(
-        &validated_project_root
-            .join(assets_directory)
-            .join(collection),
-    );
+    let assets_dir = normalize(&assets_dir);
     if !assets_dir.starts_with(&validated_project_root) {
         return Err("File outside project directory".to_string());
     }
@@ -1258,6 +1291,75 @@ mod tests {
                 .to_string(),
             use_relative_paths: true,
         }
+    }
+
+    /// Adds `name` for the entry `src/content/blog/trip/index.md`, with
+    /// `assets_directory` as the setting
+    async fn add_for_trip(
+        project: &Path,
+        assets_directory: &str,
+        name: &str,
+    ) -> Result<CopiedAsset, String> {
+        let entry_dir = project.join("src/content/blog/trip");
+        fs::create_dir_all(&entry_dir).unwrap();
+        save_image_to_assets(
+            "cG5n".to_string(), // "png"
+            name.to_string(),
+            AssetDestination {
+                assets_directory: assets_directory.to_string(),
+                current_file_path: string(&entry_dir.join("index.md")),
+                ..destination_in(project)
+            },
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn an_assets_folder_can_be_relative_to_the_entry() {
+        let project_dir = tempfile::TempDir::new().unwrap();
+        let root = dunce::canonicalize(project_dir.path()).unwrap();
+        let date = Local::now().format("%Y-%m-%d");
+        let blog = "src/content/blog";
+        let cases = [
+            (".", "photo.png", "./", format!("{blog}/trip")),
+            ("./", "photo2.png", "./", format!("{blog}/trip")),
+            (
+                "./images",
+                "photo.png",
+                "./images/",
+                format!("{blog}/trip/images"),
+            ),
+            (
+                "../images",
+                "photo.png",
+                "../images/",
+                format!("{blog}/images"),
+            ),
+            // Would be an entry of its own there
+            (
+                "./",
+                "notes.MD",
+                "../../../assets/blog/",
+                "src/assets/blog".to_string(),
+            ),
+        ];
+        for (setting, name, reference, folder) in cases {
+            let added = add_for_trip(&root, setting, name).await.unwrap();
+            let file = format!("{date}-{}", name.to_lowercase());
+            assert_eq!(added.reference, format!("{reference}{file}"), "{setting}");
+            assert!(root.join(folder).join(file).is_file(), "{setting}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_assets_folder_relative_to_the_entry_stays_in_the_project() {
+        let root = tempfile::TempDir::new().unwrap();
+        let project = root.path().join("site");
+        fs::create_dir_all(&project).unwrap();
+
+        let result = add_for_trip(&project, "../../../../../shared", "photo.png").await;
+        assert_eq!(result.unwrap_err(), "File outside project directory");
+        assert!(!root.path().join("shared").exists());
     }
 
     #[tokio::test]

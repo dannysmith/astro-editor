@@ -60,6 +60,14 @@ export function assetSettings(collectionName: string | undefined): {
 }
 
 /**
+ * Whether an assets folder is relative to the entry, like `./` or `../images`,
+ * rather than to the project. Rust's `is_relative_to_entry` matches it.
+ */
+export function isRelativeToEntry(assetsDirectory: string): boolean {
+  return /^\.\.?(\/|$)/.test(assetsDirectory)
+}
+
+/**
  * Whether the component builder imports images picked for a collection's
  * image props: when the project adds imports, and the collection's images
  * don't go in `public/`, whose files Vite serves as they are rather than
@@ -71,9 +79,7 @@ export function canImportImages(
   collection: Collection | undefined
 ): boolean {
   if (!addComponentImports || !collection) return false
-  return !/^(\.?\/)?public(\/|$)/.test(
-    collection.settings.assetsDirectory.value
-  )
+  return !/^\/?public(\/|$)/.test(collection.settings.assetsDirectory.value)
 }
 
 /** Field names used where no collection applies, or before the scan loads */

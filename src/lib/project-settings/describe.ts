@@ -10,6 +10,7 @@ import type {
   FileEntry,
   ProjectScan,
 } from '@/lib/bindings'
+import { isRelativeToEntry } from '../project-scan'
 import { FieldType, type SchemaField } from '../schema'
 import type { SortOption } from '../files/sorting'
 import { isUnreadLoader, PROJECT_FILE } from './status'
@@ -64,10 +65,33 @@ export function describeOrigin(
   }
 }
 
+/** Where a collection's images go, for the image folder `assets` */
+export function describeImageFolder(
+  assets: string,
+  collection: string
+): string {
+  if (!isRelativeToEntry(assets)) {
+    return `Images go in \`${assets}/${collection}\`.`
+  }
+  return /^\.\/?$/.test(assets)
+    ? 'Images go beside each file.'
+    : `Images go in \`${assets}\`, relative to each file.`
+}
+
+/** The parts of a path in the project, with `.` and `..` worked out */
+function pathParts(path: string): string[] {
+  const parts: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '..') parts.pop()
+    else if (part && part !== '.') parts.push(part)
+  }
+  return parts
+}
+
 /**
  * The path a file at the top of `folder` would write for `photo.jpg` added to
  * `collection`, with images in `assets`: from the project root, or relative to
- * the file. Folders are relative to the project.
+ * the file. `folder` is relative to the project.
  */
 export function exampleImagePath(
   folder: string,
@@ -75,10 +99,13 @@ export function exampleImagePath(
   collection: string,
   absolute: boolean
 ): string {
-  const image = `${assets}/${collection}/photo.jpg`
-  if (absolute) return `/${image}`
-  const from = folder.split('/').filter(part => part && part !== '.')
-  const to = image.split('/')
+  const from = pathParts(folder)
+  const to = pathParts(
+    isRelativeToEntry(assets)
+      ? `${folder}/${assets}/photo.jpg`
+      : `${assets}/${collection}/photo.jpg`
+  )
+  if (absolute) return `/${to.join('/')}`
   let common = 0
   while (
     common < from.length &&
@@ -87,7 +114,8 @@ export function exampleImagePath(
   ) {
     common++
   }
-  return [...from.slice(common).map(() => '..'), ...to.slice(common)].join('/')
+  const up = from.slice(common).map(() => '..')
+  return [...(up.length ? up : ['.']), ...to.slice(common)].join('/')
 }
 
 /** A field's type, like `array of string` or `reference to authors` */

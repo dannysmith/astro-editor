@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { canImportImages, fieldMappings } from './project-scan'
+import {
+  canImportImages,
+  fieldMappings,
+  isRelativeToEntry,
+} from './project-scan'
 import { makeCollection } from '../test/fixtures'
 
 describe('fieldMappings', () => {
@@ -36,5 +40,22 @@ describe('canImportImages', () => {
       source: 'set',
     }
     expect(canImportImages(true, collection)).toBe(false)
+
+    // A folder beside the entry, not the site's `public/`
+    collection.settings.assetsDirectory = { value: './public', source: 'set' }
+    expect(canImportImages(true, collection)).toBe(true)
   })
+})
+
+describe('isRelativeToEntry', () => {
+  it.each(['.', './', './images', '..', '../images'])('%s is', folder => {
+    expect(isRelativeToEntry(folder)).toBe(true)
+  })
+
+  it.each(['src/assets', 'images', '.images', '..images', ''])(
+    '"%s" is not',
+    folder => {
+      expect(isRelativeToEntry(folder)).toBe(false)
+    }
+  )
 })

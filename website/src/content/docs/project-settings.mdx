@@ -37,6 +37,14 @@ These are the defaults for every collection, and each collection can change them
 
 **Folder**: where images you drag in or insert are copied, in a folder named after the collection. The default is `src/assets`, so a blog post's images go in `src/assets/blog`.
 
+To keep images with the file they're for, start the folder with `./` or `../`. It's then relative to each file, and nothing is added for the collection:
+
+- **`./`** puts images beside the file, which suits collections with a folder for each entry, like `blog/my-trip/index.md`. If a collection's files all share one folder, so will their images.
+- **`./images`** puts them in an `images` folder beside the file.
+- **`../images`** puts them in an `images` folder one level up.
+
+The folder has to be inside your project. Markdown files you drag in still go in `src/assets`, since beside the file Astro could read them as entries.
+
 **Image paths**: **Relative to the file** (the default, as Astro writes them) or **From the project root**, like `/src/assets/blog/photo.jpg`. See [Images & Files](/editor/images-and-files/).
 
 ### Content

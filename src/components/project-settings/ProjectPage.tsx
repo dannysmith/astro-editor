@@ -5,6 +5,7 @@ import { Switch } from '@/components/ui/switch'
 import { usePreferences } from '../../hooks/usePreferences'
 import { useProjectDependenciesQuery } from '../../hooks/queries/useProjectDependenciesQuery'
 import { DOCS_URLS } from '../../lib/docs-urls'
+import { isRelativeToEntry } from '../../lib/project-scan'
 import { projectName } from '../../lib/projects/display'
 import { clearSavedSettings } from '../../lib/project-settings/actions'
 import { resetTarget } from '../../lib/project-settings/describe'
@@ -171,7 +172,9 @@ export function ProjectPage({
       <SettingsGroup title="Images" note="Each collection can change these.">
         <Setting
           label="Folder"
-          help="Each collection's images go in a folder named after it."
+          help={
+            <WithCode text="Each collection's images go in a folder named after it. For images beside each file, use `./`." />
+          }
           source={resolved.assetsDirectory.source}
           onReset={reset('assetsDirectory')}
           resetTo={resetTarget(shared.assetsDirectory, 'src/assets')}
@@ -181,7 +184,11 @@ export function ProjectPage({
               id={id}
               value={stored.assetsDirectory ?? ''}
               placeholder={resolved.assetsDirectory.value}
-              start={`${projectPath}/${resolved.assetsDirectory.value}`}
+              start={
+                isRelativeToEntry(resolved.assetsDirectory.value)
+                  ? projectPath
+                  : `${projectPath}/${resolved.assetsDirectory.value}`
+              }
               onChange={folder =>
                 void updateProject({ assetsDirectory: folder })
               }
