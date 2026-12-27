@@ -15,7 +15,7 @@ import {
   type TreeFragment,
 } from '@lezer/common'
 import { GFM } from '@lezer/markdown'
-import { codeLanguages } from './codeLanguages'
+import { codeLanguage } from './codeLanguages'
 import { mdxJsxFlow } from './mdx'
 import { markdownStyleExtension } from './styleExtension'
 
@@ -27,7 +27,7 @@ import { markdownStyleExtension } from './styleExtension'
 // holding the cursor (code-block-background.ts).
 const markdownSupport = markdown({
   extensions: [markdownStyleExtension, GFM],
-  codeLanguages,
+  codeLanguages: codeLanguage,
 })
 
 const closingTagParser = htmlLanguage.configure({ dialect: 'noMatch' }).parser
@@ -61,7 +61,7 @@ const mdxTagLanguage = new LanguageSupport(
 /** As above, reading JSX tags as MDX does (see `mdx.ts`) */
 const mdxSupport = markdown({
   extensions: [markdownStyleExtension, GFM, mdxJsxFlow],
-  codeLanguages,
+  codeLanguages: codeLanguage,
   htmlTagLanguage: mdxTagLanguage,
 })
 
