@@ -23,13 +23,36 @@ const ACRONYM = /^[A-Z][A-Z0-9]+(?:s|['’]s)?$/
 /** A list item or table cell starts between the line's start and the issue */
 const BLOCK_START = /(?:^[\s>]*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|\|\s*)$/
 
-/** Whether to show an issue found in `text`, the prose of `doc` */
-export function shouldShow(found: Found, text: string, doc: string): boolean {
+/**
+ * Flags a word whose capitals differ from Harper's own dictionary, like "AoC"
+ * for "AOC" or "Github" for "GitHub"
+ */
+const CAPITALS_RULE = 'OrthographicConsistency'
+
+/** Whether adding the word to the dictionary settles an issue */
+export function isDictionaryIssue(rule: string, kind: string): boolean {
+  // Typos are words run together, like "isnow", so not dictionary words
+  return kind === 'Spelling' || rule === CAPITALS_RULE
+}
+
+/**
+ * Whether to show an issue found in `text`, the prose of `doc`. `dictionary`
+ * is the user's
+ */
+export function shouldShow(
+  found: Found,
+  text: string,
+  doc: string,
+  dictionary: string[]
+): boolean {
   const { rule, kind, start, end } = found
   const problem = text.slice(start, end)
 
   // Runs of spaces, or words joined across code
   if (!problem.trim() || problem.includes(MASK)) return false
+
+  // Harper is given the dictionary, but this rule only looks at its own
+  if (rule === CAPITALS_RULE && dictionary.includes(problem)) return false
 
   if (WORD_KINDS.has(kind)) {
     // Names: an acronym, or a capitalised word inside a sentence

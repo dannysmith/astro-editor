@@ -17,7 +17,7 @@ import { useHarperStore, type HarperIssue } from '@/store/harperStore'
 import { useProjectStore } from '@/store/projectStore'
 import { getCurrentEditorView } from '../../editor-view-ref'
 import { CHECK_COLOURS, checkForKind } from './checks'
-import { shouldShow } from './filter'
+import { isDictionaryIssue, shouldShow } from './filter'
 import {
   addIssue,
   applyFix,
@@ -63,7 +63,7 @@ function lintDocument(view: EditorView): Promise<Diagnostic[]> {
 }
 
 async function checkDocument(state: EditorState): Promise<Diagnostic[]> {
-  const { checks } = currentCopyedit()
+  const { checks, dictionary } = currentCopyedit()
   if (!Object.values(checks).some(Boolean)) return []
 
   const doc = state.doc.toString()
@@ -81,7 +81,10 @@ async function checkDocument(state: EditorState): Promise<Diagnostic[]> {
   for (const lint of lints.sort((a, b) => a.start - b.start)) {
     const { rule, kind, start, end } = lint
     const check = checkForKind(kind)
-    if (!checks[check] || !shouldShow({ rule, kind, start, end }, text, doc))
+    if (
+      !checks[check] ||
+      !shouldShow({ rule, kind, start, end }, text, doc, dictionary)
+    )
       continue
 
     const key = `${rule}:${text.slice(Math.max(0, start - ID_CONTEXT), end + ID_CONTEXT)}`
@@ -102,8 +105,7 @@ async function checkDocument(state: EditorState): Promise<Diagnostic[]> {
       kind: lint.kindLabel,
       text: doc.slice(start, end),
       fixes: lint.suggestions.slice(0, MAX_SUGGESTIONS).map(toFix),
-      // Typos are words run together, like "isnow", so not dictionary words
-      word: kind === 'Spelling' ? lint.problem : null,
+      word: isDictionaryIssue(rule, kind) ? lint.problem : null,
       ignore: () => ignoreLint(text, rule, start, end),
     })
     diagnostics.push(diagnostic)
