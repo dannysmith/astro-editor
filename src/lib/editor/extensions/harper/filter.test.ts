@@ -6,10 +6,17 @@ import { proseText } from './prose'
 const gfmParser = parser.configure(GFM)
 
 /** Whether an issue on `word` (its first match in `doc`) would be shown */
-function shows(doc: string, word: string, rule: string, kind: string) {
+function shows(
+  doc: string,
+  word: string,
+  rule: string,
+  kind: string,
+  dictionary: string[] = []
+) {
   const start = doc.indexOf(word)
   const text = proseText(doc, gfmParser.parse(doc))
-  return shouldShow({ rule, kind, start, end: start + word.length }, text, doc)
+  const found = { rule, kind, start, end: start + word.length }
+  return shouldShow(found, text, doc, dictionary)
 }
 
 const spelling = (doc: string, word: string) =>
@@ -39,9 +46,24 @@ describe('shouldShow', () => {
       shouldShow(
         { rule: 'SpellCheck', kind: 'Spelling', start, end: start + 1 },
         text,
-        doc
+        doc,
+        []
       )
     ).toBe(false)
+  })
+
+  it('accepts the capitals of a word in the dictionary', () => {
+    const capitals = (word: string, dictionary: string[]) =>
+      shows(
+        `I like ${word} puzzles.`,
+        word,
+        'OrthographicConsistency',
+        'Capitalization',
+        dictionary
+      )
+    expect(capitals('AoC', [])).toBe(true)
+    expect(capitals('AoC', ['AoC'])).toBe(false)
+    expect(capitals('Aoc', ['AoC'])).toBe(true)
   })
 
   it('shows capitalised words that start a sentence', () => {
