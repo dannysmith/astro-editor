@@ -181,7 +181,7 @@ export function ProjectPage({
               text={
                 relativeImages
                   ? describeImageFolder(resolved.assetsDirectory.value, '')
-                  : "Each collection's images go in a folder named after it. For images beside each file, use `./`."
+                  : "Each collection's images go in a folder named after it, unless you use a relative path like `./` or `../`."
               }
             />
           }
