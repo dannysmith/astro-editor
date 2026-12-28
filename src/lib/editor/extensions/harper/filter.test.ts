@@ -1,19 +1,38 @@
 import { describe, it, expect } from 'vitest'
 import { parser, GFM } from '@lezer/markdown'
-import { shouldShow } from './filter'
+import { dictionaryWord, shouldShow } from './filter'
 import { proseText } from './prose'
 
 const gfmParser = parser.configure(GFM)
 
 /** Whether an issue on `word` (its first match in `doc`) would be shown */
-function shows(doc: string, word: string, rule: string, kind: string) {
+function shows(
+  doc: string,
+  word: string,
+  rule: string,
+  kind: string,
+  dictionary: string[] = []
+) {
   const start = doc.indexOf(word)
   const text = proseText(doc, gfmParser.parse(doc))
-  return shouldShow({ rule, kind, start, end: start + word.length }, text, doc)
+  const found = { rule, kind, start, end: start + word.length }
+  return shouldShow(found, text, doc, dictionary)
 }
 
 const spelling = (doc: string, word: string) =>
   shows(doc, word, 'SpellCheck', 'Spelling')
+
+describe('dictionaryWord', () => {
+  it('is the word without its possessive, for issues a word settles', () => {
+    expect(dictionaryWord('SpellCheck', 'Spelling', 'wifi')).toBe('wifi')
+    expect(dictionaryWord('SpellCheck', 'Spelling', 'wifi’s')).toBe('wifi')
+    expect(
+      dictionaryWord('OrthographicConsistency', 'Capitalization', "AoC's")
+    ).toBe('AoC')
+    expect(dictionaryWord('The', 'Typo', 'teh')).toBeNull()
+    expect(dictionaryWord('AnA', 'Miscellaneous', 'an')).toBeNull()
+  })
+})
 
 describe('shouldShow', () => {
   it('shows a misspelled word', () => {
@@ -39,8 +58,33 @@ describe('shouldShow', () => {
       shouldShow(
         { rule: 'SpellCheck', kind: 'Spelling', start, end: start + 1 },
         text,
-        doc
+        doc,
+        []
       )
+    ).toBe(false)
+  })
+
+  it('accepts the capitals of a word in the dictionary', () => {
+    const capitals = (word: string, dictionary: string[]) =>
+      shows(
+        `I like ${word} puzzles.`,
+        word,
+        'OrthographicConsistency',
+        'Capitalization',
+        dictionary
+      )
+    expect(capitals('AoC', [])).toBe(true)
+    expect(capitals('AoC', ['AoC'])).toBe(false)
+    expect(capitals('Aoc', ['AoC'])).toBe(true)
+  })
+
+  it("accepts a dictionary word's possessive", () => {
+    const possessive = (rule: string, kind: string, dictionary: string[]) =>
+      shows("The wifi's slow.", "wifi's", rule, kind, dictionary)
+    expect(possessive('SpellCheck', 'Spelling', [])).toBe(true)
+    expect(possessive('SpellCheck', 'Spelling', ['wifi'])).toBe(false)
+    expect(
+      possessive('OrthographicConsistency', 'Capitalization', ['wifi'])
     ).toBe(false)
   })
 

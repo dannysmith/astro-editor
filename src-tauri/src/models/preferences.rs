@@ -224,7 +224,9 @@ pub struct ProjectSettings {
     /// folder whose subfolders become collections when there's no readable config
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_directory: Option<String>,
-    /// Images go in `<assets>/<collection>/`. Collections can override it.
+    /// Images go in `<assets>/<collection>/`. Starting with `./` or `../`, it's
+    /// relative to each file instead, and `./` puts images beside the file.
+    /// Collections can override it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assets_directory: Option<String>,
     /// Write image paths from the project root rather than relative to the file.

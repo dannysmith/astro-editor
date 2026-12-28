@@ -24,9 +24,9 @@ export const commands = {
 	deleteFile: (filePath: string, projectRoot: string, permanent: boolean) => typedError<null, string>(__TAURI_INVOKE("delete_file", { filePath, projectRoot, permanent })),
 	renameFile: (oldPath: string, newPath: string, projectRoot: string) => typedError<null, string>(__TAURI_INVOKE("rename_file", { oldPath, newPath, projectRoot })),
 	/**
-	 *  Copies a file into `<assets_directory>/<collection>/` (the folder relative to
-	 *  the project, as the collection's settings resolve it), named after the date
-	 *  and the file. A HEIC photo is converted to JPEG on the way (see `heic`).
+	 *  Copies a file into the collection's assets folder (see `add_to_assets`),
+	 *  named after the date and the file. A HEIC photo is converted to JPEG on the
+	 *  way (see `heic`).
 	 */
 	copyFileToAssets: (sourcePath: string, projectPath: string, collection: string, assetsDirectory: string, currentFilePath: string, useRelativePaths: boolean) => typedError<CopiedAsset, string>(__TAURI_INVOKE("copy_file_to_assets", { sourcePath, projectPath, collection, assetsDirectory, currentFilePath, useRelativePaths })),
 	/**
@@ -365,7 +365,10 @@ export type AppearanceSettings = {
 export type AssetDestination = {
 	projectPath: string,
 	collection: string,
-	/**  The collection's assets folder, relative to the project */
+	/**
+	 *  The collection's assets folder, relative to the project, or to the entry
+	 *  if it starts with `./` or `../`
+	 */
 	assetsDirectory: string,
 	/**  The entry it's for */
 	currentFilePath: string,
@@ -991,7 +994,11 @@ export type ProjectSettings = {
 	 *  folder whose subfolders become collections when there's no readable config
 	 */
 	contentDirectory?: string | null,
-	/**  Images go in `<assets>/<collection>/`. Collections can override it. */
+	/**
+	 *  Images go in `<assets>/<collection>/`. Starting with `./` or `../`, it's
+	 *  relative to each file instead, and `./` puts images beside the file.
+	 *  Collections can override it.
+	 */
 	assetsDirectory?: string | null,
 	/**
 	 *  Write image paths from the project root rather than relative to the file.
@@ -1082,7 +1089,10 @@ export type ResolvedCollectionSettings = {
 	fileNamePattern: Resolved<string>,
 	/**  Unset, links use the file's relative path */
 	urlPattern: Resolved<string | null>,
-	/**  Relative to the project root. Images go in `<assets>/<collection>/`. */
+	/**
+	 *  Images go in `<assets>/<collection>/`, relative to the project root, or in
+	 *  the folder itself, relative to the entry, if it starts with `./` or `../`
+	 */
 	assetsDirectory: Resolved<string>,
 	useAbsoluteAssetPaths: Resolved<boolean>,
 };
@@ -1095,7 +1105,7 @@ export type ResolvedProjectSettings = {
 	addComponentImports: Resolved<boolean>,
 	reorderFrontmatter: Resolved<boolean>,
 	gitPanel: Resolved<boolean>,
-	/**  The project's default for collections. Relative to the project root. */
+	/**  The project's default for collections */
 	assetsDirectory: Resolved<string>,
 	/**  The project's default for collections */
 	useAbsoluteAssetPaths: Resolved<boolean>,

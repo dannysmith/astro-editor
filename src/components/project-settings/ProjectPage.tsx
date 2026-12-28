@@ -5,9 +5,13 @@ import { Switch } from '@/components/ui/switch'
 import { usePreferences } from '../../hooks/usePreferences'
 import { useProjectDependenciesQuery } from '../../hooks/queries/useProjectDependenciesQuery'
 import { DOCS_URLS } from '../../lib/docs-urls'
+import { isRelativeToEntry } from '../../lib/project-scan'
 import { projectName } from '../../lib/projects/display'
 import { clearSavedSettings } from '../../lib/project-settings/actions'
-import { resetTarget } from '../../lib/project-settings/describe'
+import {
+  describeImageFolder,
+  resetTarget,
+} from '../../lib/project-settings/describe'
 import {
   isUnreadLoader,
   PROJECT_FILE,
@@ -65,6 +69,7 @@ export function ProjectPage({
   const { data: dependencies = [] } = useProjectDependenciesQuery(projectPath)
   const usesAutoImport = dependencies.includes('astro-auto-import')
   const config = describeConfig(scan)
+  const relativeImages = isRelativeToEntry(resolved.assetsDirectory.value)
 
   // With the folder fallback, the config's collections aren't known, so
   // nothing saved for them is offered for clearing
@@ -171,7 +176,15 @@ export function ProjectPage({
       <SettingsGroup title="Images" note="Each collection can change these.">
         <Setting
           label="Folder"
-          help="Each collection's images go in a folder named after it."
+          help={
+            <WithCode
+              text={
+                relativeImages
+                  ? describeImageFolder(resolved.assetsDirectory.value, '')
+                  : "Each collection's images go in a folder named after it, unless you use a relative path like `./` or `../`."
+              }
+            />
+          }
           source={resolved.assetsDirectory.source}
           onReset={reset('assetsDirectory')}
           resetTo={resetTarget(shared.assetsDirectory, 'src/assets')}
@@ -181,7 +194,11 @@ export function ProjectPage({
               id={id}
               value={stored.assetsDirectory ?? ''}
               placeholder={resolved.assetsDirectory.value}
-              start={`${projectPath}/${resolved.assetsDirectory.value}`}
+              start={
+                relativeImages
+                  ? projectPath
+                  : `${projectPath}/${resolved.assetsDirectory.value}`
+              }
               onChange={folder =>
                 void updateProject({ assetsDirectory: folder })
               }

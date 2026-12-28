@@ -11,6 +11,8 @@ The editor window shows the entire contents of your markdown or MDX files with t
 
 Code in a fenced code block is shown plain, and highlighted in its language while your cursor is in the block. In MDX files, Markdown inside a component is highlighted as Markdown, as MDX renders it, and JSX attributes like `date={new Date()}` are highlighted too.
 
+You can scroll past the end of a file until its last line is in the middle of the window, so you're not always writing at the bottom of the screen.
+
 ## Typography
 
 The editor might look simple at first glance, but a lot of thought has gone into its design and typography. It uses the wonderful [iA Writer Duo](https://ia.net/topics/in-search-of-the-perfect-writing-font/) variable font, which is better suited to prose than fully monospaced fonts, and the font size and line height adjust automatically to the size of the editor. The typography and colours also adjust appropriately for dark mode, and when there's enough room the leading `##` characters of headings "hang" in the margin.
@@ -35,10 +37,6 @@ It also saves before anything that would lose your changes:
 - **Quitting**, in any way, saves first. If the save fails, Astro Editor asks before quitting.
 
 If a save fails, an error says so, and a copy of your unsaved work is kept in the [recovery folder](/reference/advanced-preferences/#recovery).
-
-## Editing and Committing
-
-When you've finished drafting, the [Copyedit panel](/editor/copyediting/) can highlight parts of speech and check your spelling, grammar and style. If you use git, the optional [Git tab](/git/) can commit the piece along with its images.
 
 ## The Command Palette
 

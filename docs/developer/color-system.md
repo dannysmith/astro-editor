@@ -31,7 +31,7 @@ All colour tokens live in one `:root` block near the top of `src/App.css`:
   Our own chrome tokens are `--heading`, `--icon`, `--active`, `--overlay`, `--image-preview*` and `--framework-*`.
 - **Status:** `--draft`, `--filter` (each with a `-bg` tint), `--required`, and `--warning` for what AE couldn't fully read and for frontmatter values outside their constraints (errors use `--destructive`). A strong colour and its background tint are separate tokens, because each token name means one colour for every utility.
 - **Window controls:** the Windows caption buttons and the macOS traffic lights.
-- **Editor:** `--editor-color-*`, the iA Writer palette for the writing surface only (see `editor-styles.md`). Keep all of it, used or not. The chrome and the editor differ on purpose; for example, editor text in dark mode is softer than UI text. The app chrome uses the editor background in one place: the title bar when both panels are hidden, so the window reads as one surface.
+- **Editor:** `--editor-color-*`, the iA Writer palette for the writing surface only (see `editor-styles.md`). Keep all of it, used or not. The chrome and the editor differ on purpose; for example, editor text in dark mode is softer than UI text. The app chrome uses the editor background in one place: the title bar when both panels are hidden, so the window reads as one surface. Highlighted code has its own `--editor-color-code-*` tokens, one per kind of code. They default to the palette, so the default look stays minimal, a theme that changes the palette carries through to code, and one that wants colourful code can set them without recolouring the copyedit highlights.
 
 ## How the theme is applied
 

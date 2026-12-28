@@ -22,7 +22,7 @@ use log::{debug, warn};
 use std::path::{Path, PathBuf};
 
 const CONTENT_DIR: &str = "src/content";
-const ASSETS_DIR: &str = "src/assets";
+pub const ASSETS_DIR: &str = "src/assets";
 const MDX_COMPONENTS_DIR: &str = "src/components/mdx";
 /// How new files are named: today's date
 const FILE_NAME_PATTERN: &str = "{YYYY-MM-DD}";

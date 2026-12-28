@@ -9,7 +9,12 @@
  * one takes its place.
  */
 
-import { EditorView, activateHover, hoverTooltip } from '@codemirror/view'
+import {
+  EditorView,
+  activateHover,
+  closeHoverTooltips,
+  hoverTooltip,
+} from '@codemirror/view'
 import { action, element, tooltipTheme as sharedTheme } from '../tooltips'
 import { CHECK_COLOURS } from './checks'
 import { addWord } from './settings'
@@ -57,9 +62,10 @@ function renderIssue(view: EditorView, { diagnostic, details }: Issue) {
       'cm-tooltip-actions',
       ...(word
         ? [
-            action('cm-tooltip-action', 'Add to Dictionary', () =>
+            action('cm-tooltip-action', 'Add to Dictionary', () => {
               addWord(word)
-            ),
+              view.dispatch({ effects: closeHoverTooltips })
+            }),
           ]
         : []),
       action('cm-tooltip-action', 'Ignore', () => ignore(view, details))

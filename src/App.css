@@ -227,6 +227,23 @@
     oklch(0.9491 0 0 / 0.5),
     oklch(0.2645 0 0 / 0.5)
   );
+  /* Highlighted code, and tags in prose. Quiet by default, sharing the palette
+     above, with a token for each kind so a theme can tell them apart */
+  --editor-color-code-keyword: var(--editor-color-blue);
+  --editor-color-code-function: var(--editor-color-blue);
+  --editor-color-code-macro: var(--editor-color-text);
+  --editor-color-code-variable: var(--editor-color-text);
+  --editor-color-code-property: var(--editor-color-blue);
+  --editor-color-code-type: var(--editor-color-pink);
+  --editor-color-code-string: var(--editor-color-green);
+  --editor-color-code-regexp: var(--editor-color-text);
+  --editor-color-code-number: var(--editor-color-blue);
+  --editor-color-code-comment: var(--editor-color-mdtag);
+  --editor-color-code-operator: var(--editor-color-text);
+  --editor-color-code-punctuation: var(--editor-color-text);
+  --editor-color-code-tag: var(--editor-color-red);
+  --editor-color-code-attribute: var(--editor-color-brown);
+  --editor-color-code-meta: var(--editor-color-brown);
   --editor-color-selectedtext-background: light-dark(
     oklch(0.9081 0.0548 219.767),
     oklch(0.3624 0.0572 224.086)

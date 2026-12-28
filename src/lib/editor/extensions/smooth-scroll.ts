@@ -15,6 +15,8 @@
  *   document goes through on the way: estimated line heights replaced by
  *   measured ones, and CodeMirror moving the scroll position to keep the text
  *   still while that happens.
+ * - A scroll on its own is gentle. Scrolls in quick succession, as when holding
+ *   an arrow key or Enter, are quicker, so the view doesn't fall behind.
  * - A long jump moves instantly to a screen away from the target and animates
  *   the rest, so it never draws the whole document on the way.
  * - Scrolling by hand (wheel, trackpad, scrollbar, a click) stops it, and so
@@ -32,12 +34,30 @@ import { fileLoad } from '../load-document'
 /** CodeMirror's `ScrollStrategy`, which it doesn't export */
 type ScrollStrategy = 'nearest' | 'start' | 'end' | 'center'
 
-/** How long a scroll of `distance` pixels takes: ~80ms for a line, at most 250ms */
-function durationFor(distance: number): number {
-  return Math.min(250, 50 + 4 * Math.sqrt(distance))
+/**
+ * How a scroll moves: `base` is its shortest duration in ms, and a higher
+ * `power` covers more of the distance early on
+ */
+interface Pace {
+  base: number
+  power: number
 }
 
-const easeOutCubic = (t: number) => 1 - (1 - t) ** 3
+/** A scroll on its own: ~135ms for a line */
+const GENTLE: Pace = { base: 110, power: 2 }
+
+/** One of several in quick succession, like holding an arrow key: ~75ms for a line */
+const QUICK: Pace = { base: 50, power: 3 }
+
+/** How soon after the last scroll to somewhere new the next one is quick, in ms */
+const SUCCESSION = 150
+
+/** How long a scroll of `distance` pixels takes, at most 250ms */
+function durationFor(distance: number, { base }: Pace): number {
+  return Math.min(250, base + 4 * Math.sqrt(distance))
+}
+
+const easeOut = (t: number, { power }: Pace) => 1 - (1 - t) ** power
 
 const prefersReducedMotion = window.matchMedia(
   '(prefers-reduced-motion: reduce)'
@@ -49,6 +69,7 @@ interface Animation {
   yMargin: number
   start: number
   duration: number | null
+  pace: Pace
   eased: number
   settleFrames: number
 }
@@ -56,6 +77,8 @@ interface Animation {
 class SmoothScroller {
   private animation: Animation | null = null
   private frame: number | null = null
+  /** The last scroll to somewhere new: where to, and when it started */
+  private lastMove = { target: 0, start: -Infinity }
   /** Set by a file load, whose scroll shouldn't animate from the last file's */
   instant = false
 
@@ -89,10 +112,23 @@ class SmoothScroller {
       yMargin,
       start: performance.now(),
       duration: null,
+      pace: GENTLE,
       eased: 0,
       settleFrames: 0,
     }
     this.frame = requestAnimationFrame(this.step)
+  }
+
+  /**
+   * Quick when the target has moved again soon after its last move, so the view
+   * keeps up with a held key. Typing in typewriter mode scrolls on every
+   * character, but to the same place until the line wraps, so it stays gentle
+   */
+  private paceFor(target: number, start: number): Pace {
+    const { lastMove } = this
+    if (Math.abs(target - lastMove.target) <= 1) return GENTLE
+    this.lastMove = { target, start }
+    return start - lastMove.start < SUCCESSION ? QUICK : GENTLE
   }
 
   // Runs in its own frame callback, outside CodeMirror's measure cycle, so
@@ -107,20 +143,24 @@ class SmoothScroller {
     const { target, exact } = scrollTargetFor(this.view, range, y, yMargin)
     const scroller = this.view.scrollDOM
     if (animation.duration === null) {
+      animation.pace = this.paceFor(target, animation.start)
       // Move most of a long jump at once
       const screen = scroller.clientHeight
       if (Math.abs(target - scroller.scrollTop) > screen * 2) {
         scroller.scrollTop =
           target - Math.sign(target - scroller.scrollTop) * screen
       }
-      animation.duration = durationFor(Math.abs(target - scroller.scrollTop))
+      animation.duration = durationFor(
+        Math.abs(target - scroller.scrollTop),
+        animation.pace
+      )
     }
 
     const t = Math.min(
       1,
       (performance.now() - animation.start) / animation.duration
     )
-    const eased = easeOutCubic(t)
+    const eased = easeOut(t, animation.pace)
     const share = t < 1 ? (eased - animation.eased) / (1 - animation.eased) : 1
     animation.eased = eased
     scroller.scrollTop += (target - scroller.scrollTop) * share

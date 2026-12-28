@@ -3,7 +3,7 @@ title: 'Frontmatter & Schemas'
 description: 'How schemas and frontmatter are parsed and displayed in the frontmatter panel'
 ---
 
-The **Frontmatter** tab in the right sidebar automatically generates a form based on your Astro content collection schema and the frontmatter present in the file. This means you get appropriate input types and a clean editing experience without any manual configuration.
+The **frontmatter panel** in the right sidebar automatically generates a form based on your Astro content collection schema and the frontmatter present in the file. This means you get appropriate input types and a clean editing experience without any manual configuration.
 
 ![The frontmatter panel showing a generated form with fields for a post's metadata](../../../assets/frontmatter-sidebar-overview.screenshot.png)
 
@@ -34,15 +34,17 @@ See [Field Types](/frontmatter/field-types/) for the control each field gets.
 
 ### When there's no JSON schema
 
-If the generated JSON schema is missing or can't be read, Astro Editor only knows the `image()` and `reference()` fields it found in your config, and treats them as optional. Every other field in a file is shown without its type, default or required marker, as plain text, a tag field for a list of text, or JSON for an object or other list. A schema imported from another file, like Starlight's, gives nothing without the JSON schema.
+If the generated JSON schema is missing or can't be read, Astro Editor only knows the `image()` and `reference()` fields it found in your config, and treats them as optional. Every other field in a file is shown like a [field that isn't in your schema](#fields-not-in-your-schema), without its type, default or required marker. A schema imported from another file, like Starlight's, gives nothing at all without the JSON schema.
 
 To fix it, run `astro sync` (or start your dev server) in your project. Astro Editor picks up the new schema on its own. The **Schema** section of the collection's page in [Project Settings](/project-settings/#schema) shows exactly what was read, and the top of the page says if the schema is missing or couldn't be read.
 
 ## Field Order and Defaults
 
-Fields appear in the sidebar in the order they're defined in your schema, except the title field, which is always shown first.
+Fields appear in the panel in the order they're defined in your schema, except the title field, which is always shown first.
 
-A new file gets a placeholder title and today's date for its published date. A required switch, date or list gets off, today or an empty list. Other required fields, like text, numbers, choices and images, are left for you to fill in: they're marked required in the panel, and Astro's build names any that are still missing. If the collection has a [template](/file-management/templates/), the file starts with the template's frontmatter, and only its published date and the required fields it leaves out are filled in.
+A new file gets a placeholder title, and today's date as its published date. Required fields with an obvious empty value are filled in too: a switch starts off, a date starts as today, and a list starts empty. Other required fields, like text, numbers, choices and images, are left for you to fill in. The panel marks them as required, and Astro's build tells you about any that are still missing.
+
+If the collection has a [template](/file-management/templates/), the file starts with the template's frontmatter instead. Only the published date, and any required fields the template leaves out, are filled in.
 
 ## How Edits Are Saved
 
@@ -52,8 +54,8 @@ To have edited files put their fields in your schema's order instead, turn on [R
 
 ## Frontmatter Astro Editor Can't Read
 
-Astro Editor reads frontmatter the way Astro does, so if your site builds, its files open here. If a file's frontmatter isn't valid YAML, or has the same field twice, the sidebar says it couldn't read it and shows the error with its line number. You can still edit the rest of the file, and saving leaves the frontmatter exactly as it was. Fix it in another editor (**Open in IDE**, if you've set one in Preferences) and the fields appear.
+Astro Editor reads frontmatter the way Astro does, so if your site builds, its files open here. If a file's frontmatter isn't valid YAML, or has the same field twice, the panel says it couldn't read it and shows the error with its line number. You can still edit the rest of the file, and saving leaves the frontmatter exactly as it was. Fix it in another editor (**Open in IDE**, if you've set one in Preferences) and the fields appear.
 
 ## Fields not in your schema
 
-Frontmatter fields that aren't part of the schema are never discarded. They're still shown in the sidebar — below the schema fields and sorted alphabetically — and they're kept when you save. Because there's no schema to describe them, they're shown as plain text inputs (a list of text values becomes a tag field, and an object or any other list is edited as JSON), rather than as typed controls like date pickers or toggles.
+Frontmatter fields that aren't part of the schema are never discarded. They're still shown in the panel — below the schema fields and sorted alphabetically — and they're kept when you save. Because there's no schema to describe them, they're shown as plain text inputs rather than as typed controls like date pickers or toggles. A list of text values becomes a tag field, and an object or any other list is edited as JSON.

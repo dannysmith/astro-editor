@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch'
 import { usePreferences } from '../../hooks/usePreferences'
 import { DOCS_URLS } from '../../lib/docs-urls'
 import { getSortOptionsForCollection } from '../../lib/files/sorting'
+import { isRelativeToEntry } from '../../lib/project-scan'
 import { FieldType, type CompleteSchema } from '../../lib/schema'
 import { useCollectionFilesQuery } from '../../hooks/queries/useCollectionFilesQuery'
 import { useNewFileTemplateQuery } from '../../hooks/queries/useNewFileTemplateQuery'
@@ -22,6 +23,7 @@ import { toast } from '../../lib/toast'
 import {
   defaultSortChoices,
   describeOrigin,
+  describeImageFolder,
   exampleImagePath,
   frontmatterKeysOfType,
   resetTarget,
@@ -529,7 +531,7 @@ export function CollectionPage({
           label="Image folder"
           help={
             <WithCode
-              text={`${assetsFromProject ? "The project's folder. " : ''}Images go in \`${assets.value}/${collection.name}\`.`}
+              text={`${assetsFromProject ? "The project's folder. " : ''}${describeImageFolder(assets.value, collection.name)}`}
             />
           }
           source={assets.source}
@@ -544,7 +546,7 @@ export function CollectionPage({
               id={id}
               value={stored.assetsDirectory ?? ''}
               placeholder={assets.value}
-              start={`${projectPath}/${assets.value}`}
+              start={`${projectPath}/${isRelativeToEntry(assets.value) ? folder : assets.value}`}
               onChange={value => update({ assetsDirectory: value })}
             />
           )}

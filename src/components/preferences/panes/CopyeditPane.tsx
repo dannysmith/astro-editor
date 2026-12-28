@@ -94,8 +94,8 @@ export const CopyeditPane: React.FC = () => {
               placeholder="Add a word…"
             />
             <FieldDescription>
-              Words the spelling check accepts. Add them here, or with Add to
-              Dictionary on a spelling mistake.
+              Words the checks accept, with the capitals you give them. Add them
+              here, or with Add to Dictionary on an issue.
             </FieldDescription>
           </FieldContent>
         </Field>

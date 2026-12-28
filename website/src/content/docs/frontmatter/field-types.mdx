@@ -1,13 +1,13 @@
 ---
 title: 'Field Types'
-description: 'How each schema field type becomes a control in the frontmatter sidebar'
+description: 'How each schema field type becomes a control in the frontmatter panel'
 ---
 
-Every field in your collection [schema](/frontmatter/overview/) becomes a control in the frontmatter sidebar. This page covers how each type is rendered.
+Every field in your collection [schema](/frontmatter/overview/) becomes a control in the frontmatter panel. This page covers how each type is rendered.
 
 ## Basic fields
 
-| Schema field | Example | In the sidebar |
+| Schema field | Example | In the panel |
 | --- | --- | --- |
 | Text | `z.string()` | A single-line text input |
 | Number | `z.number()` | A number input |
@@ -19,7 +19,9 @@ Every field in your collection [schema](/frontmatter/overview/) becomes a contro
 | Email | `z.string().email()` | A single-line input, hinted as an email |
 | URL | `z.string().url()` | A single-line input, hinted as a URL |
 
-A few fields get richer controls and have their own sections below: [objects](#nested-fields), [images](#image-fields), and [references](#reference-fields). A list of images gets an image picker for each. Fields Astro Editor can't give a proper control are edited as JSON, in a text box: lists of anything but text, numbers, options, images and references (dates or objects, say), objects without fixed fields, like a `z.record()`, and any object or list in a file that the schema doesn't describe. [Project Settings](/project-settings/#schema) marks these **Edited as JSON**.
+A few fields get richer controls and have their own sections below: [objects](#nested-fields), [images](#image-fields), and [references](#reference-fields). A list of images gets an image picker for each.
+
+Anything Astro Editor can't give a proper control is edited as JSON, in a text box. That includes lists of dates or objects, objects without fixed fields like a `z.record()`, and any object or list in a file that the schema doesn't describe. [Project Settings](/project-settings/#schema) marks these **Edited as JSON**.
 
 A list of text, like `tags`, suggests the values the collection's other entries already use for it as you type, most used first, with how many entries use each. Press <Kbd mac="↓" windows="↓" /> in the empty field to see the most used. A tag typed in another case, like `javascript` when the collection uses `JavaScript`, is added in the collection's spelling, so tags don't drift apart.
 
@@ -27,7 +29,7 @@ On macOS, a text field named `emoji` has a button that opens the emoji picker.
 
 ## Descriptions, defaults & constraints
 
-Astro Editor surfaces the extra information in your schema as guidance on each field:
+Astro Editor shows the extra information in your schema on each field:
 
 - `.describe('…')` — shown as help text under the field
 - `.default(…)` — shown in the field's footer while it's empty. It isn't written into new files, since Astro uses it whenever the field is left out
@@ -58,9 +60,9 @@ As above, the edge is a prompt, not a gate — saving isn't blocked when a requi
 
 ## Nested fields
 
-![A nested object rendered in the frontmatter sidebar as a labelled, indented group of fields](../../../assets/nested-field-example.screenshot.png "A nested object's fields, grouped and indented under their own heading of 'Metadata'.")
+![A nested object rendered in the frontmatter panel as a labelled, indented group of fields](../../../assets/nested-field-example.screenshot.png "A nested object's fields, grouped and indented under their own heading of 'Metadata'.")
 
-A `z.object({ … })` groups its fields into a labelled section in the sidebar, indented under a heading taken from the object's name.
+A `z.object({ … })` groups its fields into a labelled section in the panel, indented under a heading taken from the object's name.
 
 ```ts title="content.config.ts"
 const blog = defineCollection({
@@ -77,7 +79,7 @@ Here `ogTitle` and `noIndex` appear together under a **Seo** heading, each using
 
 ## Image fields
 
-![An image field in the frontmatter sidebar showing the image path with edit and clear buttons, a Change Image button and a thumbnail preview](../../../assets/nested-image-field.screenshot.png "An image field: a thumbnail preview with controls to edit the path or clear the image. This one happens to also be a nested field.")
+![An image field in the frontmatter panel showing the image path with edit and clear buttons, a Change Image button and a thumbnail preview](../../../assets/nested-image-field.screenshot.png "An image field: a thumbnail preview with controls to edit the path or clear the image. This one happens to also be a nested field.")
 
 A field using Astro's `image()` helper becomes an image control with a thumbnail preview, rather than a plain path input.
 
@@ -126,8 +128,8 @@ const authors = defineCollection({
 })
 ```
 
-Astro Editor reads these so they can be referenced, with a few limits worth knowing:
+Astro Editor reads these so they can be referenced, with a few limits:
 
-- Data collections **don't appear in the sidebar** and can't be edited in Astro Editor — they're read-only to populate reference dropdowns.
+- Data collections **don't appear in the file list** and can't be edited in Astro Editor — they're read-only to populate reference dropdowns.
 - Only the `file()` loader is recognised, reading **JSON or YAML** (not TOML, or a custom `parser`).
 - As in Astro, the file can hold an array of entries, each identified by its `id` (or `slug`), or an object whose keys are the entries' ids.

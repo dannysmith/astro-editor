@@ -167,7 +167,7 @@ With it on, the form has an **Add import** row under the preview. The switch lea
 
 After inserting that BookCard, the top of the file looks like this:
 
-```mdx title="favorite-cookbooks-2024.mdx"
+```mdx title="books-of-the-year.mdx"
 import { BookmarkCard, Callout } from '@/components/mdx'
 import BookCard from '../../../components/mdx/BookCard.astro'
 import atomicHabitsCover from '../../../assets/articles/2026-10-31-atomic-habits-cover.jpg'
@@ -190,18 +190,7 @@ The new import goes after the others at the top of the file, matching their quot
 
 Props that take an image get a **Select Image** button instead of a text box. You can also drop an image onto it. As in the [frontmatter panel](/frontmatter/field-types/#image-fields), an image from outside your project is copied into your assets directory and renamed. The builder then imports it and uses the import's name for the prop.
 
-The name comes from the image's original file name:
-
-| Image | Imported as |
-| --- | --- |
-| `hero-image.png` | `heroImage` |
-| `2026-10-31-rocket.webp` | `rocket`, with the date dropped |
-| `IMG_1234.JPG` | `img1234` |
-| `class.png` | `classImage`, since `class` isn't allowed as a name |
-| `file.png` | `fileImage`, since MDX files already have a `file` |
-| `rocket.png`, when `rocket` is already used in the file | `rocket2` |
-
-If the file already imports that image, its existing name is used and nothing is added.
+The name comes from the image's original file name, so `hero-image.png` is imported as `heroImage`, and `2026-10-31-rocket.webp` as `rocket`, with the date dropped. If that name is already used in the file, a number is added, like `rocket2`. If the file already imports that image, its existing name is used and nothing is added.
 
 Images in `public/` aren't imported, since Vite serves that folder's files as they are and its docs say not to import them. If your images go there, image props keep the text box, and picking an image that's already in `public/` shows an error. Anywhere else in your project is fine, including folders outside `src/`.
 

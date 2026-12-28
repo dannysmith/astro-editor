@@ -1,7 +1,7 @@
 ---
 import { Image } from 'astro:assets'
 import logo from '../assets/icon.png'
-import { BLUESKY_URL, GITHUB_REPO } from '../consts'
+import { BLUESKY_URL, BUY_ME_A_COFFEE_URL, GITHUB_REPO } from '../consts'
 
 const navLinks = [
   { label: 'Features', href: '#features' },
@@ -64,6 +64,33 @@ const githubUrl = GITHUB_REPO
           ></path>
         </svg>
       </a>
+      <a
+        class="icon-link"
+        href={BUY_ME_A_COFFEE_URL}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Buy me a coffee"
+        title="Buy me a coffee"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M10 2v2"></path>
+          <path d="M14 2v2"></path>
+          <path
+            d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"
+          ></path>
+          <path d="M6 2v2"></path>
+        </svg>
+      </a>
       <a class="nav-cta" href="#download">Download</a>
     </nav>
 
@@ -96,6 +123,9 @@ const githubUrl = GITHUB_REPO
       {navLinks.map((l) => <a href={l.href}>{l.label}</a>)}
       <a href={githubUrl} target="_blank" rel="noreferrer">GitHub</a>
       <a href={BLUESKY_URL} target="_blank" rel="noreferrer">Bluesky</a>
+      <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noreferrer"
+        >Buy me a coffee</a
+      >
       <a class="nav-cta" href="#download">Download</a>
     </nav>
   </div>

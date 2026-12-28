@@ -1,5 +1,6 @@
 ---
 import Default from '@astrojs/starlight/components/Footer.astro'
+import { BUY_ME_A_COFFEE_URL } from '../consts'
 ---
 
 <Default><slot /></Default>
@@ -8,6 +9,8 @@ import Default from '@astrojs/starlight/components/Footer.astro'
   <span>&copy; {new Date().getFullYear()} Danny Smith</span>
   <span class="separator">&middot;</span>
   <a href="/privacy/">Privacy Policy</a>
+  <span class="separator">&middot;</span>
+  <a href={BUY_ME_A_COFFEE_URL}>Buy me a coffee</a>
 </footer>
 
 <style>

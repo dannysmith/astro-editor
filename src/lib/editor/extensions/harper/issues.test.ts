@@ -1,11 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import { linter, setDiagnostics, type Diagnostic } from '@codemirror/lint'
+import { hasHoverTooltips } from '@codemirror/view'
 import { makeEditor } from '@/test/editor'
-import { addIssue, applyFix, currentIssues, type Fix } from './issues'
+import {
+  addIssue,
+  applyFix,
+  currentIssues,
+  ignore,
+  issueById,
+  type Fix,
+} from './issues'
+import { issueTooltip, showIssueTooltip } from './tooltip'
 
 /** A view of `doc` with one issue on `text`, which `fix` fixes */
 function withIssue(doc: string, text: string, fix: Fix) {
-  const view = makeEditor(doc, { extensions: linter(null) })
+  const view = makeEditor(doc, {
+    extensions: [linter(null), issueTooltip],
+  })
   const from = doc.indexOf(text)
   const diagnostic: Diagnostic = {
     from,
@@ -74,5 +85,17 @@ describe('applyFix', () => {
     const { view, diagnostic } = withIssue('However I agree.', 'However', fix)
     applyFix(view, diagnostic, fix)
     expect(currentIssues(view.state)).toEqual([])
+  })
+})
+
+describe('the issue tooltip', () => {
+  const id = 'SpellCheck:1:0'
+
+  it('closes when the issue is ignored', () => {
+    const { view } = withIssue('A mistaek here.', 'mistaek', replaceWith(''))
+    showIssueTooltip(view, 2)
+    expect(hasHoverTooltips(view.state)).toBe(true)
+    ignore(view, issueById(view.state, id)!.details)
+    expect(hasHoverTooltips(view.state)).toBe(false)
   })
 })

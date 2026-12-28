@@ -74,11 +74,12 @@ The `project` section and the `articles` collection below set everything, to sho
 }
 ```
 
-Each key is a setting in [Project Settings](/project-settings/), in the same order, and takes what you'd type or choose there. Paths are relative to the project root, and collections go by their names in your content config. Both sections are optional, and so is every setting. What each one does, and what's used when nobody sets it, is in the [Settings Reference](/reference/settings/).
+Each key is a setting in [Project Settings](/project-settings/), in the same order, and takes what you'd type or choose there. Paths are relative to the project root unless noted below, and collections go by their names in your content config. Both sections are optional, and so is every setting. What each one does, and what's used when nobody sets it, is in the [Settings Reference](/reference/settings/).
 
 A few take particular values:
 
 - **`skippedFiles`** is `"hide"`, or `"dim"` to show the files dimmed, like turning on **Show files Astro skips**.
+- **`assetsDirectory`** can start with `./` or `../` to be relative to each file, like `"./"` for images [beside the file](/project-settings/#images).
 - **`useAbsoluteAssetPaths`** is `true` for paths from the project root, and `false` for paths relative to the file.
 - **`defaultFileType`** is `"md"` or `"mdx"`.
 - **`defaultSort`** has a `direction` of `"asc"` or `"desc"`, and a `mode` of `title`, `filename`, `modified`, `order` (a number field named `order`), or `date-` and a date field's name, like `date-pubDate`.

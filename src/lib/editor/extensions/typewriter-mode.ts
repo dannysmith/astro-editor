@@ -10,9 +10,10 @@
  *    to every transaction that moves the selection or changes the document. This
  *    works WITH CM6's scroll system rather than fighting it.
  * 2. A ViewPlugin toggles a CSS class on .cm-scroller that applies 50vh padding
- *    to .cm-content via CSS. Using vh units avoids JS calculation feedback loops
- *    and automatically responds to viewport changes. It scrolls by however much
- *    the padding changes, so toggling the mode doesn't move the text by itself.
+ *    above the text via CSS. The editor always has as much below (theme.ts).
+ *    Using vh units avoids JS calculation feedback loops and automatically
+ *    responds to viewport changes. It scrolls by however much the padding
+ *    changes, so toggling the mode doesn't move the text by itself.
  *    Mouse selections are centred half a second after mouseup, so the scroll
  *    never turns a click into a drag or disturbs a double-click.
  * 3. State is toggled via the `toggleTypewriterMode` effect.
@@ -95,6 +96,20 @@ const typewriterScrollExtender = EditorState.transactionExtender.of(tr => {
   }
 
   return null
+})
+
+/**
+ * Centres again after an edit that leaves the selection past the old end of the
+ * document, like Enter on the last line. CodeMirror limits a scroll target to
+ * the document as it was before the edit, so the extender's stops at the old
+ * end, a line short.
+ */
+const centrePastOldEnd = EditorView.updateListener.of(update => {
+  if (!update.state.field(typewriterModeState).enabled) return
+  const { main } = update.state.selection
+  if (main.to > update.startState.doc.length) {
+    update.view.dispatch({ effects: centreSelection(main) })
+  }
 })
 
 /**
@@ -191,5 +206,10 @@ const typewriterPlugin = ViewPlugin.fromClass(
 
 /** Creates the combined typewriter mode extension. */
 export function createTypewriterModeExtension() {
-  return [typewriterModeState, typewriterScrollExtender, typewriterPlugin]
+  return [
+    typewriterModeState,
+    typewriterScrollExtender,
+    centrePastOldEnd,
+    typewriterPlugin,
+  ]
 }

@@ -7,6 +7,7 @@ import {
   defaultSortChoices,
   describeConstraints,
   describeOrigin,
+  describeImageFolder,
   exampleImagePath,
   describeFieldType,
   frontmatterKeysOfType,
@@ -235,7 +236,35 @@ describe('exampleImagePath', () => {
       exampleImagePath('src/content/blog', 'src/assets', 'blog', false)
     ).toBe('../../assets/blog/photo.jpg')
     expect(exampleImagePath('posts', 'posts/images', 'posts', false)).toBe(
-      'images/posts/photo.jpg'
+      './images/posts/photo.jpg'
+    )
+  })
+
+  it('puts an image folder relative to the file beside it, not by collection', () => {
+    const blog = 'src/content/blog'
+    expect(exampleImagePath(blog, './', 'blog', false)).toBe('./photo.jpg')
+    expect(exampleImagePath(blog, './', 'blog', true)).toBe(
+      '/src/content/blog/photo.jpg'
+    )
+    expect(exampleImagePath(blog, './images', 'blog', false)).toBe(
+      './images/photo.jpg'
+    )
+    expect(exampleImagePath(blog, '../images', 'blog', false)).toBe(
+      '../images/photo.jpg'
+    )
+  })
+})
+
+describe('describeImageFolder', () => {
+  it('says where images go', () => {
+    expect(describeImageFolder('src/assets', 'blog')).toBe(
+      'Images go in `src/assets/blog`.'
+    )
+    expect(describeImageFolder('./', 'blog')).toBe(
+      'Images go beside each file.'
+    )
+    expect(describeImageFolder('../images', 'blog')).toBe(
+      'Images go in `../images`, relative to each file.'
     )
   })
 })
