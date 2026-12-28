@@ -177,7 +177,8 @@ pub struct ResolvedCollectionSettings {
     pub file_name_pattern: Resolved<String>,
     /// Unset, links use the file's relative path
     pub url_pattern: Resolved<Option<String>>,
-    /// Relative to the project root. Images go in `<assets>/<collection>/`.
+    /// Images go in `<assets>/<collection>/`, relative to the project root, or in
+    /// the folder itself, relative to the entry, if it starts with `./` or `../`
     pub assets_directory: Resolved<String>,
     pub use_absolute_asset_paths: Resolved<bool>,
 }
@@ -192,7 +193,7 @@ pub struct ResolvedProjectSettings {
     pub add_component_imports: Resolved<bool>,
     pub reorder_frontmatter: Resolved<bool>,
     pub git_panel: Resolved<bool>,
-    /// The project's default for collections. Relative to the project root.
+    /// The project's default for collections
     pub assets_directory: Resolved<String>,
     /// The project's default for collections
     pub use_absolute_asset_paths: Resolved<bool>,

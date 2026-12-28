@@ -41,7 +41,7 @@
           ]
         },
         "assetsDirectory": {
-          "description": "Images go in `<assets>/<collection>/`. Collections can override it.",
+          "description": "Images go in `<assets>/<collection>/`. Starting with `./` or `../`, it's relative to each file instead, and `./` puts images beside the file. Collections can override it.",
           "type": [
             "string",
             "null"

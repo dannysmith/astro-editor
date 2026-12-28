@@ -8,7 +8,10 @@ export interface ProcessFileToAssetsOptions {
   projectPath: string
   /** Name of the collection (for collection-specific asset directory resolution) */
   collection: string
-  /** The collection's assets folder, relative to the project root */
+  /**
+   * The collection's assets folder, relative to the project root, or to the
+   * entry if it starts with `./` or `../`
+   */
   assetsDirectory: string
   /**
    * Strategy for copying files:

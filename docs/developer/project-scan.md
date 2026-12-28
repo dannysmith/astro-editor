@@ -68,7 +68,7 @@ A project's settings are sparse: a missing key is unset, nothing is ever seeded,
 | New file type | Collection → global | The global preference |
 | File name pattern | Collection | `{YYYY-MM-DD}`: today's date. Applied by `lib/files/file-name-pattern.ts`; Rust picks a free name |
 | Link URL pattern | Collection | A relative file path |
-| Assets folder | Project → collection | `src/assets`; images go in `<assets>/<collection>/` |
+| Assets folder | Project → collection | `src/assets`; images go in `<assets>/<collection>/`. With a leading `./` or `../` it's relative to the entry, and images go straight in it |
 | Absolute or relative image paths | Project → collection | Relative |
 | MDX components folders | Project | `src/components/mdx`. A list: the component builder reads each, and a component in two of them (one inside another) once |
 | Add component imports | Project | Off |
