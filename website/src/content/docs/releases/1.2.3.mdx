@@ -1,0 +1,42 @@
+---
+title: 'v1.2.3'
+description: 'Astro Editor v1.2.3'
+date: 2026-12-28
+slug: 'releases/v1.2.3'
+---
+
+You can now keep images beside the file they're for, colour themes can colour code, and scrolling is gentler. The spelling and grammar checks also respect your dictionary's capitals.
+
+**Check your image folder if it starts with `./`.** In Project Settings, that now means relative to each file, not to the project. If yours is something like `./src/assets`, change it to `src/assets` to keep your images going where they do now.
+
+### Images beside your files
+
+The image folder in Project Settings can now start with `./` or `../`, for the whole project or a single collection. Set it to `./` and any images you add go beside the file you're writing, which suits sites with a folder for each post, like `blog/my-trip/index.md`. `./images` and `../images` work too. See [Images](https://astroeditor.danny.is/project-settings/#images). (#433)
+
+### Colours for code in themes
+
+Each kind of highlighted code, like keywords, strings and comments, now has its own colour token, so a [colour theme](https://astroeditor.danny.is/reference/advanced-preferences/#colour-themes) can make code as colourful as you like without changing anything else. Without a theme, the colours are the same as before. See [Code colours](https://astroeditor.danny.is/reference/advanced-preferences/#code-colours) for the full list. (#432)
+
+### Other improvements
+
+- **Scrolling past the end** – You can scroll the last line of a file up to the middle of the window, so you're not always writing at the bottom of the screen in longer documents.
+- **Gentler scrolling** – When the editor scrolls to keep up with your cursor, as when a line wraps in typewriter mode, it glides rather than jumps.
+- **Short language codes** – Code blocks marked with codes like `py` and `rs` are now highlighted, as `python` and `rust` already were.
+
+(#432)
+
+### Bug fixes
+
+- **Words with unusual capitals** – Words like `PoC` were flagged for their capitals even when they were in your dictionary. They're now accepted as you've written them, and you can add them with **Add to Dictionary**. See [Fixing an issue](https://astroeditor.danny.is/editor/copyediting/#fixing-an-issue).
+- **Possessives** – Adding a word to your dictionary now covers its possessive too, so `Github` also covers `Github's`.
+- **Ignore and Add to Dictionary** – Both now close the popover straight away.
+- **Typewriter mode** – Pressing Enter on the last line now centres the new line straight away, not once you've typed something.
+- **Plain text code blocks** – Blocks marked `text` or `plaintext` are no longer highlighted as LaTeX.
+
+(#432)
+
+Thanks to @xavdid for raising so many good, short, punchy issues. Most of this release came from them. (#426, #427, #428, #429, #430, #431)
+
+---
+
+[View on GitHub](https://github.com/dannysmith/astro-editor/releases/tag/v1.2.3)
