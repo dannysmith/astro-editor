@@ -154,8 +154,12 @@ const typewriterPlugin = ViewPlugin.fromClass(
       )
       if (pointer) {
         this.centreAfterPointer()
-      } else if (update.selectionSet || update.docChanged) {
-        // The keyboard moved on, and the extender centres that straight away
+      } else if (
+        (update.selectionSet || update.docChanged) &&
+        !update.transactions.some(tr => tr.annotation(diskChange))
+      ) {
+        // The keyboard moved on, and the extender centres that straight away.
+        // A change on disk isn't the writer moving on, so the wait carries on
         this.cancel()
       }
     }

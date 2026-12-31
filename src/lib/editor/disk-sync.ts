@@ -51,21 +51,45 @@ function meet(a: Range, b: Range): boolean {
   return a.from < b.to && b.from < a.to
 }
 
+const isBlank = (text: string) => !text.trim()
+
+/**
+ * `range` with the whitespace either side of it in `text`. Which of several
+ * blank lines a diff says was removed is arbitrary, so a change beside the
+ * writer's may not touch it exactly
+ */
+function withSpaceAround({ from, to }: Range, text: string): Range {
+  while (from > 0 && isBlank(text[from - 1]!)) from--
+  while (to < text.length && isBlank(text[to]!)) to++
+  return { from, to }
+}
+
+/** What the toast says about a merge with a conflict */
+export const describeConflict = ({ removed }: { removed: boolean }) =>
+  removed
+    ? 'Text where you were typing was removed on disk. Check nothing you need is missing.'
+    : 'Where you both changed the same words, both versions are kept.'
+
 /**
  * Merges what changed on disk into the writer's unsaved edits: the changes
  * that bring `disk`'s edits since `base` into `editor`, which is `base` with
  * the writer's edits. A change both made, the same in the same place, is
  * made once. Where both changed
  * the same words differently, both versions are kept, the writer's first,
- * and `conflict` is set
+ * and `conflict` is set. It's also set, with `removed`, where disk removed
+ * text beside the writer's edits, since undo can't bring that back. Whitespace
+ * disk changed beside them is left as the writer has it: a formatter tidying
+ * the space they paused after would join their next word to the last
  */
 export function mergeChanges(
   base: string,
   editor: string,
   disk: string
-): { changes: ChangeSet; conflict: boolean } {
+): { changes: ChangeSet; conflict: boolean; removed: boolean } {
   const theirs = proseChanges(base, disk)
-  if (editor === base) return { changes: theirs, conflict: false }
+  if (editor === base) {
+    return { changes: theirs, conflict: false, removed: false }
+  }
   const ours = proseChanges(base, editor)
   // A change both made (the same typo fixed) is in the editor already. Only
   // an identical one: text alone can't tell a tool's "dog" from the start of
@@ -74,21 +98,28 @@ export function mergeChanges(
   ours.iterChanges((from, to, _fromB, _toB, inserted) => {
     made.push({ from, to, insert: inserted.toString() })
   })
+  const ourRanges = rangesOf(ours)
   const specs: ChangeSpec[] = []
+  let removed = false
   theirs.iterChanges((from, to, _fromB, _toB, inserted) => {
     const insert = inserted.toString()
     const held = made.some(
       change =>
         change.from === from && change.to === to && change.insert === insert
     )
-    if (!held) specs.push({ from, to, insert })
+    if (held) return
+    const near = withSpaceAround({ from, to }, base)
+    if (ourRanges.some(our => our.from <= near.to && near.from <= our.to)) {
+      if (isBlank(base.slice(from, to)) && isBlank(insert)) return
+      if (!insert) removed = true
+    }
+    specs.push({ from, to, insert })
   })
   const unmade = ChangeSet.of(specs, base.length)
-  const ourRanges = rangesOf(ours)
-  const conflict = rangesOf(unmade).some(range =>
-    ourRanges.some(other => meet(range, other))
-  )
-  return { changes: unmade.map(ours), conflict }
+  const conflict =
+    removed ||
+    rangesOf(unmade).some(range => ourRanges.some(other => meet(range, other)))
+  return { changes: unmade.map(ours), conflict, removed }
 }
 
 /** `text` with `changes` made */
@@ -110,7 +141,8 @@ export function followDisk(disk: string): void {
   if (disk === diskContent) return
   const view = getCurrentEditorView()
   const editor = view?.state.doc.toString() ?? editorContent
-  const { changes, conflict } = mergeChanges(diskContent, editor, disk)
+  const merged = mergeChanges(diskContent, editor, disk)
+  const { changes, conflict } = merged
   view?.dispatch({
     changes,
     annotations: [
@@ -127,13 +159,12 @@ export function followDisk(disk: string): void {
   })
   if (editor !== diskContent) {
     void info(
-      `Merged a change on disk into unsaved edits${conflict ? ', where both changed the same words' : ''}`
+      `Merged a change on disk into unsaved edits${conflict ? ', with a conflict' : ''}`
     )
   }
   if (conflict) {
     toast.warning('This entry changed on disk while you were typing', {
-      description:
-        'Where you both changed the same words, both versions are kept.',
+      description: describeConflict(merged),
     })
   }
 }

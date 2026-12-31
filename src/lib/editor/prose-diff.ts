@@ -8,7 +8,9 @@ export interface DiffPart {
 }
 
 const lineDiff = new DiffMatchPatch()
-lineDiff.Diff_Timeout = 0
+// Thousands of lines changed at once would freeze the window for seconds. Past
+// this, what's left comes out as one changed run
+lineDiff.Diff_Timeout = 0.2
 
 const wordDiffer = new DiffMatchPatch()
 // A long rewritten paragraph can take dmp a second to diff minimally, and a
@@ -109,12 +111,38 @@ export function proseDiff(before: string, after: string): DiffPart[] {
 }
 
 /**
+ * The changes that turn `before` into `after` where only whitespace differs,
+ * as when a formatter tidies a file, or null if any word does. `proseDiff` can
+ * line up blank lines rather than the paragraphs between them, and take an
+ * untouched paragraph as moved
+ */
+function whitespaceChanges(before: string, after: string): ChangeSet | null {
+  // Whitespace at even places, words at odd ones
+  const old = before.split(/(\S+)/)
+  const now = after.split(/(\S+)/)
+  if (old.length !== now.length) return null
+  const specs: { from: number; to: number; insert: string }[] = []
+  let pos = 0
+  for (const [i, text] of old.entries()) {
+    const insert = now[i]!
+    if (text !== insert) {
+      if (i % 2) return null
+      specs.push({ from: pos, to: pos + text.length, insert })
+    }
+    pos += text.length
+  }
+  return ChangeSet.of(specs, before.length)
+}
+
+/**
  * The changes that turn `before` into `after`, word by word, as CodeMirror
  * changes. Each run of the diff is one replacement, so where two sets of
  * changes replaced the same words, mapping one over the other keeps them in
  * order
  */
 export function proseChanges(before: string, after: string): ChangeSet {
+  const whitespace = whitespaceChanges(before, after)
+  if (whitespace) return whitespace
   const specs: { from: number; to: number; insert: string }[] = []
   let pos = 0
   let run: (typeof specs)[number] | null = null

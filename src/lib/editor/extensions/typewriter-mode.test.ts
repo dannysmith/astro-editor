@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { insertNewline } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 import { makeEditor } from '@/test/editor'
@@ -59,5 +59,23 @@ describe('typewriter mode', () => {
         annotations: diskChange.of(true),
       })
     expect(scrollTargetAfter(changeOnDisk, 'One\nTwo', 7)).toBeNull()
+  })
+
+  it('still centres a click when the file changes on disk just after it', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const clickThenChangeOnDisk = (view: EditorView) => {
+        view.dispatch({ selection: { anchor: 5 }, userEvent: 'select.pointer' })
+        document.dispatchEvent(new MouseEvent('mouseup'))
+        view.dispatch({
+          changes: { from: 0, insert: 'Zero\n' },
+          annotations: diskChange.of(true),
+        })
+        vi.runAllTimers()
+      }
+      expect(scrollTargetAfter(clickThenChangeOnDisk, 'One\nTwo', 0)).toBe(10)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

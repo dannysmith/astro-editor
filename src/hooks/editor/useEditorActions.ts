@@ -23,6 +23,7 @@ import { renameUnderWay } from '../../lib/files/rename'
 import { queueWrite } from '../../lib/files/write-queue'
 import {
   applyChanges,
+  describeConflict,
   followDisk,
   mergeChanges,
 } from '../../lib/editor/disk-sync'
@@ -201,8 +202,7 @@ async function saveCurrentFile(
           entry.base = disk
           if (merged.conflict) {
             toast.warning(`${currentFile.name} changed on disk as it saved`, {
-              description:
-                'Where you both changed the same words, both versions are kept.',
+              description: describeConflict(merged),
             })
           }
         }

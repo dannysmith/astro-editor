@@ -65,6 +65,79 @@ describe('merging a change on disk into unsaved edits', () => {
     expect(mergeChanges(base, editor, disk).conflict).toBe(true)
     expect(merge(base, editor, disk)).toContain('very')
   })
+
+  // A formatter tidies the whitespace the writer paused after, and they type
+  // on before AE reads it
+  it.each([
+    [
+      'a trailing space',
+      'Say hello \n\nEnd.\n',
+      'Say hello world\n\nEnd.\n',
+      'Say hello\n\nEnd.\n',
+    ],
+    ['a space ending the file', 'Say hello ', 'Say hello world', 'Say hello\n'],
+    ['blank lines at the end', 'One.\n\n', 'One.\n\nNext', 'One.\n'],
+    [
+      'blank lines between paragraphs',
+      'One.\n\n\n\nTwo.\n',
+      'One.\n\nNew\n\nTwo.\n',
+      'One.\n\nTwo.\n',
+    ],
+    [
+      'blank lines the diff places further on',
+      'One.\n\n\n\n\n\nTwo.\n',
+      'One.\nNew\n\n\n\n\nTwo.\n',
+      'One.\n\nTwo.\n',
+    ],
+    ['a missing final newline', 'One', 'One more', 'One\n'],
+  ])(
+    "keeps the writer's whitespace where disk tidied %s",
+    (_, before, editor, disk) => {
+      expect(merge(before, editor, disk)).toBe(editor)
+      expect(mergeChanges(before, editor, disk).conflict).toBe(false)
+    }
+  )
+
+  it("keeps the writer's place where disk tidied whitespace around short words", () => {
+    const before = 'A\n\n\n\nB  C \n\nD '
+    const editor = 'A\n\n\n\nNew B  C \n\nD '
+    expect(merge(before, editor, 'A\n\nB  C\n\nD\n')).toMatch(
+      /A\s+New B\s+C\s+D/
+    )
+  })
+
+  it('takes whitespace tidied away from what the writer changed', () => {
+    const before = 'One. \n\nTwo.\n'
+    expect(merge(before, 'One. \n\nTwo more.\n', 'One.\n\nTwo.\n')).toBe(
+      'One.\n\nTwo more.\n'
+    )
+  })
+
+  it.each([
+    ['on the same line', 'One.\n\nSaved.', 'One.\n\nSaved. More', 'One.\n'],
+    [
+      'in the next paragraph',
+      'One.\n\nSaved.\n',
+      'One.\n\nSaved.\n\nMore\n',
+      'One.\n',
+    ],
+  ])(
+    'says so when disk removed the text before new typing, %s',
+    (_, before, editor, disk) => {
+      expect(merge(before, editor, disk)).toContain('More')
+      expect(mergeChanges(before, editor, disk)).toMatchObject({
+        conflict: true,
+        removed: true,
+      })
+    }
+  )
+
+  it("doesn't warn about text removed away from what the writer changed", () => {
+    const disk = 'It was warm.\n'
+    const editor = 'The cat sat on the mat.\n\nIt was very warm.\n'
+    expect(mergeChanges(base, editor, disk).conflict).toBe(false)
+    expect(merge(base, editor, disk)).toBe('It was very warm.\n')
+  })
 })
 
 describe('following the open entry on disk', () => {
