@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react'
 import { error as logError } from '@tauri-apps/plugin-log'
 import { EditorView } from '@codemirror/view'
-import { EditorState } from '@codemirror/state'
+import { EditorState, Transaction } from '@codemirror/state'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { useEditorStore } from '../../store/editorStore'
 import { useUIStore } from '../../store/uiStore'
@@ -12,7 +12,9 @@ import { useEditorSetup, useEditorHandlers } from '../../hooks/editor'
 import { useImageHover } from '../../hooks/editor/useImageHover'
 import { handleTauriFileDrop } from '../../lib/editor/dragdrop'
 import { setCurrentEditorView } from '../../lib/editor/editor-view-ref'
-import { loadDocument } from '../../lib/editor/load-document'
+import { loadDocument, readBack } from '../../lib/editor/load-document'
+import { diskChange } from '../../lib/editor/disk-sync'
+import { proseChanges } from '../../lib/editor/prose-diff'
 import { setEditorLanguage } from '../../lib/editor/syntax'
 import {
   editability,
@@ -175,7 +177,11 @@ const EditorViewComponent: React.FC = () => {
         ...extensions,
         editabilityCompartment.of(editability(useEditorStore.getState())),
         EditorView.updateListener.of(update => {
-          if (update.docChanged && !isProgrammaticUpdate.current) {
+          // A change on disk puts its text in the store itself
+          const fromDisk = update.transactions.some(tr =>
+            tr.annotation(diskChange)
+          )
+          if (update.docChanged && !isProgrammaticUpdate.current && !fromDisk) {
             const newContent = update.state.doc.toString()
             // Use captured handler to avoid infinite loops
             currentHandleChange(newContent)
@@ -273,42 +279,46 @@ const EditorViewComponent: React.FC = () => {
     }
   }, [currentFilePath]) // Only depend on file changes to avoid unnecessary re-renders
 
-  // Subscribe to editorContent changes without causing re-renders
+  // Follow the store's text without re-rendering. A file opening (its empty
+  // placeholder, then its text once loaded) always loads, even when the text
+  // is what the editor already holds, so nothing of the previous file, such
+  // as its undo history or outside changes, carries over. A change on disk
+  // comes in as edits (lib/editor/disk-sync.ts), so the editor already holds
+  // it by the time the store does. Anything else is the open file's own text
+  // read back differently from how it was saved, such as an MDX import typed
+  // at the top of the body, which reads back into the hidden import block:
+  // it comes in as edits too, outside the undo history, and is the writer's
   useEffect(() => {
-    let previousContent = useEditorStore.getState().editorContent
+    return useEditorStore.subscribe((state, prev) => {
+      const view = viewRef.current
+      if (!view) return
+      const content = state.editorContent
+      const opened =
+        state.openGeneration !== prev.openGeneration ||
+        state.isLoaded !== prev.isLoaded
+      // Most store updates (a frontmatter field, the dirty flag) leave the text
+      if (!opened && content === prev.editorContent) return
+      const doc = view.state.doc.toString()
+      if (!opened && doc === content) return
 
-    const unsubscribe = useEditorStore.subscribe(state => {
-      const newContent = state.editorContent
-
-      // Only update if content actually changed
-      if (newContent !== previousContent) {
-        previousContent = newContent
-
-        if (!viewRef.current || !currentFilePath) return
-
-        // Only update CodeMirror if content differs (e.g., loaded from file, not from typing)
-        if (viewRef.current.state.doc.toString() !== newContent) {
-          isProgrammaticUpdate.current = true
-
-          // Preserve cursor position during replacement to prevent cursor jumping
-          // This is critical when typing in trailing newlines and auto-save triggers
-          const currentSelection = viewRef.current.state.selection
-          const cursorPos = currentSelection.main.anchor
-
-          // Clamp cursor to valid range in new content
-          loadDocument(viewRef.current, newContent, {
-            anchor: Math.min(cursorPos, newContent.length),
-          })
-
-          setTimeout(() => {
-            isProgrammaticUpdate.current = false
-          }, 0)
-        }
+      isProgrammaticUpdate.current = true
+      if (opened) {
+        // The cursor stays where it was, as far as the new text allows
+        const cursorPos = view.state.selection.main.anchor
+        loadDocument(view, content, {
+          anchor: Math.min(cursorPos, content.length),
+        })
+      } else {
+        view.dispatch({
+          changes: proseChanges(doc, content),
+          annotations: [readBack.of(true), Transaction.addToHistory.of(false)],
+        })
       }
+      setTimeout(() => {
+        isProgrammaticUpdate.current = false
+      }, 0)
     })
-
-    return unsubscribe
-  }, [currentFilePath])
+  }, [])
 
   // Follow whether the open file can be edited without re-rendering
   useEffect(() => {

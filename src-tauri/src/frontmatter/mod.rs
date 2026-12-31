@@ -5,8 +5,8 @@
 //! `crate::yaml`, and kept as the text it was written as. Saving a file whose
 //! frontmatter wasn't edited writes that text back, so the file is unchanged
 //! byte for byte (except that CRLF line endings become LF). An edit is
-//! spliced into that text (`write`). See "Auto-save and data safety" in
-//! `docs/developer/editor.md`.
+//! spliced into that text (`write`). See "Frontmatter and imports on disk" in
+//! `docs/developer/saving-and-loading.md`.
 
 use indexmap::IndexMap;
 use serde_json::Value;

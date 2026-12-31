@@ -3,7 +3,7 @@ import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { queryClient } from '../lib/query-client'
 import { isFileListing, queryKeys } from '../lib/query-keys'
-import { debug, info } from '@tauri-apps/plugin-log'
+import { info } from '@tauri-apps/plugin-log'
 import { events } from '@/lib/bindings'
 
 // Events for the open file this soon after our own save are probably that
@@ -16,10 +16,10 @@ const OWN_SAVE_WINDOW_MS = 3000
  * Responsibilities:
  * 1. Refresh the sidebar and entry pickers when any content file is added,
  *    removed, renamed or edited outside the app
- * 2. Re-read the open file whenever it changes on disk. An event from our own
- *    save reads back the same text, so the editor isn't touched; anything else
- *    is a real change to show
- * 3. Respect isDirty state (don't reload user's unsaved work)
+ * 2. Re-read the open file whenever it changes on disk, even with unsaved
+ *    edits. An event from our own save reads back the same text, so the
+ *    editor isn't touched; anything else is a real change, merged into any
+ *    unsaved edits (see useEditorFileContent)
  */
 export function useFileChangeHandler() {
   useEffect(() => {
@@ -47,21 +47,13 @@ export function useFileChangeHandler() {
         return
       }
 
-      // User is editing - their version is authoritative. The log is dev-only:
-      // our own saves trigger it every few seconds while typing
-      if (isDirty) {
-        if (import.meta.env.DEV) {
-          void debug(
-            `Ignoring external change to ${path} - file has unsaved edits`
-          )
-        }
-        return
-      }
-
-      // File is saved, so disk is authoritative. Logged only when it's unlikely
-      // to be our own save, which happens every few seconds while writing
+      // Read again, even with unsaved edits: a change to the body is merged
+      // into them (useEditorFileContent). Logged only when it's unlikely to
+      // be our own save, which happens every few seconds while writing
       if (!isOwnSave) {
-        void info(`External change detected on ${path} - reloading`)
+        void info(
+          `External change detected on ${path} - reading it${isDirty ? ' to merge with unsaved edits' : ''}`
+        )
       }
       void queryClient.invalidateQueries({
         queryKey: queryKeys.fileContent(projectPath, currentFile.path),

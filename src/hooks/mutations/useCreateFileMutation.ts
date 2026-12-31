@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { commands } from '@/lib/bindings'
+import { forgetRecord } from '@/lib/editor/extensions/outside-changes/records'
 import { isFileListing } from '@/lib/query-keys'
 import { toast } from '@/lib/toast'
 import type { FrontmatterSchema, JsonValue, MarkdownContent } from '@/types'
@@ -35,6 +36,8 @@ const createFile = async (payload: CreateFilePayload) => {
   if (result.status === 'error') {
     throw new Error(result.error)
   }
+  // A file that was at this path before isn't this one
+  forgetRecord(result.data)
   return result.data
 }
 

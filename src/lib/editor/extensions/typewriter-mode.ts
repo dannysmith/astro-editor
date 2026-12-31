@@ -37,6 +37,7 @@ import {
   type SelectionRange,
 } from '@codemirror/state'
 import { EditorView, ViewPlugin, ViewUpdate } from '@codemirror/view'
+import { diskChange } from '../disk-sync'
 
 /** State effect to toggle typewriter mode on or off. */
 export const toggleTypewriterMode = StateEffect.define<boolean>()
@@ -87,6 +88,9 @@ const typewriterScrollExtender = EditorState.transactionExtender.of(tr => {
   // Skip pointer selections - handled by ViewPlugin after click completes
   if (tr.isUserEvent('select.pointer')) return null
 
+  // A change on disk isn't the writer's, who may have scrolled away to read
+  if (tr.annotation(diskChange)) return null
+
   const justEnabled = tr.effects.some(
     e => e.is(toggleTypewriterMode) && e.value
   )
@@ -106,6 +110,7 @@ const typewriterScrollExtender = EditorState.transactionExtender.of(tr => {
  */
 const centrePastOldEnd = EditorView.updateListener.of(update => {
   if (!update.state.field(typewriterModeState).enabled) return
+  if (update.transactions.some(tr => tr.annotation(diskChange))) return
   const { main } = update.state.selection
   if (main.to > update.startState.doc.length) {
     update.view.dispatch({ effects: centreSelection(main) })
@@ -149,8 +154,12 @@ const typewriterPlugin = ViewPlugin.fromClass(
       )
       if (pointer) {
         this.centreAfterPointer()
-      } else if (update.selectionSet || update.docChanged) {
-        // The keyboard moved on, and the extender centres that straight away
+      } else if (
+        (update.selectionSet || update.docChanged) &&
+        !update.transactions.some(tr => tr.annotation(diskChange))
+      ) {
+        // The keyboard moved on, and the extender centres that straight away.
+        // A change on disk isn't the writer moving on, so the wait carries on
         this.cancel()
       }
     }

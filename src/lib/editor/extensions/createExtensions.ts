@@ -59,6 +59,7 @@ import { hangingHeadersExtension } from './hanging-headers'
 import { syntaxMarkDecorationsExtension } from './syntax-mark-decorations'
 import { codeBlockBackgroundExtension } from './code-block-background'
 import { blockquoteStyleExtension } from './blockquote-style'
+import { outsideChangesExtension } from './outside-changes'
 
 /**
  * Configuration for creating editor extensions
@@ -123,6 +124,7 @@ export const createExtensions = (config: ExtensionConfig) => {
     ...createTypewriterModeExtension(),
     createSmoothScrollExtension(),
     wordCountExtension,
+    outsideChangesExtension(),
 
     // Visual enhancements
     hangingHeadersExtension,

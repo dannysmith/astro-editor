@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { editability, editabilityCompartment } from './editability'
-import { loadDocument, undoHistory } from './load-document'
+import { diskChange } from './disk-sync'
+import { loadDocument, readBack, undoHistory } from './load-document'
 import { makeEditor } from '@/test/editor'
 
 const editor = (editingPaused: boolean) =>
@@ -21,6 +22,20 @@ describe('editability', () => {
 
     loadDocument(view, 'pulled')
     expect(view.state.doc.toString()).toBe('pulled')
+  })
+
+  it('lets a change on disk and the file read back through while paused', () => {
+    const view = editor(true)
+    view.dispatch({
+      changes: { from: 0, insert: 'theirs ' },
+      annotations: diskChange.of(true),
+    })
+    expect(view.state.doc.toString()).toBe('theirs before')
+    view.dispatch({
+      changes: { from: 0, to: 7 },
+      annotations: readBack.of(true),
+    })
+    expect(view.state.doc.toString()).toBe('before')
   })
 
   it('allows changes again when the pause ends', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -135,42 +135,59 @@ describe('useEditorFileContent', () => {
     })
   })
 
-  it('keeps unsaved edits when the file changes on disk', async () => {
+  it('merges a change to the body on disk into unsaved edits, keeping their frontmatter', async () => {
+    onDisk = { ...fromDisk('title: Hello', 'Hello'), content: 'One two.\n' }
     await loadFile()
     const editing = {
       isDirty: true,
-      editorContent: 'Unsaved words',
       frontmatter: { title: 'Mine' },
       rawFrontmatter: 'title: Hello',
     }
-    useEditorStore.setState(editing)
+    useEditorStore.setState({ ...editing, editorContent: 'One two.\nMine.\n' })
 
     await readAgain({
       ...fromDisk('title: Theirs', 'Theirs'),
-      content: 'Theirs',
+      content: 'One three.\n',
     })
 
-    expect(useEditorStore.getState()).toMatchObject(editing)
+    expect(useEditorStore.getState()).toMatchObject({
+      ...editing,
+      editorContent: 'One three.\nMine.\n',
+      diskContent: 'One three.\n',
+    })
   })
 
-  it('ignores a read from before the last save, then takes the next one', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+  it('ignores a read that started before a save set the base, then takes the next one', async () => {
     useEditorStore.setState({
       isLoaded: true,
       editorContent: 'Newer text',
-      lastSaveTimestamp: 2000,
+      diskContent: 'Newer text',
     })
-
-    vi.setSystemTime(1000)
-    onDisk = { ...fromDisk('title: Old', 'Old'), content: 'Older text' }
-    await loadFile()
+    // A save sets the base while the file is being read
+    mockCommands({
+      parseMarkdownContent: () => {
+        useEditorStore.setState(state => ({ baseSaves: state.baseSaves + 1 }))
+        return { ...fromDisk('title: Old', 'Old'), content: 'Older text' }
+      },
+    })
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children)
+    renderHook(() => useEditorFileContent(), { wrapper })
+    await waitFor(() =>
+      expect(queryClient.getQueryState(contentKey)?.fetchStatus).toBe('idle')
+    )
     expect(useEditorStore.getState().editorContent).toBe('Newer text')
 
-    vi.setSystemTime(3000)
-    await readAgain({ ...fromDisk('title: New', 'New'), content: 'Newer text' })
+    mockCommands({
+      parseMarkdownContent: () => ({
+        ...fromDisk('title: New', 'New'),
+        content: 'Newer text',
+      }),
+    })
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: contentKey })
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
     expect(useEditorStore.getState().rawFrontmatter).toBe('title: New')
   })
 

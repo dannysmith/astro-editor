@@ -7,6 +7,7 @@ pub mod git;
 pub mod ide;
 pub mod mdx_components;
 pub mod menu;
+pub mod outside_changes;
 pub mod preferences;
 pub mod project;
 pub mod quit;
